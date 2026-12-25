@@ -82,8 +82,8 @@ props и может хранить локальное состояние чер�
 
 **Полный ответ**
 
-React component - это функция, которая возвращает JSX и описывает часть UI. Компонент получает входные данные через
-props и может хранить локальное состояние через hooks.
+Функциональный компонент описывает UI через входные данные. React сам вызывает функцию, сопоставляет полученное дерево
+элементов с предыдущим и применяет необходимые изменения к DOM. Компонент не является готовым DOM-узлом.
 
 ```tsx
 type TripCardProps = {
@@ -91,7 +91,7 @@ type TripCardProps = {
   country: string;
 };
 
-export function TripCard({title, country}: TripCardProps) {
+function TripCard({title, country}: TripCardProps) {
   return (
     <article>
       <h3>{title}</h3>
@@ -100,6 +100,17 @@ export function TripCard({title, country}: TripCardProps) {
   );
 }
 ```
+
+Два экземпляра `<TripCard />` могут получить разные props. Название компонента начинается с заглавной буквы:
+`<TripCard />` указывает на функцию, а `<article />` - на встроенный HTML-элемент.
+
+Render должен быть чистым: нельзя, например, отправлять POST-запрос или менять глобальный счетчик прямо в теле
+компонента. React может вычислить дерево повторно или отказаться от результатов вычисления. Действия пользователя
+обрабатывают event handlers, синхронизацию с внешней системой выполняют effects.
+
+Компоненты нужно объявлять на уровне модуля, а не создавать новую функцию компонента внутри каждого render родителя:
+новый тип компонента приведет к потере локального состояния. Подробнее:
+[чистота компонентов](https://react.dev/learn/keeping-components-pure).
 
 </td></tr></table>
 
@@ -116,8 +127,28 @@ JSX - это синтаксис, похожий на HTML внутри JavaScrip
 
 **Полный ответ**
 
-JSX - это синтаксис, похожий на HTML внутри JavaScript или TypeScript. Он компилируется в вызовы React и позволяет
-описывать UI рядом с логикой компонента.
+JSX - представление дерева элементов, которое сборщик преобразует в JavaScript. При современном JSX transform
+генерируются вызовы JSX runtime; это не HTML-строка и не прямое создание DOM.
+
+```tsx
+function TripSummary({count}: {count: number}) {
+  return (
+    <>
+      <h2 className="title">Поездки</h2>
+      {count > 0 && <span>{count}</span>}
+    </>
+  );
+}
+```
+
+Фрагмент позволяет вернуть несколько соседних элементов без лишней DOM-обертки. В фигурных скобках допустимы выражения
+JavaScript, а не произвольные инструкции. Обычный текст, переданный как значение, React экранирует; вставка сырого HTML
+через `dangerouslySetInnerHTML` требует отдельной проверки доверенности и безопасности данных.
+
+В условии выше нельзя бездумно заменить `count > 0` на `count`: выражение `0 && ...` возвращает число 0, которое React
+отобразит. Для пустого состояния выбирайте явную булеву проверку или тернарный оператор. См.
+[JSX](https://react.dev/learn/writing-markup-with-jsx) и
+[условный render](https://react.dev/learn/conditional-rendering).
 
 </td></tr></table>
 
@@ -134,8 +165,27 @@ Props - это входные данные компонента, практич�
 
 **Полный ответ**
 
-Props - это входные данные компонента, практический аналог `@Input()` в Angular. Child component не должен менять props,
-потому что они принадлежат parent component.
+Props представляют входные данные конкретного render. Они могут содержать значения, объекты, функции и JSX. Родитель
+определяет их, а дочерний компонент не должен мутировать полученный объект или считать props своим изменяемым state.
+
+```tsx
+function TripLabel({title, note = 'Без описания'}: {title: string; note?: string}) {
+  return (
+    <p>
+      {title}: {note}
+    </p>
+  );
+}
+```
+
+При отсутствующем `note` или `note={undefined}` сработает значение по умолчанию. Пустая строка остается пустой строкой.
+`null` не входит в этот TypeScript-контракт и в общем случае не заменяется значением по умолчанию.
+
+Если имя поездки может меняться снаружи, не стоит копировать `title` в `useState(title)` без специального контракта:
+initializer применяется при создании состояния, а последующие изменения props сами его не обновят. Используйте
+актуальный prop напрямую, либо явно определите, что компонент принимает только начальное значение. В Angular аналогичный
+принцип применяется к inputs, но механизм рендеринга и сравнения отличается. См.
+[Passing Props](https://react.dev/learn/passing-props-to-a-component).
 
 </td></tr></table>
 
@@ -152,14 +202,31 @@ EventEmitter.
 
 **Полный ответ**
 
-Parent передает функцию через callback prop, а child вызывает ее в нужный момент. Это похоже на `@Output()`, но без
-`EventEmitter`.
+Родитель передает callback через props. Дочерний компонент сообщает о намерении пользователя, а родитель решает, как
+изменить данные. Это позволяет оставить единственный источник истины.
 
 ```tsx
-type AddTripFormProps = {
-  onAddTrip: (title: string) => void;
-};
+function AddTripButton({onAddTrip}: {onAddTrip: (title: string) => void}) {
+  return <button onClick={() => onAddTrip('Москва')}>Добавить</button>;
+}
+
+function TripCounter() {
+  const [titles, setTitles] = useState<string[]>([]);
+
+  return (
+    <>
+      <AddTripButton onAddTrip={(title) => setTitles((previous) => [...previous, title])} />
+      <output>{titles.length}</output>
+    </>
+  );
+}
 ```
+
+`onClick={() => onAddTrip('Москва')}` передает функцию, а не вызывает callback при render. Functional updater корректно
+добавляет элементы даже при нескольких обновлениях в очереди. Callback prop не создает автоматического потока событий и
+не означает всплытие произвольного события DOM: его вызов - обычный вызов JavaScript-функции. В отличие от Angular
+`EventEmitter`, родитель сам выбирает реализацию обработчика. В callback удобно передавать ID или DTO, а не DOM-узел,
+если это бизнес-событие.
 
 </td></tr></table>
 
@@ -176,20 +243,34 @@ render-ами.
 
 **Полный ответ**
 
-Обычно через `array.map()`. Для каждого элемента нужен стабильный `key`, чтобы React корректно сопоставлял элементы
-между render-ами.
+Обычно данные преобразуют через `filter` и `map` в массив React-элементов. Ключ задают на внешнем элементе, который
+возвращается из `map`, а не внутри дочернего компонента.
 
 ```tsx
-{
-  trips.map((trip) => (
-    <TripCard
-      key={trip.id}
-      title={trip.title}
-      country={trip.country}
-    />
-  ));
+type Trip = {id: string; title: string; country: string; archived: boolean};
+
+function TripList({trips}: {trips: Trip[]}) {
+  const active = trips.filter((trip) => !trip.archived);
+
+  return active.length ? (
+    <ul>
+      {active.map((trip) => (
+        <li key={trip.id}>{trip.title}</li>
+      ))}
+    </ul>
+  ) : (
+    <p>Нет активных поездок</p>
+  );
 }
 ```
+
+Фильтрация не меняет исходный массив, поэтому родитель может использовать все поездки в другом месте. Если один элемент
+списка должен вернуть несколько DOM-узлов, используйте `<Fragment key={trip.id}>` вместо сокращенной записи фрагмента,
+которая не принимает key.
+
+Для динамических списков стабильный ID сохраняет соответствие строк при вставке и сортировке. Однако `key` не является
+оптимизацией количества DOM-узлов: для десятков тысяч записей могут потребоваться пагинация либо виртуализация. См.
+[Rendering Lists](https://react.dev/learn/rendering-lists).
 
 </td></tr></table>
 
@@ -206,8 +287,42 @@ key помогает React сопоставлять элементы между 
 
 **Полный ответ**
 
-`key` помогает React сопоставлять элементы между render-ами во время reconciliation. По смыслу это похоже на `trackBy`:
-ключ нужен не для красоты, а для сохранения identity элемента.
+React сопоставляет соседние элементы между render по типу и ключу (без ключа важна позиция). Это определяет, где
+сохранить состояние, а где создать новый экземпляр компонента.
+
+```tsx
+function EditableRow({id}: {id: string}) {
+  const [draft, setDraft] = useState(id);
+  return (
+    <input
+      aria-label={id}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+    />
+  );
+}
+
+function EditableList({ids}: {ids: string[]}) {
+  return (
+    <>
+      {ids.map((id) => (
+        <EditableRow
+          key={id}
+          id={id}
+        />
+      ))}
+    </>
+  );
+}
+```
+
+Если пользователь редактирует строку A, а затем список A, B сортируется в B, A, черновик должен остаться у A.
+Ключ-индекс при такой сортировке связывает состояние с позицией, и текст может оказаться у B. Случайный ключ на каждом
+render, напротив, сбрасывает состояние, фокус и DOM при каждом обновлении.
+
+Ключ должен быть стабильным и уникальным среди соседей, не во всем приложении. `key` не доступен через обычные props,
+поэтому ID передается отдельно. Меняя ключ намеренно, можно сбросить локальное состояние формы при переходе к другой
+сущности. См. [Preserving and Resetting State](https://react.dev/learn/preserving-and-resetting-state).
 
 </td></tr></table>
 
@@ -605,8 +720,27 @@ Hook - это функция React, которая позволяет component 
 
 **Полный ответ**
 
-Hook - это функция React, которая позволяет component или custom hook использовать state, effects, context и другие
-возможности React. Hooks вызывают только на верхнем уровне component или другого hook.
+Hooks дают React-компоненту доступ к состоянию, эффектам и другим возможностям. Для обычных hooks React связывает данные
+с порядком вызовов в конкретном экземпляре компонента.
+
+```tsx
+function OptionalCounter({visible}: {visible: boolean}) {
+  const [count, setCount] = useState(0);
+
+  if (!visible) return null;
+
+  return <button onClick={() => setCount((value) => value + 1)}>{count}</button>;
+}
+```
+
+Даже при `visible=false` вызов `useState` остается на прежнем месте. Если поставить его после условного return, порядок
+hooks будет зависеть от props, что нарушает Rules of Hooks. Обычные hooks нельзя вызывать в циклах, условиях,
+обработчиках событий или произвольных функциях. Отдельное исключение - API `use`, которое допускает условный вызов и
+вызов в цикле, но имеет собственные ограничения.
+
+Если условно скрытый компонент продолжает присутствовать в дереве, его состояние сохраняется. Если родитель вообще
+перестает его рендерить, состояние уничтожается. Для статической проверки порядка используют ESLint plugin для React
+hooks. См. [Rules of Hooks](https://react.dev/reference/rules/rules-of-hooks).
 
 </td></tr></table>
 
@@ -623,8 +757,24 @@ useEffect запускает side effect после render-а: подписку,
 
 **Полный ответ**
 
-`useEffect` запускает side effect после render-а: подписку, запрос, синхронизацию с внешней системой, работу с DOM API.
-Он не нужен для обычных вычислений, которые можно сделать во время render-а.
+Effect синхронизирует уже примененное React-дерево с внешней системой. React запускает setup после commit, при изменении
+зависимости сначала выполняет прежний cleanup, затем новый setup; при удалении компонента также запускается cleanup.
+
+```tsx
+function ChatConnection({roomId, connect}: {roomId: string; connect: (id: string) => () => void}) {
+  useEffect(() => connect(roomId), [roomId, connect]);
+  return <p>{roomId}</p>;
+}
+```
+
+При смене комнаты нужно отписаться от старой и подписаться на новую. Все reactive values, прочитанные effect, должны
+учитываться в зависимостях. React сравнивает их через `Object.is`: новая функция `connect` на каждом render родителя
+вызовет повторное подключение. Если подписке это не требуется, стабилизируйте функцию или пересмотрите место владения
+подключением, а не подавляйте lint.
+
+Отфильтрованный список, вычисляемый из props, можно получить прямо при render; отдельный effect с setter создаст лишний
+промежуточный render и риск рассинхронизации. POST по нажатию кнопки тоже место обработчика, а не effect, ведь причина
+действия - конкретное событие. См. [You Might Not Need an Effect](https://react.dev/learn/you-might-not-need-an-effect).
 
 </td></tr></table>
 
@@ -641,19 +791,29 @@ hook живет в React-дереве и подчиняется правилам
 
 **Полный ответ**
 
-Custom hook - это функция, которая выносит reusable stateful logic из компонентов. Это не сервис Angular один к одному:
-hook живет в React-дереве и подчиняется правилам hooks.
+Custom hook выделяет повторяемую логику, использующую React hooks. Имя начинается с `use`, а вызовы внутри подчиняются
+Rules of Hooks. Это способ повторно использовать поведение, а не автоматически разделить одно состояние между
+компонентами.
 
 ```tsx
-function useTrips() {
-  const [trips, setTrips] = useState<Trip[]>([]);
+function useCounter(initial = 0) {
+  const [count, setCount] = useState(initial);
+  return {count, increment: () => setCount((value) => value + 1)};
+}
 
-  return {
-    trips,
-    setTrips,
-  };
+function HookCounter() {
+  const {count, increment} = useCounter();
+  return <button onClick={increment}>{count}</button>;
 }
 ```
+
+Два экземпляра `HookCounter` имеют независимое состояние. Если им нужен общий счетчик, переместите его в ближайшего
+общего родителя, используйте Context или внешнее хранилище. Hook может скрывать детали подписки и cleanup, но не
+превращает состояние в singleton как некоторые сервисы Angular.
+
+Простая чистая функция форматирования цены не требует префикса `use`: она не использует возможности React и может
+вызываться в любом обычном JavaScript-коде. См.
+[Reusing Logic with Custom Hooks](https://react.dev/learn/reusing-logic-with-custom-hooks).
 
 </td></tr></table>
 
@@ -671,9 +831,28 @@ dependency array, а не на class lifecycle. В React многие вещи, 
 
 **Полный ответ**
 
-Похож тем, что часто запускается один раз после первого render-а. Не похож тем, что `useEffect` завязан на render и
-dependency array, а не на class lifecycle. В React многие вещи, которые Angular-разработчик положил бы в `ngOnInit`,
-лучше вычислить прямо в render или вынести в hook.
+Пустой массив зависимостей означает, что effect не читает изменяющиеся reactive values компонента. Это не обещание
+«вызвать ровно один раз за жизнь приложения». После mount выполняется setup, при unmount - cleanup, а повторный mount
+подключается заново. Effects не выполняются при серверном render.
+
+```tsx
+function WindowListener({onResize}: {onResize: () => void}) {
+  useEffect(() => {
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [onResize]);
+
+  return null;
+}
+```
+
+Здесь нельзя ставить `[]`, если `onResize` может измениться: обработчик сохранит старое замыкание. В development при
+корневом StrictMode React дополнительно выполняет setup, cleanup и повторный setup для проверки симметрии; корректная
+подписка оставляет ровно один активный обработчик. Попытка подавить второй setup с помощью ref может скрыть
+отсутствующий cleanup.
+
+На интервью полезнее объяснять зависимость эффекта и внешний ресурс, а не сопоставлять методы жизненного цикла один к
+одному. См. [Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects).
 
 </td></tr></table>
 
@@ -689,17 +868,52 @@ dependency array, а не на class lifecycle. В React многие вещи, 
 
 **Полный ответ**
 
-Через `AbortController` и cleanup function.
+Для каждого запуска effect создайте отдельный AbortController. В cleanup отменяйте запрос и помечайте результат
+устаревшим, чтобы не применить данные, пришедшие после смены параметра или unmount.
 
 ```tsx
-useEffect(() => {
-  const controller = new AbortController();
+function TripSearch({query}: {query: string}) {
+  const [result, setResult] = useState('');
+  const [error, setError] = useState('');
 
-  fetch('/api/trips', {signal: controller.signal});
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setResult('');
+    setError('');
 
-  return () => controller.abort();
-}, []);
+    async function load() {
+      try {
+        const response = await fetch('/api/trips?q=' + encodeURIComponent(query), {
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const text = await response.text();
+        if (active) setResult(text);
+      } catch (reason) {
+        if (active && !controller.signal.aborted) setError(String(reason));
+      }
+    }
+
+    void load();
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [query]);
+
+  return <p>{error || result}</p>;
+}
 ```
+
+Если поиск A еще выполняется, а пользователь уже ввел B, поздний ответ A не должен заменить B. Отмена уменьшает ненужную
+работу клиента; флаг защищает от результата асинхронного этапа, который отмену не поддерживает. Проверка `response.ok`
+важна: HTTP 404 и 500 сами по себе не отклоняют Promise fetch.
+
+AbortController не гарантирует отмену серверной операции, уже начатой сервером. В промышленном приложении query library
+или router loader могут также предоставить кеш, deduplication и управление повторными запросами. Для полноценного UI
+отдельно моделируйте loading, empty и error текущего запроса. См.
+[Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects).
 
 </td></tr></table>
 
