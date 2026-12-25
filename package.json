@@ -37,7 +37,7 @@
         "@types/node": "26.6.12",
         "@types/react": "19.3.3",
         "@types/react-dom": "19.3.0",
-        "astro": "7.4.14",
+        "astro": "7.5.0",
         "highlight.js": "11.12.0",
         "markdown-it": "14.3.3",
         "markdown-it-anchor": "9.2.1",
