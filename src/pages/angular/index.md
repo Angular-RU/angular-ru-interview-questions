@@ -10753,8 +10753,24 @@ changeDetectorRef, lifecycle callback onDestroy() и метод destroy().
 
 **Полный ответ**
 
-`ComponentRef` — ссылка на созданный экземпляр компонента и его host view. Через нее доступны `instance`, `setInput()`,
-`changeDetectorRef`, lifecycle callback `onDestroy()` и метод `destroy()`.
+Это не сам экземпляр компонента и не только DOM-узел, а объект управления конкретным динамическим экземпляром.
+`instance` дает доступ к публичному TypeScript API компонента, `location` — к host-элементу, `injector` — к его
+контексту DI. Host view (`hostView`) хранит состояние представления, а `changeDetectorRef` позволяет управлять проверкой
+этого представления.
+
+Например, для динамического виджета можно получить публичный объект компонента, но входные данные лучше менять через
+setInput. Чтобы связать внешний ресурс с экземпляром, зарегистрируйте cleanup:
+
+```ts
+function observeLifetime(ref: ComponentRef<unknown>, release: () => void): void {
+  ref.onDestroy(release);
+}
+```
+
+Здесь ComponentRef импортируется из `@angular/core`, а release освобождает ресурс, принадлежащий именно экземпляру. Не
+держите ссылку в глобальном сервисе после уничтожения: ссылка сама по себе не удерживает view в DOM, но может удерживать
+объекты в памяти. В контейнере lifecycle управляется Angular; при standalone createComponent без контейнера приложение
+самостоятельно присоединяет view. См. [ComponentRef](https://angular.dev/api/core/ComponentRef).
 
 </td></tr></table>
 
@@ -10771,8 +10787,34 @@ changeDetectorRef, lifecycle callback onDestroy() и метод destroy().
 
 **Полный ответ**
 
-Нужно получить `ViewContainerRef`, загрузить `Type<T>` компонента и вызвать `container.createComponent(componentType)`.
-Метод вставит host view в контейнер и вернет `ComponentRef<T>` для дальнейшей настройки.
+В Angular можно определить точку размещения компонента с помощью ng-template и query, после чего создать компонент
+нужного типа в этом контейнере.
+
+```ts
+import {Component, Type, ViewContainerRef, viewChild} from '@angular/core';
+
+@Component({
+  selector: 'app-dynamic-slot',
+  template: '<ng-template #slot />',
+})
+class DynamicSlot {
+  readonly slot = viewChild.required('slot', {read: ViewContainerRef});
+
+  mount<T>(type: Type<T>) {
+    return this.slot().createComponent(type);
+  }
+}
+```
+
+Вызывайте mount после создания view; если нужен единственный виджет, сначала удалите ранее созданный экземпляр, иначе
+новый добавится в контейнер. При выборе типа через динамический import сначала дождитесь загрузки и проверьте, остался
+ли слот актуальным. Само создание компонента синхронное, а загрузка кода не является частью createComponent.
+
+Контейнер включает host view в дерево change detection, поэтому в отличие от standalone функции createComponent вручную
+вызывать ApplicationRef.attachView для него не нужно. Если достаточно декларативной подстановки типа в шаблон, есть
+NgComponentOutlet; для статически известного ленивого UI часто проще @defer. Для динамически заданных providers можно
+передать соответствующий EnvironmentInjector в options, но созданный отдельно injector требует собственной очистки. См.
+[programmatic rendering](https://angular.dev/guide/components/programmatic-rendering).
 
 </td></tr></table>
 
@@ -10789,8 +10831,34 @@ changeDetectorRef, lifecycle callback onDestroy() и метод destroy().
 
 **Полный ответ**
 
-После создания вызывают `componentRef.setInput('inputName', value)`. Имя должно совпадать с публичным input или его
-alias, а передаваемое значение — с интеграционным контрактом remote.
+Для разового или императивного обновления используйте публичное имя input, а не обязательно имя свойства экземпляра.
+Например, у компонента с signal input:
+
+```ts
+@Component({
+  selector: 'app-movie-widget',
+  template: '{{movieId()}}',
+})
+class MovieWidget {
+  readonly movieId = input.required<string>({alias: 'movie-id'});
+}
+
+function mountMovie(container: ViewContainerRef, id: string) {
+  const ref = container.createComponent(MovieWidget);
+  ref.setInput('movie-id', id);
+  return ref;
+}
+```
+
+Component, input и ViewContainerRef импортируются из `@angular/core`. Обязательный input задавайте до первой проверки
+view; до установки required input его чтение может вызвать ошибку. У setInput значение имеет тип unknown, поэтому
+compile-time проверка всей строки имени и значения слабее, чем при обычном template binding. На границе remote следует
+отдельно проверить контракт, а не просто приводить тип через as.
+
+В актуальных Angular (20+) можно задать реактивное связывание при создании с
+`bindings: [inputBinding('movie-id', () => movieId())]`: Angular будет брать текущее значение источника при проверках.
+Не смешивайте этот способ и setInput на одном экземпляре, где уже заданы inputBinding/twoWayBinding: в Angular 22 dev
+mode это ошибка. Выберите либо поток декларативных bindings, либо императивные обновления.
 
 </td></tr></table>
 
@@ -10807,8 +10875,35 @@ view для проверки. Прямое присваивание обходи
 
 **Полный ответ**
 
-`setInput()` проходит через Angular input pipeline, корректно обновляет signal inputs, учитывает transforms и помечает
-view для проверки. Прямое присваивание обходит этот контракт и может не запустить ожидаемое обновление.
+setInput передает значение через стандартный механизм Angular: учитывает публичный alias и transform, уведомляет change
+detection (в том числе OnPush) и подготавливает изменения для ngOnChanges. В отличие от прямого присваивания он
+обновляет внутреннее значение signal input, а не заменяет сам объект сигнала.
+
+```ts
+@Component({
+  selector: 'app-ticket-count',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  template: '{{quantity()}}',
+})
+class TicketCount {
+  readonly quantity = input(0, {transform: numberAttribute});
+}
+
+function mountCount(container: ViewContainerRef) {
+  const ref = container.createComponent(TicketCount);
+  ref.setInput('quantity', '3');
+  return ref;
+}
+```
+
+Здесь Component, ChangeDetectionStrategy, input, numberAttribute и ViewContainerRef импортируются из `@angular/core`.
+После setInput значение сигнала равно числу 3; DOM обновится при change detection. Если бы количество было обычным полем
+@Input с transform, прямое присваивание строки полю также обошло бы Angular-преобразование. А попытка заменить readonly
+signal input числом нарушает контракт типов.
+
+setInput не обещает синхронный ререндер и пропускает повторное значение с той же идентичностью (Object.is в Angular 22).
+Поэтому mutable-объект, измененный на месте и повторно переданный по той же ссылке, не подходит для уведомления о новом
+input. См. [ComponentRef.setInput](https://angular.dev/api/core/ComponentRef#setinput).
 
 </td></tr></table>
 
@@ -10825,8 +10920,30 @@ view для проверки. Прямое присваивание обходи
 
 **Полный ответ**
 
-Нужно получить публичный output с `componentRef.instance` и вызвать `subscribe()`. Подписку следует связать с lifecycle
-компонента или host, например отписаться в callback `componentRef.onDestroy()`.
+Если output объявлен через `output()`, у экземпляра есть OutputRef с методом subscribe. В TypeScript обращение идет к
+свойству, даже если для использования в шаблоне определен alias.
+
+```ts
+@Component({selector: 'app-seat-picker', template: ''})
+class SeatPicker {
+  readonly chosen = output<string>({alias: 'selected'});
+}
+
+function listenToSeat(ref: ComponentRef<SeatPicker>, choose: (seat: string) => void) {
+  const subscription = ref.instance.chosen.subscribe(choose);
+  return () => subscription.unsubscribe();
+}
+```
+
+Component, ComponentRef и output импортируются из `@angular/core`. Angular автоматически очищает подписки на OutputRef
+при уничтожении компонента-источника. Возвращенная функция нужна для более ранней остановки прослушивания, например при
+переключении host на другой сценарий еще до уничтожения виджета. Если используется обычный RxJS Observable или legacy
+EventEmitter, проверяйте его контракт и явно освобождайте подписку, если она не управляется Angular привязкой.
+
+Альтернативно при createComponent можно зарегистрировать `outputBinding('selected', choose)` в массиве bindings; здесь
+используется публичное имя output (alias). Такой способ ближе к шаблонному связыванию и устанавливает слушатель при
+создании. В отличие от двустороннего связывания output сам не изменяет состояние host: тот решает, как применить
+событие. См. [Angular outputs](https://angular.dev/guide/components/outputs).
 
 </td></tr></table>
 
@@ -10843,8 +10960,44 @@ view, subscriptions и ссылки на данные, что приводит �
 
 **Полный ответ**
 
-Ссылка нужна для последующих inputs, подписки на outputs и явного lifecycle management. Без уничтожения могут остаться
-view, subscriptions и ссылки на данные, что приводит к утечкам и повторной обработке событий.
+Ссылка позволяет управлять именно тем экземпляром, который был создан в данном слоте: обновлять входы, заменять его и
+освобождать принадлежащие ему ресурсы. Особенно важно проверять жизненный цикл при асинхронном import remote-компонента:
+старый запрос может завершиться после новой загрузки или уничтожения host.
+
+```ts
+class RemoteSlot {
+  private generation = 0;
+  private ref?: ComponentRef<unknown>;
+
+  constructor(
+    private readonly container: ViewContainerRef,
+    private readonly destroyRef: DestroyRef,
+  ) {}
+
+  async load(type: Promise<Type<unknown>>) {
+    const generation = ++this.generation;
+    const widget = await type;
+
+    if (this.destroyRef.destroyed || generation !== this.generation) return;
+
+    this.ref?.destroy();
+    const ref = this.container.createComponent(widget);
+    this.ref = ref;
+    ref.onDestroy(() => {
+      if (this.ref === ref) this.ref = undefined;
+    });
+  }
+}
+```
+
+Здесь ComponentRef, ViewContainerRef, DestroyRef и Type импортируются из `@angular/core`. Экземпляр RemoteSlot создается
+после получения контейнера и живет не дольше него; ошибки load должен обработать вызывающий код. Generation не отменяет
+import, но не позволяет устаревшему успешному результату заменить новый экземпляр. DestroyRef предотвращает монтирование
+после уничтожения host.
+
+Компонент, присоединенный к контейнеру, уничтожится при удалении владельца Angular. Уничтожать весь контейнер не нужно,
+если он также содержит чужие view. Сохраняйте ссылку только на принадлежащий вам виджет и очищайте ее при его
+уничтожении.
 
 </td></tr></table>
 
@@ -10861,8 +11014,27 @@ view, subscriptions и ссылки на данные, что приводит �
 
 **Полный ответ**
 
-Компонент уничтожают через `ComponentRef.destroy()` или очистку владеющего `ViewContainerRef`. Одновременно нужно
-освободить внешние subscriptions, listeners и другие ресурсы, которые Angular не контролирует.
+У уничтожения view есть конкретный владелец. `ViewContainerRef.remove(index)` уничтожает одну view; `clear()` уничтожает
+все view этого контейнера; `ComponentRef.destroy()` уничтожает конкретный экземпляр. `detach(index)` только извлекает
+view из контейнера, позволяя позже вставить ее обратно, и не вызывает уничтожение.
+
+```ts
+function discardDetachedView(container: ViewContainerRef, index: number): void {
+  const view = container.detach(index);
+  view?.destroy();
+}
+```
+
+ViewContainerRef импортируется из `@angular/core`. Если просто выбросить ссылку на detached view, связанные cleanup
+hooks могут не сработать. Для одного принадлежащего вам экземпляра логично вызвать destroy на его ComponentRef; для
+собственного выделенного контейнера clear достаточно.
+
+Для standalone createComponent, присоединенного вручную через ApplicationRef.attachView, можно явно отсоединить host
+view до destroy и удалить созданный вне Angular host-элемент. Встроенный lifecycle освобождает Angular-представления, но
+сторонний timer, SDK, DOM-listener или вручную созданный EnvironmentInjector надо привязать к DestroyRef/onDestroy.
+Отдельно созданный injector не следует уничтожать, если он общий для других компонентов. Проверяйте очистку повторным
+открытием/закрытием виджета и отсутствием дублированных обработчиков. См.
+[ViewContainerRef](https://angular.dev/api/core/ViewContainerRef).
 
 </td></tr></table>
 
@@ -10879,8 +11051,36 @@ Query signal получает значение только после созд�
 
 **Полный ответ**
 
-Query signal получает значение только после создания соответствующего элемента view. Чтение до завершения render
-приведет к ошибке required query, поэтому DOM-зависимую работу откладывают до подходящей render phase.
+Сигнальный viewChild.required объявляет инвариант: результат запроса обязан существовать в момент чтения. Объявление
+поля допускается в инициализаторе класса, но в constructor результат еще недоступен. Например, Angular 22.3.3 с
+strictTemplates диагностирует прямое чтение required query в constructor как NG8118; чтение через вызванный оттуда метод
+может пройти компиляцию и затем вызвать NG0951.
+
+Если слот расположен в условной ветке, он может отсутствовать и после первого render. В этом случае используйте
+необязательный запрос:
+
+```ts
+@Component({
+  selector: 'app-conditional-slot',
+  template: '@if (visible()) { <ng-template #slot /> }',
+})
+class ConditionalSlot {
+  readonly visible = signal(false);
+  readonly slot = viewChild('slot', {read: ViewContainerRef});
+
+  mount<T>(type: Type<T>) {
+    return this.slot()?.createComponent(type);
+  }
+}
+```
+
+Component, signal, viewChild, ViewContainerRef и Type импортируются из `@angular/core`. Метод может вернуть undefined до
+появления слота; после удаления ветки query снова станет undefined. Для обязательного постоянного слота допустимо читать
+результат после создания view, например в ngAfterViewInit. Для действий, зависящих от фактического DOM, можно
+использовать afterNextRender в подходящем injection context (он не выполняется при SSR/prerender).
+
+Не превращайте required-query в замену обработке loading/error: такая query не ждет появления элемента асинхронно. См.
+[NG0951](https://angular.dev/errors/NG0951).
 
 </td></tr></table>
 
@@ -10897,8 +11097,24 @@ Query signal получает значение только после созд�
 
 **Полный ответ**
 
-Функция откладывает чтение query до момента фактического монтирования. Это полезно, когда loader настраивается раньше,
-чем Angular создал template container.
+Getter переносит момент получения контейнера с этапа конфигурации loader на момент использования. Это полезно, если
+виджет настраивается еще в constructor или точка размещения может исчезать, например при переключении вкладки.
+
+```ts
+function mountIfPresent<T>(getContainer: () => ViewContainerRef | undefined, type: Type<T>) {
+  return getContainer()?.createComponent(type);
+}
+```
+
+ViewContainerRef и Type импортируются из `@angular/core`. При вызове в host передайте `() => this.slot()`, а не
+результат `this.slot()`: optional viewChild заново вернет актуальное состояние query. Сам getter не ждёт создания
+представления; если используется required query и ее читают до готовности, ошибка по-прежнему произойдет.
+
+При асинхронной загрузке не сохраняйте старый контейнер перед await и не вызывайте mount без проверки жизненного цикла.
+После импорта сначала проверьте DestroyRef и актуальность запроса (например, generation id), затем получите контейнер
+заново. Иначе результат старого запроса может попасть в новый слот после смены вкладки. Если контейнер гарантированно
+постоянный и уже существует, прямой ViewContainerRef проще и выразительнее; getter нужен при действительно отложенном
+разрешении.
 
 </td></tr></table>
 
