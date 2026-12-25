@@ -1333,15 +1333,30 @@ fulfillment, возвращенный promise ожидается, а синхр�
 
 **Полный ответ**
 
-`Promise.try(callback, ...args)` синхронно вызывает callback и возвращает promise. Обычное значение становится
-fulfillment, возвращенный promise ожидается, а синхронная ошибка превращается в rejection.
+Метод приводит результат вызова функции к единому Promise-контракту. Вызов функции происходит сразу, а не в очереди
+микрозадач. Если она возвращает thenable, итоговый promise принимает его состояние; если выбрасывает исключение,
+итоговый promise отклоняется.
 
-```ts
-const result = await Promise.try(parseConfig, rawConfig);
+```js
+const order = [];
+const result = Promise.try(() => {
+  order.push('callback');
+  return 42;
+});
+result.then((value) => order.push(value));
+order.push('outside');
+
+await result;
+console.log(order); // ['callback', 'outside', 42]
 ```
 
-API удобно на границе, где callback может быть синхронным или асинхронным. Это новый стандартный метод, поэтому перед
-использованием нужно проверить поддержку целевых browsers и runtime.
+Важно отличие от `Promise.resolve(callback())`: там JavaScript сначала вычисляет аргумент, поэтому синхронное исключение
+из callback вылетает еще до вызова resolve. У `Promise.resolve().then(callback)` ошибка становится rejection, но
+callback выполняется позже. `Promise.try` удобен, когда требуется сохранить момент вызова синхронной функции, например
+адаптировать обработчик плагина, который может вернуть значение или promise.
+
+Метод входит в ECMAScript 2025; для старых браузеров и runtime нужны проверка поддержки и совместимая реализация. См.
+[Promise.try в ECMAScript](https://tc39.es/ecma262/2025/multipage/control-abstraction-objects.html#sec-promise.try).
 
 </td></tr></table>
 
@@ -1358,20 +1373,31 @@ rejection итоговый promise сразу отклоняется: это fai
 
 **Полный ответ**
 
-`Promise.all()` успешно завершается, когда выполнены все promises, и возвращает значения в исходном порядке. При первом
-rejection итоговый promise сразу отклоняется: это fail-fast поведение.
+У этих методов разные условия завершения. `all` подходит для результата, без которого невозможно продолжить (например,
+настройки и права пользователя). `allSettled` возвращает описание состояния каждого элемента, поэтому независимые части
+экрана могут обновиться даже при ошибке соседнего запроса.
 
-`Promise.allSettled()` ждет завершения всех операций и возвращает для каждой `{ status, value }` или
-`{ status, reason }`. Он подходит для частично успешных независимых запросов.
+```js
+const first = Promise.withResolvers();
+const second = Promise.withResolvers();
+const combined = Promise.all([first.promise, second.promise]);
+second.resolve('B');
+first.resolve('A');
+console.log(await combined); // ['A', 'B']
 
-```ts
-const results = await Promise.allSettled([loadProfile(), loadRecommendations()]);
-
-const successful = results.filter((result): result is PromiseFulfilledResult<unknown> => result.status === 'fulfilled');
+const results = await Promise.allSettled([Promise.resolve('profile'), Promise.reject('offline')]);
+console.log(results);
+// [{status: 'fulfilled', value: 'profile'}, {status: 'rejected', reason: 'offline'}]
 ```
 
-`Promise.all([])` возвращает fulfilled promise со значением `[]`; обработчик `then` или продолжение после `await` все
-равно выполняется асинхронно.
+Порядок результатов соответствует входному iterable, а не времени завершения. Для обычного массива `allSettled` не
+отклоняется из-за rejection одного элемента, но ошибку в самом iterable (например, бросающий исключение iterator) нужно
+учитывать отдельно.
+
+Оба метода принимают значения и promises, но сами не запускают функции, переданные как значения. Вызовы `loadProfile()`
+и `loadSettings()` обычно уже стартовали при формировании массива. Ни один метод не ограничивает параллелизм: для сотен
+запросов нужен пул или очередь с заданным лимитом. Пустой массив дает fulfilled promise с пустым массивом, а его
+then-обработчик вызывается позже.
 
 </td></tr></table>
 
@@ -1388,11 +1414,31 @@ const successful = results.filter((result): result is PromiseFulfilledResult<unk
 
 **Полный ответ**
 
-Итоговый promise отклонится с причиной первого обнаруженного rejection. Остальные запущенные операции автоматически не
-отменяются и могут продолжить работу.
+Fail-fast означает, что вызывающий код получает первую наблюдаемую ошибку без ожидания остальных результатов. Это не
+отмена всей группы и не транзакция: начавшиеся операции могут завершиться, изменить состояние или отправить данные.
 
-Если допустим частичный результат, используют `Promise.allSettled()` или обрабатывают ошибку каждого promise отдельно.
-Если операции нужно остановить, им передают общий `AbortSignal`.
+```js
+const pending = Promise.withResolvers();
+const effects = [];
+const sideEffect = pending.promise.then(() => effects.push('saved'));
+
+try {
+  await Promise.all([Promise.reject(new Error('validation')), sideEffect]);
+} catch (error) {
+  console.log(error.message, effects); // validation []
+}
+pending.resolve();
+await sideEffect;
+console.log(effects); // ['saved']
+```
+
+Если все операции — независимое чтение, можно обработать частичные результаты через `allSettled`. Если общий результат
+стал бесполезным, передайте связанной группе поддерживающих отмену запросов один AbortSignal и вызовите abort в catch.
+Уже выполненную запись он не откатит; для нескольких согласованных изменений нужен серверный атомарный контракт или
+явная компенсация.
+
+Также не стоит ожидать, что причина rejection будет принадлежать первому элементу массива: это первая ошибка,
+обработанная среди элементов, а не обязательно ошибка с индексом 0.
 
 </td></tr></table>
 
@@ -1409,10 +1455,30 @@ Promise.race() возвращает результат первого settled pr
 
 **Полный ответ**
 
-`Promise.race()` возвращает результат первого settled promise: как fulfilled, так и rejected. Метод подходит для выбора
-первого ответа, соревнования альтернативных источников или timeout-сигнала.
+Метод принимает первое завершение независимо от его судьбы: быстрое отклонение выигрывает у медленного успеха. Уместен
+там, где бизнес-логика действительно выбирает самый ранний результат или прекращает ожидание по отдельному сигналу.
 
-Важно: проигравшие операции автоматически не отменяются.
+```js
+const work = Promise.withResolvers();
+const deadline = Promise.withResolvers();
+const result = Promise.race([work.promise, deadline.promise]);
+
+deadline.reject(new Error('timeout'));
+try {
+  await result;
+} catch (error) {
+  console.log(error.message); // timeout
+}
+work.resolve('late result');
+console.log(await work.promise); // late result
+```
+
+Таким способом можно ограничить ожидание, но нельзя остановить саму work-операцию. При реальном таймере его нужно
+очищать при любом завершении, а отмену транспорта делать через API, поддерживающий AbortSignal. Для HTTP обычно проще
+передать сигнал с timeout самому fetch.
+
+`Promise.race([])` остается pending навсегда; даже если во входном массиве уже завершенные promises, итоговый promise не
+вызывает подписчиков синхронно. Если допустим только первый успешный источник, нужен `Promise.any`, а не race.
 
 </td></tr></table>
 
@@ -1429,12 +1495,29 @@ Promise.any() возвращает первый fulfilled результат и 
 
 **Полный ответ**
 
-`Promise.any()` возвращает первый fulfilled результат и игнорирует промежуточные rejections. Если отклонены все
-promises, он завершается `AggregateError`.
+При гонке двух взаимозаменяемых источников `race` возвращает наиболее раннее завершение, включая ошибку, а `any`
+продолжает ждать первого успеха. Это полезно, например, если два независимых read-only зеркала могут предоставить
+одинаковые данные.
 
-`Promise.race()` завершается при первом settled результате, поэтому первый rejection сразу отклонит итоговый promise.
+```js
+const fast = Promise.reject(new Error('mirror A offline'));
+const slow = Promise.withResolvers();
 
-`Promise.any()` полезен для нескольких взаимозаменяемых источников, где нужен первый успешный ответ.
+const firstSettled = Promise.race([fast, slow.promise]).catch((error) => error.message);
+const firstSuccess = Promise.any([fast, slow.promise]);
+
+console.log(await firstSettled); // mirror A offline
+slow.resolve('mirror B data');
+console.log(await firstSuccess); // mirror B data
+```
+
+Ни один из методов не прекращает проигравшие запросы. После успеха можно отдельно отменить лишние запросы, если
+транспорт поддерживает отмену. Гонка дублирует нагрузку и не подходит для произвольных записей, у которых повторный
+вызов имеет побочные эффекты.
+
+`fetch` при HTTP 404 или 500 обычно становится fulfilled с Response: чтобы any действительно выбирал успешный
+HTTP-ответ, проверьте response.ok и отклоните неподходящий ответ. В случае пустого массива any отклоняется с
+AggregateError, тогда как race остается pending.
 
 </td></tr></table>
 
@@ -1450,17 +1533,29 @@ promises, он завершается `AggregateError`.
 
 **Полный ответ**
 
-Если все переданные promises завершатся с rejection, `Promise.any()` отклонит итоговый promise с `AggregateError`. В
-свойстве `errors` находятся причины всех отклонений в порядке переданных promises.
+Причины отклонения доступны в `error.errors`. Их индексы соответствуют исходным элементам iterable; время ошибки не
+изменяет порядок.
 
 ```js
-try {
-  await Promise.any([Promise.reject('A'), Promise.reject('B')]);
-} catch (error) {
-  console.log(error instanceof AggregateError); // true
-  console.log(error.errors); // ['A', 'B']
-}
+const a = Promise.withResolvers();
+const b = Promise.withResolvers();
+const result = Promise.any([a.promise, b.promise]).catch((error) => error);
+
+b.reject('B');
+a.reject('A');
+const error = await result;
+console.log(error instanceof AggregateError); // true
+console.log(error.errors); // ['A', 'B']
 ```
+
+Это позволяет сопоставить ошибку конкретному зеркалу или источнику, даже когда они работали параллельно. Не следует
+предполагать тип Error для каждого элемента: reject может получить строку или любое другое значение. Обычно в
+диагностике сохраняют имя источника и безопасное представление его ошибки, не возвращая пользователю сырые внутренние
+данные.
+
+Пустой массив отклоняется с AggregateError, содержащим пустой массив errors: успешного кандидата не существует. Если
+хотя бы один promise навсегда pending, а остальные отклонены, any тоже остается pending. Поэтому для внешних источников
+нужны собственные дедлайны, а не ожидание AggregateError как гарантии завершения.
 
 </td></tr></table>
 
@@ -1476,18 +1571,42 @@ Promise.withResolvers () создает promise и отдельно возвра
 
 **Полный ответ**
 
-`Promise.withResolvers<T>()` создает promise и отдельно возвращает связанные функции `resolve` и `reject`.
+Метод возвращает объект с promise, resolve и reject без необходимости сохранять resolver-функции из executor
+конструктора. Он удобен, когда установка ожидания и фактическое завершение происходят в разных местах, например при
+адаптации события в одноразовую операцию.
 
-```ts
-const {promise, resolve, reject} = Promise.withResolvers<string>();
+```js
+async function waitForEvent(target, signal) {
+  signal.throwIfAborted();
+  const {promise, resolve, reject} = Promise.withResolvers();
+  const onEvent = (event) => resolve(event);
+  const onAbort = () => reject(signal.reason);
 
-button.addEventListener('click', () => resolve('confirmed'), {once: true});
+  target.addEventListener('done', onEvent, {once: true});
+  signal.addEventListener('abort', onAbort, {once: true});
 
-const result = await promise;
+  try {
+    return await promise;
+  } finally {
+    target.removeEventListener('done', onEvent);
+    signal.removeEventListener('abort', onAbort);
+  }
+}
+
+const target = new EventTarget();
+const controller = new AbortController();
+const result = waitForEvent(target, controller.signal);
+target.dispatchEvent(new Event('done'));
+console.log((await result).type); // done
 ```
 
-Метод удобен при адаптации callback/event API, но внешнее управление promise усложняет жизненный цикл. Для обычной
-последовательной логики чаще проще `async/await`.
+Здесь сигнал передан явно: без события или отмены promise не завершится, а слушатели могут остаться в памяти. Проверка
+уже отмененного сигнала предотвращает зависание, cleanup нужен на обоих путях. После первого resolve/reject повторный
+вызов уже не меняет судьбу этого promise (даже если resolve принял еще pending thenable). Для нового цикла нужен новый
+объект; для потока событий чаще подходит Observable.
+
+Метод стандартизирован в ECMAScript 2024. Проверяйте поддержку старых runtime; эквивалент можно реализовать обычным
+Promise-конструктором.
 
 </td></tr></table>
 
@@ -1653,21 +1772,32 @@ signal в состояние aborted и сообщает причину набл
 
 **Полный ответ**
 
-`AbortController` управляет отменой, а его `signal` передается поддерживающей отмену операции. Вызов `abort()` переводит
-signal в состояние `aborted` и сообщает причину наблюдателям.
+AbortController — источник команды отмены, AbortSignal — наблюдаемый одноразовый объект. Состояние aborted становится
+true навсегда, reason содержит причину; без аргумента abort использует AbortError. Сам promise от этого не прекращает
+работу автоматически: операция обязана учитывать сигнал.
 
-```ts
+```js
 const controller = new AbortController();
+const signal = controller.signal;
 
-const request = fetch('/api/users', {
-  signal: controller.signal,
-});
+signal.addEventListener('abort', () => console.log(signal.reason.name), {once: true});
+controller.abort(); // AbortError
+console.log(signal.aborted); // true
 
-controller.abort();
-await request; // Rejection с AbortError
+try {
+  signal.throwIfAborted();
+} catch (error) {
+  console.log(error.name); // AbortError
+}
 ```
 
-Один signal можно передать нескольким связанным операциям.
+Передайте один signal нескольким связанным операциям (например, загрузке профиля и справочников при уходе со страницы).
+Для следующего независимого запроса создайте новый контроллер: передача уже отмененного сигнала немедленно отклоняет
+fetch, а слушатель, установленный после abort, не получит прошедшее событие. Поэтому собственный API сначала проверяет
+состояние, затем обрабатывает отмену и очищает слушатели.
+
+AbortSignal.any объединяет несколько источников отмены (навигация, ручная отмена, дедлайн), передавая причину первого
+сработавшего. См. [DOM Standard](https://dom.spec.whatwg.org/#aborting-ongoing-activities).
 
 </td></tr></table>
 
@@ -1683,26 +1813,30 @@ await request; // Rejection с AbortError
 
 **Полный ответ**
 
-Современный вариант использует `AbortSignal.timeout()`:
+Используйте сигнал отмены вместо простого `Promise.race` с таймером. При fetch важно, какую часть операции вы
+ограничиваете: получение Response завершается после заголовков, тогда как получение тела еще может продолжаться. Сигнал
+должен действовать и при чтении тела, если нужен дедлайн полного ответа.
 
-```ts
-const response = await fetch('/api/users', {
-  signal: AbortSignal.timeout(5_000),
-});
-```
-
-Если нужен ручной контроль, создают `AbortController`, вызывают `abort()` через timer и очищают timer в `finally`.
-
-```ts
-const controller = new AbortController();
-const timeoutId = setTimeout(() => controller.abort(), 5_000);
-
-try {
-  return await fetch('/api/users', {signal: controller.signal});
-} finally {
-  clearTimeout(timeoutId);
+```js
+async function loadJson(url, userSignal, timeoutMs = 5_000) {
+  const signal = AbortSignal.any([userSignal, AbortSignal.timeout(timeoutMs)]);
+  const response = await fetch(url, {signal});
+  if (!response.ok) {
+    throw new Error('HTTP ' + response.status);
+  }
+  return await response.json();
 }
 ```
+
+Можно различать пользовательскую отмену и timeout по `signal.reason` у комбинированного сигнала: стандартный timeout —
+DOMException TimeoutError, обычный abort без причины — AbortError. При чтении тела ошибка может иметь иное представление
+в конкретном runtime, поэтому не полагайтесь только на текст ошибки.
+
+Для старой среды тот же принцип реализуется контроллером, timer и clearTimeout в finally; timer следует очищать после
+чтения тела или отказа, а не сразу после получения заголовков. Таймер не гарантирует завершение точно через заданное
+число миллисекунд при блокировке event loop, а прерывание клиента не откатывает уже выполненную работу сервера. См.
+[DOM Standard](https://dom.spec.whatwg.org/#dom-abortsignal-timeout) и
+[Fetch Standard](https://fetch.spec.whatwg.org/#abort-fetch).
 
 </td></tr></table>
 
@@ -1719,12 +1853,48 @@ try {
 
 **Полный ответ**
 
-Игнорирование результата не останавливает сетевую работу и обработку ответа. Настоящая отмена через `AbortSignal`
-позволяет поддерживающему API прекратить ненужную операцию и освободить ресурсы раньше.
+При вводе нового запроса в autocomplete старый ответ может приехать позже нового и затереть его. Проверка идентификатора
+операции защищает UI от устаревших результатов, но не освобождает транспортные ресурсы. Отмена сокращает лишнюю работу
+только там, где все задействованные API ее поддерживают.
 
-В Angular это встречается в autocomplete, навигации между страницами и уничтожении компонентов. `HttpClient` Observable
-отменяет запрос при unsubscribe; `switchMap` использует это для отмены предыдущего поиска. Для `fetch` и других Web APIs
-передают `AbortSignal`.
+```js
+function latestSearch(load, render) {
+  let active;
+  async function search(query) {
+    active?.abort();
+    const controller = new AbortController();
+    active = controller;
+
+    try {
+      const result = await load(query, controller.signal);
+      if (active === controller && !controller.signal.aborted) {
+        render(result);
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) throw error;
+    } finally {
+      if (active === controller) active = undefined;
+    }
+  }
+
+  return {
+    search,
+    cancel() {
+      active?.abort();
+      active = undefined;
+    },
+  };
+}
+```
+
+Передача сигнала позволяет остановить поддерживающий отмену load, а проверка идентичности остается страховкой на случай,
+когда API проигнорировал сигнал или ответ уже был получен. Не подавляйте ошибки актуальной операции. При уничтожении
+компонента вызовите `cancel()` и прекратите принимать новые запросы.
+
+В Angular `switchMap` отписывается от предыдущего внутреннего Observable при новой эмиссии; стандартный HttpClient при
+отписке отменяет выполняемый запрос. Для холодного Observable это не то же самое, что Promise, обернутый в from: отписка
+от него может лишь прекратить доставку результата. Если debounce стоит до switchMap, отмена произойдет после debounce, а
+не сразу при каждом вводе. См. [Angular HTTP guide](https://angular.dev/guide/http/making-requests).
 
 </td></tr></table>
 
