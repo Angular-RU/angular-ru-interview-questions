@@ -188,9 +188,33 @@ immutable updates.
 
 **Полный ответ**
 
-Redux — библиотека управления состоянием с единым store и явными событиями. Новое состояние вычисляется reducers из
-предыдущего состояния и action. Обычно используют Redux Toolkit, который уменьшает boilerplate и безопасно применяет
-immutable updates.
+Redux хранит общее состояние в store, независимом от конкретного UI-фреймворка. Приложение отправляет actions, reducers
+рассчитывают новое состояние, а подписчики читают нужные данные. Для нового кода обычно используют Redux Toolkit (RTK),
+который собирает store, reducers и стандартные middleware.
+
+```js
+import {configureStore, createSlice} from '@reduxjs/toolkit';
+
+const cart = createSlice({
+  name: 'cart',
+  initialState: {quantity: 0},
+  reducers: {
+    itemAdded(state) {
+      state.quantity++;
+    },
+  },
+});
+
+const store = configureStore({reducer: {cart: cart.reducer}});
+store.dispatch(cart.actions.itemAdded());
+console.log(store.getState().cart.quantity); // 1
+```
+
+Видимая мутация внутри `createSlice` безопасна благодаря Immer; обычный reducer не получает такой draft автоматически.
+React и Angular могут работать с одним и тем же доменным принципом, хотя интеграции с UI различаются.
+
+Store не обязан содержать все данные приложения. Если корзина нужна нескольким экранам, Redux может обеспечить единое
+владение, но раскрытие локальной панели вполне останется состоянием самого компонента.
 
 </td></tr></table>
 
@@ -207,8 +231,30 @@ State хранится централизованно, изменения опи
 
 **Полный ответ**
 
-State хранится централизованно, изменения описываются actions, а reducers вычисляют следующий state предсказуемо.
-Однонаправленный поток облегчает tracing и replay. Side effects выносят за пределы reducers.
+В основе Redux однонаправленный поток: UI или другой источник отправляет событие, dispatch проводит его через middleware
+к корневому reducer, затем подписчики получают уведомление и читают обновленное состояние. Несколько slice reducers
+могут независимо обработать один action.
+
+```js
+import {combineReducers, createStore} from 'redux';
+
+const reducer = combineReducers({
+  session: (state = {userId: 7}, action) => (action.type === 'session/ended' ? {userId: null} : state),
+  selection: (state = {ids: [1, 2]}, action) => (action.type === 'session/ended' ? {ids: []} : state),
+});
+
+const store = createStore(reducer);
+store.dispatch({type: 'session/ended'});
+console.log(store.getState()); // {session: {userId: null}, selection: {ids: []}}
+```
+
+Здесь один факт об окончании сессии обновляет обе части state в одном dispatch без последовательности зависимых
+setter-ов. Пример использует базовый API Redux для демонстрации механизма; в прикладном коде предпочтительнее
+`configureStore`.
+
+Воспроизводимость требует детерминированных reducers и подходящих для сериализации данных. Replay state не должен
+автоматически повторять реальные платежи или HTTP-запросы: история действий для отладки не является надежным аудитом
+внешних операций.
 
 </td></tr></table>
 
@@ -225,8 +271,34 @@ Store хранит текущее state tree, принимает actions чер�
 
 **Полный ответ**
 
-Store хранит текущее state tree, принимает actions через `dispatch` и уведомляет subscribers. Он также объединяет
-reducers и middleware. Store не обязан содержать все локальное UI-состояние приложения.
+Store предоставляет `getState()`, `dispatch(action)` и `subscribe(listener)`. Для обычного синхронного action базовый
+Redux завершает вызов reducer до возврата из dispatch. Listener получает уведомление после dispatch и при необходимости
+сравнивает выбранную часть state.
+
+```js
+import {configureStore} from '@reduxjs/toolkit';
+
+const store = configureStore({
+  reducer: (state = 0, action) => (action.type === 'increment' ? state + 1 : state),
+});
+const observed = [];
+const unsubscribe = store.subscribe(() => observed.push(store.getState()));
+
+store.dispatch({type: 'increment'});
+store.dispatch({type: 'unknown'});
+unsubscribe();
+store.dispatch({type: 'increment'});
+
+console.log(observed); // [1, 1]
+console.log(store.getState()); // 2
+```
+
+Подписка сама по себе не означает, что значение изменилось: неизвестный action тоже вызывает обычное уведомление.
+UI-библиотеки используют selectors и сравнение результатов, чтобы не обновлять весь экран на каждый dispatch. Middleware
+может расширить семантику dispatch, например принимать async thunk.
+
+В приложении обычно один store на независимый экземпляр приложения. На SSR нельзя бездумно использовать глобальный
+singleton для разных пользователей: отдельный store для запроса помогает не смешивать данные сессий.
 
 </td></tr></table>
 
@@ -243,8 +315,28 @@ event, а не инструкцию изменения каждого поля. 
 
 **Полный ответ**
 
-Action — обычный объект, описывающий произошедшее событие, обычно с полем `type` и payload. Хорошее имя отражает domain
-event, а не инструкцию изменения каждого поля. Actions должны быть сериализуемыми, если важны DevTools и persistence.
+Action — сообщение о факте или намерении, переданное через dispatch. Поле `type` идентифицирует событие, `payload`
+содержит данные для обработки, а дополнительные поля допускают метаданные. В Redux 5 тип обычного action должен быть
+строкой.
+
+```js
+import {createAction} from '@reduxjs/toolkit';
+
+const orderApproved = createAction('orders/approved', (id, approvedAt) => ({
+  payload: {id, approvedAt},
+}));
+
+console.log(orderApproved('order-42', '2026-01-01T10:00:00Z'));
+// {type: 'orders/approved', payload: {id: 'order-42', approvedAt: '2026-01-01T10:00:00Z'}}
+```
+
+Тип отражает доменное событие, а время передается как явное значение. Его удобно использовать в нескольких reducers и
+независимо воспроизвести на тесте. Строковый timestamp легче сериализовать, чем объект Date; созданное значение
+относится к моменту события, а не моменту replay.
+
+Не нужно превращать каждое внутреннее присваивание в глобальный action. В store полезно фиксировать значимые для общего
+состояния переходы. Для действий, обрабатываемых middleware и не доходящих до reducers (например, thunk-функций),
+имеются отдельные правила сериализации.
 
 </td></tr></table>
 
@@ -261,20 +353,28 @@ Reducer — функция (state, action) => nextState. Она обрабаты
 
 **Полный ответ**
 
-Reducer — функция `(state, action) => nextState`. Она обрабатывает известные actions и возвращает прежний state для
-остальных. Reducer не выполняет HTTP, timers и случайные вычисления.
+Reducer преобразует предыдущее состояние на основе action, не выполняя побочных эффектов. Начальное значение необходимо
+на первом вызове с `undefined`, а для необработанного события следует возвращать существующее состояние.
 
 ```js
 function counterReducer(state = {count: 0}, action) {
   switch (action.type) {
     case 'increment':
       return {...state, count: state.count + 1};
-
+    case 'reset':
+      return state.count === 0 ? state : {...state, count: 0};
     default:
       return state;
   }
 }
 ```
+
+Незнакомый action может предназначаться другому slice. Если всегда возвращать новую копию или сбрасывать состояние в
+`default`, соседнее событие начнет менять счетчик либо порождать лишние обновления subscribers.
+
+Reducer удобно проверять без браузера, store и сети: взять исходный объект, передать событие, проверить значение
+результата и неизменность старого объекта. При `combineReducers` возврат `undefined` недопустим: даже при неизвестном
+action часть состояния должна остаться определенной.
 
 </td></tr></table>
 
@@ -291,8 +391,24 @@ function counterReducer(state = {count: 0}, action) {
 
 **Полный ответ**
 
-Одинаковые входы должны давать одинаковый результат без внешних side effects. Это делает обновления тестируемыми,
-поддерживает replay и time-travel debugging. I/O выполняет middleware или отдельный orchestration layer.
+Чистота reducer означает, что результат определяется его аргументами, входной state не меняется, а функция не производит
+внешних действий. Поэтому повтор того же события из одинакового состояния дает тот же результат.
+
+```js
+function approveOrder(state, action) {
+  if (action.type !== 'orders/approved') return state;
+
+  return {...state, status: 'approved', approvedAt: action.payload.approvedAt};
+}
+```
+
+Дата приходит из action, поэтому два вызова с одинаковыми данными дадут одинаковый timestamp. Вызов `Date.now()` внутри
+reducer сделал бы результат зависимым от момента выполнения, а HTTP-запрос — от внешней системы. Передавать результат
+API через action позволяет отдельно тестировать переход состояния и обработку сетевой ошибки.
+
+Важно различать чистоту и иммутабельный синтаксис: `createSlice` может выглядеть как мутация, но Immer применяет ее к
+временному draft. Мутация входного объекта в обычном reducer нарушает чистоту, даже если итоговые поля кажутся
+правильными.
 
 </td></tr></table>
 
@@ -310,9 +426,36 @@ immutable результатом.
 
 **Полный ответ**
 
-Это создание нового объекта для изменившейся ветки вместо мутации существующего state. Ссылочное сравнение позволяет
-быстро определить изменения. Redux Toolkit использует Immer, поэтому внутри reducer можно писать mutation-like syntax с
-immutable результатом.
+Иммутабельное обновление меняет ссылку каждой измененной ветки, сохраняя остальные ссылки. При вложенных объектах
+поверхностная копия только корневого state недостаточна: изменение вложенного поля испортит старый снимок.
+
+```js
+import {createSlice} from '@reduxjs/toolkit';
+
+const inventory = createSlice({
+  name: 'inventory',
+  initialState: {
+    items: [
+      {id: 1, stock: 3},
+      {id: 2, stock: 4},
+    ],
+  },
+  reducers: {
+    sold(state, action) {
+      const item = state.items.find((item) => item.id === action.payload);
+      if (item && item.stock > 0) item.stock--;
+    },
+  },
+});
+```
+
+После продажи первого товара новый state и массив имеют новые ссылки, первый товар обновлен, второй остался тем же
+объектом. Ни исходные данные, ни история предыдущих снимков не изменились; это позволяет selectors и компонентам делать
+дешевые сравнения.
+
+Внутри case reducer RTK можно изменить draft или вернуть другое значение, но не нужно делать оба действия одновременно.
+Особая ловушка — стрелочная функция `state => state.items.push(item)`: она неявно возвращает число и одновременно
+мутирует draft. Используйте тело с фигурными скобками, если результат `push` не является новым состоянием.
 
 </td></tr></table>
 
@@ -329,8 +472,32 @@ Selector читает или вычисляет данные из store. Memoize
 
 **Полный ответ**
 
-Selector читает или вычисляет данные из store. Memoized selector не пересчитывает результат, пока его входные ссылки не
-изменились. Сложную derivation logic лучше держать в selectors, а не компонентах.
+Selector инкапсулирует чтение state либо вычисляет производное значение. Базовый selector может просто вернуть поле. Для
+дорогого вычисления или нового массива полезна memoization с `createSelector`, чтобы сохранить результат при неизменных
+входных данных.
+
+```js
+import {createSelector} from '@reduxjs/toolkit';
+
+const selectAvailable = createSelector([(state) => state.products], (products) =>
+  products.filter((product) => product.stock > 0),
+);
+
+const products = [
+  {id: 1, stock: 2},
+  {id: 2, stock: 0},
+];
+const first = selectAvailable({products, theme: 'light'});
+const second = selectAvailable({products, theme: 'dark'});
+console.log(first === second); // true
+```
+
+Изменение темы не требует заново фильтровать товары. При новой ссылке на массив после обновления запасов selector
+пересчитает результат. При прямой мутации старого массива кеш может вернуть устаревшие данные: memoization зависит от
+стабильности и иммутабельности входов.
+
+Не нужно хранить `availableProducts` дублирующим полем state, если оно полностью вычисляется из products. Простой доступ
+к полю не обязан быть memoized: кеш полезен, когда он устраняет реальную работу или ненужное создание ссылок.
 
 </td></tr></table>
 
@@ -347,8 +514,38 @@ Middleware перехватывает dispatch между caller и reducer. О�
 
 **Полный ответ**
 
-Middleware перехватывает dispatch между caller и reducer. Оно используется для async flows, logging, analytics и
-обработки ошибок. Middleware не должно скрывать критичную бизнес-логику без наблюдаемых actions.
+Middleware оборачивает dispatch: получает `getState` и `dispatch`, функцию `next` и текущий action. Может выполнять
+работу до и после следующего звена либо обработать специальный action самостоятельно. В Redux Toolkit пользовательское
+middleware добавляют к существующим стандартным, а не заменяют их без причины.
+
+```js
+import {configureStore} from '@reduxjs/toolkit';
+
+const trace = [];
+const audit =
+  ({getState}) =>
+  (next) =>
+  (action) => {
+    const before = getState();
+    const result = next(action);
+    trace.push({type: action.type, before, after: getState()});
+    return result;
+  };
+
+const store = configureStore({
+  reducer: (state = 0, action) => (action.type === 'add' ? state + 1 : state),
+  middleware: (defaults) => defaults().concat(audit),
+});
+store.dispatch({type: 'add'});
+console.log(trace); // [{type: 'add', before: 0, after: 1}]
+```
+
+Результат `next(action)` стоит возвращать: middleware ниже может предоставить promise или другой контракт. Повторно
+вызвать `dispatch(action)` вместо `next(action)` означает запустить цепочку с начала; без условия это способно привести
+к рекурсии.
+
+Это пример локальной диагностики, не production-аудит: реальные логи следует ограничивать по размеру и очищать от
+токенов, персональных данных и больших payload.
 
 </td></tr></table>
 
@@ -365,8 +562,54 @@ observable middleware или listener middleware. Результат обычн�
 
 **Полный ответ**
 
-Это HTTP, storage, timers, navigation, случайность и любое взаимодействие вне чистого reducer. Их реализуют thunk, saga,
-observable middleware или listener middleware. Результат обычно возвращается в store новым action.
+Side effects — взаимодействия с миром вне вычисления state. Их организуют через middleware или async orchestration:
+например, RTK Query для server cache, thunk для разовой операции и listener middleware для реакции на события. Reducer
+получает уже описанные результаты этих действий.
+
+```js
+import {configureStore, createAsyncThunk, createSlice} from '@reduxjs/toolkit';
+
+const loadUser = createAsyncThunk('user/load', (id, {signal, extra}) => extra.getUser(id, signal));
+
+const user = createSlice({
+  name: 'user',
+  initialState: {value: null, requestId: null, status: 'idle'},
+  reducers: {},
+  extraReducers: (builder) =>
+    builder
+      .addCase(loadUser.pending, (state, action) => {
+        state.status = 'loading';
+        state.requestId = action.meta.requestId;
+      })
+      .addCase(loadUser.fulfilled, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.value = action.payload;
+        state.status = 'success';
+        state.requestId = null;
+      })
+      .addCase(loadUser.rejected, (state, action) => {
+        if (state.requestId !== action.meta.requestId) return;
+        state.status = action.meta.aborted ? 'idle' : 'error';
+        state.requestId = null;
+      }),
+});
+
+function makeUserStore(api) {
+  return configureStore({
+    reducer: user.reducer,
+    middleware: (defaults) => defaults({thunk: {extraArgument: api}}),
+  });
+}
+```
+
+Зависимость `api.getUser(id, signal)` передается снаружи и может выполнить fetch или вернуть тестовый promise. RTK
+создает lifecycle actions с ID запроса. Если запрос B стартовал позже A и завершился раньше, ответ A больше не
+перезапишет выбранного пользователя. Старый запрос можно дополнительно отменить через `dispatch(loadUser(id)).abort()`;
+реализация API должна учитывать signal, чтобы действительно прекратить I/O.
+
+Promise dispatch async thunk по умолчанию разрешается итоговым action, даже при rejected. Вызывающему коду, которому
+важно обработать ошибку через try/catch, нужен `await dispatch(loadUser(id)).unwrap()`. Для нескольких независимых
+пользователей статусы и requestId лучше разделить по ключу, а не использовать один глобальный слот.
 
 </td></tr></table>
 
@@ -383,8 +626,20 @@ observable middleware или listener middleware. Результат обычн�
 
 **Полный ответ**
 
-Явный поток данных, хорошие DevTools, предсказуемые updates, testability и удобная диагностика сложных сценариев.
-Центральный event log полезен большим командам. Экосистема предлагает устойчивые patterns для normalized data.
+Сильная сторона Redux — явные переходы состояния, которые можно независимо тестировать и сопоставлять с
+пользовательскими событиями. DevTools помогают найти конкретный action, после которого state стал неожиданным, а
+selectors дают единый способ чтения доменных данных.
+
+Например, в корзине итоговая цена зависит от позиций, скидок и валюты. Вместо трех независимых копий суммы в разных
+компонентах reducers обновляют исходные данные, а selector вычисляет итог. При ошибке можно воспроизвести
+последовательность «добавил товар → применил скидку → удалил товар» и проверить расчет, не поднимая весь UI.
+
+При этом Redux не гарантирует корректность модели: неправильно спроектированный reducer или action с неоднозначным
+смыслом остаются ошибками. DevTools также не заменяют серверный аудит изменений, а история состояния может включать
+чувствительные данные. Ее использование и экспорт должны соответствовать требованиям приложения.
+
+На интервью полезно объяснить, какую проблему решают эти возможности, а не перечислять Redux как обязательный выбор
+каждого проекта.
 
 </td></tr></table>
 
@@ -401,8 +656,20 @@ observable middleware или listener middleware. Результат обычн�
 
 **Полный ответ**
 
-Дополнительные actions, reducers, selectors и async conventions увеличивают объем кода и порог входа. Глобальный store
-легко перегрузить локальным state. Плохая granularity вызывает лишние updates и связанность features.
+Redux добавляет слой действий, reducers, selectors и правил для async операций. Даже Toolkit не убирает необходимость
+определить владельца состояния, границы features и смысл событий.
+
+Конкретный пример из интерфейса: если root selector возвращает весь state, изменение несвязанного фильтра может
+заставить подписанный компонент реагировать на весь новый объект. Вместо этого выбирают нужное поле или memoized
+selector. Если ввод каждого символа локального черновика становится глобальным событием, получают лишний шум истории и
+сильную связанность компонентов.
+
+Другой риск — неограниченный рост store при накоплении всех ответов сервера и временных данных. Query/cache слой решает
+freshness, eviction и дедупликацию; вручную поддерживать эти свойства значительно дороже простого reducer. Store с
+требованиями persistence также требует продумать миграции схемы и очистку состояния после выхода пользователя.
+
+Оценивать стоимость нужно по конкретным метрикам: количество связанных компонентов, сложность переходов, объем
+состояния, профилирование UI и время отладки, а не только по количеству файлов.
 
 </td></tr></table>
 
@@ -420,9 +687,20 @@ observable middleware или listener middleware. Результат обычн�
 
 **Полный ответ**
 
-Когда много удаленных компонентов используют общее сложное состояние, важны audit/debugging и несколько команд меняют
-одни domain entities. Он полезен для долгоживущих async workflows и normalized caches. Решение должно окупать
-инфраструктуру.
+Redux оправдан, когда действительно нужна общая доменная модель и предсказуемая обработка событий, затрагивающих
+несколько независимых частей приложения. Например, в редакторе заказа итог, список позиций, панель подтверждения и
+история операций зависят от одной модели корзины; добавление и удаление позиций должны одинаково восприниматься всеми
+экранами.
+
+Если такие события пересекают несколько features, общий store и один набор reducers упрощают тестирование инвариантов.
+Нормализованные сущности через `createEntityAdapter` помогают обновлять позицию по идентификатору без изменения ее
+дублирующих копий. Для долгой операции можно описать переходы pending/success/error и защититься от устаревшего ответа
+по requestId.
+
+Размер приложения сам по себе не аргумент. Большой сайт с независимыми страницами и server state может быть проще на
+query cache + локальном состоянии, тогда как небольшой редактор с Undo/Redo и сложными переходами выиграет от
+централизованной модели. Выбор обосновывают характером состояния и реальной сложностью совместных изменений, а не числом
+разработчиков или компонентов.
 
 </td></tr></table>
 
@@ -439,8 +717,19 @@ observable middleware или listener middleware. Результат обычн�
 
 **Полный ответ**
 
-Для формы, раскрытия панели или данных одного feature часто достаточно component state или query cache. Если actions
-лишь дублируют простые setters, архитектура не дает пользы. Начинать лучше с colocated state.
+Redux не нужен для данных, которые принадлежат конкретному компоненту, уже имеют надежного владельца или вычисляются из
+существующего состояния. У раскрытого меню владелец — меню, у поискового запроса, который нужно копировать ссылкой,
+часто URL, у загрузки списка с кешем — query layer.
+
+Например, в форме создания заказа черновые значения, touched и локальные ошибки валидации разумно хранить в form layer.
+После успешного submit обновляется общее состояние заказов или инвалидируется кеш. Если форма должна пережить навигацию
+между страницами, меняется требование к lifetime: сначала можно поднять state в feature scope, не обязательно сразу
+переносить его во все приложение.
+
+Практическое правило: если action только переименовывает локальный setter, а общий store не дает полезного владения,
+истории или координации, лишний слой усложняет тесты и делает данные доступными дольше, чем нужно. Но если появятся
+совместное редактирование, восстановление черновика или независимые потребители, можно выделить общий state позже,
+сохранив понятные границы.
 
 </td></tr></table>
 
