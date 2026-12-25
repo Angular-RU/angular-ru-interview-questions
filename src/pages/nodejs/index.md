@@ -22,8 +22,16 @@ build tools и automation. Node предоставляет filesystem, processes
 
 **Полный ответ**
 
-Node.js — JavaScript runtime вне браузера, построенный вокруг V8 и системных API. Он используется для servers, CLI,
-build tools и automation. Node предоставляет filesystem, processes и network APIs, которых нет в browser sandbox.
+Node.js связывает движок V8 (выполнение JavaScript и управление памятью), системные API и libuv (цикл событий и
+асинхронная работа с ОС). Это среда выполнения, а не язык и не HTTP-фреймворк: Express и NestJS работают поверх нее.
+
+Типичный сервер принимает запрос, запускает асинхронную операцию БД и освобождает цикл событий для других запросов, пока
+ожидает результат. При этом синхронное чтение большого файла или длительный расчет в обработчике задерживает остальные
+запросы того же процесса.
+
+Поэтому Node удобен для сетевых сервисов, CLI и frontend tooling, но тяжелые вычисления требуют отдельной стратегии
+(например, worker pool). На собеседовании полезно отделять возможности языка от API среды и отличать concurrency от
+parallelism.
 
 </td></tr></table>
 
@@ -40,8 +48,18 @@ analysis, top-level await и browser-compatible syntax. Resolution и interop с
 
 **Полный ответ**
 
-Это стандартная система `import`/`export`, включаемая расширением `.mjs` или `"type": "module"`. Она поддерживает static
-analysis, top-level await и browser-compatible syntax. Resolution и interop с CommonJS имеют отдельные правила.
+ESM связывает граф модулей до выполнения их кода. Экспортируемые bindings могут обновляться, а импортирующая сторона
+наблюдает новое значение. Node определяет ESM по явному расширению `.mjs` или полю `"type": "module"` ближайшего
+package.json для файлов `.js`; расширение `.cjs` явно означает CommonJS. Лучше задавать тип явно, а не полагаться на
+распознавание синтаксиса.
+
+Например, для локального ESM-файла пишут `import {sum} from './math.js'`: при стандартном разрешении в Node нужно
+указывать расширение. Bundler может разрешать путь без расширения, поэтому успешная сборка не гарантирует, что прямой
+запуск Node сработает.
+
+Top-level await позволяет дождаться инициализации при загрузке модуля, но задерживает зависящие от него модули. При
+импорте CommonJS default export надежнее эвристически обнаруживаемых именованных экспортов. Подробнее:
+[ECMAScript modules](https://nodejs.org/api/esm.html).
 
 </td></tr></table>
 
@@ -58,8 +76,28 @@ analysis, top-level await и browser-compatible syntax. Resolution и interop с
 
 **Полный ответ**
 
-Это объект environment variables текущего процесса. Значения являются строками или `undefined`, поэтому их нужно
-валидировать и преобразовывать. Секреты server process нельзя автоматически встраивать во frontend bundle.
+ОС передает окружение процессу при запуске. `process.env.PORT` содержит строку, а при отсутствующей переменной
+возвращается `undefined`. Конфигурацию лучше разобрать один раз при старте и передавать далее типизированные значения.
+
+```js
+function parsePort(value = '3000') {
+  if (!/^\d+$/.test(value)) throw new Error('Invalid PORT');
+  const port = Number(value);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error('Invalid PORT');
+  }
+  return port;
+}
+
+const port = parsePort(process.env.PORT);
+```
+
+Пустая строка и `3000abc` здесь отвергаются, а не превращаются в число через `Number('')` или `parseInt`. Аналогично
+`Boolean('false')` дает `true`, поэтому булевы настройки нужно разбирать явно.
+
+Изменение окружения не изменяет окружение родительского процесса; дочернему процессу можно передать отдельный `env`. Не
+выводите все окружение в лог и не передавайте секреты клиентскому приложению: в браузерной сборке подставленные значения
+доступны пользователю.
 
 </td></tr></table>
 
@@ -76,8 +114,28 @@ analysis, top-level await и browser-compatible syntax. Resolution и interop с
 
 **Полный ответ**
 
-Это отдельный процесс операционной системы, запущенный из Node через `spawn`, `exec` или `fork`. Он имеет отдельную
-память и может выполнять внешнюю команду. Нужно обрабатывать exit code, stderr, signals и размер output.
+API `node:child_process` запускает отдельный процесс ОС. У него свои память, ресурсы и жизненный цикл. `spawn`
+предоставляет потоки ввода-вывода, `exec` запускает команду через shell и буферизует результат, `fork` запускает другой
+Node-процесс с каналом IPC. `execFile` по умолчанию запускает исполняемый файл без shell.
+
+```js
+import {spawn} from 'node:child_process';
+
+const child = spawn(process.execPath, ['-e', 'console.log("done")'], {
+  stdio: ['ignore', 'inherit', 'inherit'],
+});
+
+child.on('error', (error) => console.error(error));
+child.on('close', (code, signal) => {
+  if (code !== 0 || signal) process.exitCode = 1;
+});
+```
+
+Событие `error` сообщает, например, что процесс не удалось запустить; `close` наступает после закрытия stdio, а не
+только завершения процесса. При использовании pipe нужно потреблять stdout/stderr, иначе заполнение буфера может
+задержать дочерний процесс. Для пользовательских аргументов избегают конкатенации shell-команды; передают аргументы
+отдельно, проверяют допустимые значения и ограничивают время работы. Отправка сигнала не доказывает, что все дочернее
+дерево уже завершилось. [Child process](https://nodejs.org/api/child_process.html).
 
 </td></tr></table>
 
@@ -94,8 +152,17 @@ APIs и origin restrictions. Общий JavaScript syntax не гарантир�
 
 **Полный ответ**
 
-В Node нет DOM, `window` и browser security model, но доступны `process`, filesystem и server sockets. Browser имеет UI,
-Web APIs и origin restrictions. Общий JavaScript syntax не гарантирует совместимость окружений.
+Оба окружения могут выполнять один и тот же ECMAScript, но предоставляют разные host API. Браузер дает DOM, события
+пользовательского интерфейса и rendering; Node предоставляет доступ к файловой системе, процессам и server sockets в
+пределах прав ОС. Современный Node также реализует ряд Web APIs, например `fetch`, `URL` и `AbortController`, поэтому
+наличие `fetch` не является проверкой браузерного окружения.
+
+Практический пример: Angular SSR выполняет часть кода на сервере. Обращение к `window` при загрузке модуля может вызвать
+ReferenceError еще до рендера; работу с DOM следует выполнять только на клиенте. Бизнес-логику, не зависящую от host
+API, проще использовать и тестировать в обоих окружениях.
+
+Node не применяет браузерную CORS-проверку исходящих запросов. Это не отменяет авторизацию сервера и не делает
+безопасным перенос пользовательского доступа к файловой системе на backend.
 
 </td></tr></table>
 
@@ -113,9 +180,25 @@ loop.
 
 **Полный ответ**
 
-Программа регистрирует handlers, а runtime вызывает их при событиях I/O, timers или завершении задач. Это позволяет
-обслуживать много соединений без отдельного JavaScript thread на каждое. CPU-bound handler все равно блокирует event
-loop.
+Node строит обработку I/O вокруг событий и callback. Вместо ожидания сетевого ответа синхронно программа регистрирует
+продолжение, а цикл событий выполняет его, когда результат готов. Promise и async/await позволяют выражать эту модель
+без явных callback, но не превращают синхронную операцию в фоновую.
+
+```js
+import {EventEmitter} from 'node:events';
+
+const bus = new EventEmitter();
+const order = [];
+bus.on('ready', () => order.push('handler'));
+bus.emit('ready');
+order.push('after');
+console.log(order); // ['handler', 'after']
+```
+
+`EventEmitter.emit` вызывает зарегистрированные handlers синхронно, поэтому «событийный» не означает «асинхронный».
+Тяжелый handler блокирует другие callbacks. Кроме того, для `EventEmitter` событие `error` без обработчика приводит к
+выбрасыванию ошибки. В реальном приложении важно контролировать длительность обработчиков, обработку ошибок и снятие
+ненужных подписок.
 
 </td></tr></table>
 
@@ -132,8 +215,17 @@ require() — CommonJS function с синхронной загрузкой и ru
 
 **Полный ответ**
 
-`require()` — CommonJS function с синхронной загрузкой и runtime-вызовом. Static `import` анализируется до выполнения и
-работает в ESM. Dynamic `import()` асинхронен и доступен в обоих современных контекстах.
+CommonJS `require()` является функцией: путь можно вычислять во время выполнения, а модуль загружается синхронно.
+Статический `import` входит в синтаксис ESM, формирует граф зависимостей до выполнения и предоставляет live bindings.
+Динамический `import()` возвращает Promise, поэтому подходит для ленивой загрузки и доступен в ESM и CommonJS.
+
+В современном Node `require()` может загрузить синхронный ES-модуль, если весь граф его зависимостей не использует
+top-level await. Это зависит от поддерживаемой версии Node; нельзя считать взаимозаменяемыми все ESM и CommonJS. При
+top-level await используют `await import(...)`.
+
+Например, при переходе CLI с CommonJS на ESM недостаточно заменить все require на import: нужно проверить тип файлов,
+расширения относительных путей, форму экспортов зависимостей и минимальную версию Node.
+[CommonJS modules](https://nodejs.org/api/modules.html) и [ESM](https://nodejs.org/api/esm.html).
 
 </td></tr></table>
 
@@ -150,8 +242,16 @@ V8 — JavaScript engine от Chromium, который парсит, интер�
 
 **Полный ответ**
 
-V8 — JavaScript engine от Chromium, который парсит, интерпретирует и JIT-компилирует код. Node использует V8 для
-выполнения ECMAScript. Browser APIs и Node APIs находятся вокруг engine, а не внутри языка.
+V8 — движок JavaScript, который использует Node и Chromium. Он разбирает код, исполняет его через интерпретатор и при
+необходимости оптимизирует горячие участки JIT-компиляцией. Кроме того, V8 выделяет память для JavaScript объектов и
+автоматически освобождает недостижимые объекты через garbage collector.
+
+Отдельно Node предоставляет API I/O, а браузер — DOM и rendering. Например, ошибка `fs.readFile` относится к API Node,
+тогда как создание объекта и выполнение функции относятся к JavaScript/V8.
+
+Практическое следствие: память процесса не равна размеру JS heap (например, Buffer может хранить данные вне heap). При
+диагностике утечки полезно сравнить heapUsed, external и RSS, а не считать рост RSS доказательством утечки JS-объектов.
+Избегайте микроптимизаций, основанных только на предположениях о JIT: используйте профилирование реального workload.
 
 </td></tr></table>
 
@@ -168,8 +268,16 @@ libuv — библиотека Node для event loop, async I/O, timers, filesy
 
 **Полный ответ**
 
-libuv — библиотека Node для event loop, async I/O, timers, filesystem и thread pool. Она скрывает различия операционных
-систем. Не все операции выполняются на главном JavaScript thread.
+libuv предоставляет event loop, абстракции OS I/O, timers и общий thread pool для операций, которые нельзя удобно
+выполнять через неблокирующие механизмы ОС. TCP I/O обычно обслуживается через готовность сокетов или завершение
+операций ОС, а не через один поток на каждое соединение.
+
+Асинхронные файловые операции, некоторые DNS-операции (например, `dns.lookup`) и часть криптографии используют thread
+pool. Долгая операция в этом пуле может задержать другие операции пула, даже если сам event loop не занят вычислениями.
+
+При высокой задержке полезно выяснить, заблокирован ли главный JavaScript-поток либо насыщен worker pool; увеличение
+`UV_THREADPOOL_SIZE` без измерений не гарантирует улучшения и потребляет дополнительные ресурсы.
+[Don't block the event loop or worker pool](https://nodejs.org/learn/asynchronous-work/dont-block-the-event-loop).
 
 </td></tr></table>
 
@@ -186,8 +294,25 @@ Microtasks выполняются между соответствующими э
 
 **Полный ответ**
 
-Event loop проходит фазы timers, pending callbacks, poll, check и close callbacks, обрабатывая готовые задачи.
-Microtasks выполняются между соответствующими этапами. Детали важны при диагностике starvation и порядка callbacks.
+Event loop Node координирует готовые callbacks: timers выполняет callbacks по истечении минимальной задержки, poll
+обрабатывает I/O, check выполняет `setImmediate`, close callbacks обслуживает закрытие некоторых ресурсов. Есть и
+pending callbacks. В Node начиная с 20 изменилось положение обработки timers относительно poll; не стоит запоминать
+старую схему как универсальный порядок исполнения.
+
+```js
+import {readFile} from 'node:fs';
+
+readFile(new URL(import.meta.url), () => {
+  setTimeout(() => console.log('timeout'), 0);
+  setImmediate(() => console.log('immediate'));
+});
+```
+
+Внутри I/O callback здесь `immediate` выполняется раньше `timeout`. При планировании из верхнего уровня модуля такой
+порядок обещать нельзя. Таймер задает минимальный порог, а не точное время вызова. Очереди `process.nextTick` и Promise
+microtasks обрабатываются отдельно от фаз; бесконечная цепочка nextTick или microtasks может оставить I/O без
+возможности выполниться.
+[Node.js event loop](https://nodejs.org/learn/asynchronous-work/event-loop-timers-and-nexttick).
 
 </td></tr></table>
 
@@ -204,8 +329,17 @@ APIs, Node — к libuv phases и server I/O. Нельзя механическ�
 
 **Полный ответ**
 
-Оба координируют tasks и microtasks, но источники событий и фазы различаются. Browser привязан к rendering frames и Web
-APIs, Node — к libuv phases и server I/O. Нельзя механически переносить весь порядок callbacks между окружениями.
+В обоих runtime есть задачи и microtasks, но браузер использует свой event loop с возможностью обновления изображения
+между задачами, а Node использует фазы libuv и собственный `process.nextTick`. `requestAnimationFrame` предназначен для
+браузерного рендера, `setImmediate` в Node связан с фазой check.
+
+Даже внутри Node порядок зависит от контекста: при синхронном CommonJS entry point очередь nextTick обычно
+обрабатывается прежде Promise microtasks, а ESM уже выполняется в контексте microtask. Поэтому тест на конкретный
+порядок top-level callbacks не всегда переносим между CJS и ESM.
+
+Практически длинная цепочка microtasks может задержать рендер в браузере или обработку запросов в Node. Не используйте
+искусственный таймер для обеспечения порядка бизнес-операций: выразите зависимости через await, события завершения или
+явную композицию.
 
 </td></tr></table>
 
@@ -222,8 +356,20 @@ CommonJS — историческая module system Node с require() и module.
 
 **Полный ответ**
 
-CommonJS — историческая module system Node с `require()` и `module.exports`. Модули загружаются синхронно и имеют
-собственный wrapper scope. Экосистема постепенно переходит на стандартные ES Modules.
+CommonJS загружает модуль при вызове `require()`. Node оборачивает его в функцию, предоставляя `module`, `exports`,
+`require`, `__filename` и `__dirname`; переменные верхнего уровня локальны для модуля. `exports` изначально ссылается на
+тот же объект, что и `module.exports`, но переназначение самой переменной `exports` не заменяет экспортируемый объект.
+
+```js
+// settings.cjs
+exports.port = 3000;
+exports = {port: 4000}; // не заменяет module.exports
+```
+
+`require('./settings.cjs').port` вернет 3000. Для полной замены нужно присвоить `module.exports`. Загруженные модули
+обычно кэшируются по разрешенному имени файла; повторный require не создает новый независимый экземпляр состояния. При
+циклических зависимостях другой модуль может увидеть частично инициализированные exports. Это важно для проектирования
+общего состояния и тестов.
 
 </td></tr></table>
 
@@ -240,8 +386,23 @@ CommonJS — историческая module system Node с `require()` и `modu
 
 **Полный ответ**
 
-В CommonJS это directory текущего module file. ESM использует стандартный `import.meta.url`, из которого путь получают
-через `fileURLToPath`. Отсутствие `__dirname` связано с другой module model, а не с невозможностью работать с путями.
+В CommonJS `__dirname` — путь к каталогу текущего файла, а `process.cwd()` — текущий рабочий каталог процесса. Они могут
+различаться, например, если CLI запустили из другого проекта.
+
+```js
+import {readFile} from 'node:fs/promises';
+import {dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+
+const moduleDir = dirname(fileURLToPath(import.meta.url));
+const contents = await readFile(new URL('./config.json', import.meta.url), 'utf8');
+console.log(moduleDir, JSON.parse(contents));
+```
+
+`new URL` позволяет передать путь относительно ESM-модуля в поддерживающие URL файловые API. Для обычного пути
+используйте `fileURLToPath`, а не чтение URL.pathname: пробелы, кодирование и Windows-пути требуют корректного
+преобразования. В современных версиях Node для локальных file-модулей есть также `import.meta.dirname`; вариант выше
+поддерживает более старые ESM версии. [ESM import.meta](https://nodejs.org/api/esm.html).
 
 </td></tr></table>
 
@@ -258,8 +419,31 @@ streams. Backpressure предотвращает переполнение мед
 
 **Полный ответ**
 
-Stream обрабатывает данные частями вместо загрузки всего объема в память. Бывают readable, writable, duplex и transform
-streams. Backpressure предотвращает переполнение медленного consumer.
+Streams передают данные частями: Readable производит, Writable потребляет, Duplex имеет оба направления, Transform
+преобразует данные. Они подходят для больших файлов и сетевых ответов, где чтение целиком увеличивает память и
+задерживает начало передачи.
+
+```js
+import {Readable, Writable} from 'node:stream';
+import {pipeline} from 'node:stream/promises';
+
+let result = '';
+await pipeline(
+  Readable.from(['hello', ' world']),
+  new Writable({
+    write(chunk, encoding, callback) {
+      result += chunk.toString();
+      callback();
+    },
+  }),
+);
+console.log(result); // hello world
+```
+
+Здесь строка накапливается только для демонстрации; реальный consumer должен обрабатывать порции без накопления всего
+входа. Backpressure позволяет producer замедлиться: при ручной записи после `write() === false` следует дождаться drain.
+`pipeline` координирует потоки, завершение и ошибки. `highWaterMark` — порог буферизации, а не жесткий лимит памяти,
+поэтому поток сам по себе не гарантирует постоянное потребление памяти. [Streams](https://nodejs.org/api/stream.html).
 
 </td></tr></table>
 
@@ -276,8 +460,25 @@ Buffer представляет последовательность bytes в No
 
 **Полный ответ**
 
-`Buffer` представляет последовательность bytes в Node и используется для файлов, sockets и binary protocols. Encoding
-нужно задавать явно при преобразовании в строку. В browser близкие primitives — `ArrayBuffer` и typed arrays.
+Buffer — разновидность Uint8Array для работы с байтами. Строка хранит текст, а ее длина в JavaScript (UTF-16 code units)
+не равна числу байт UTF-8. Это важно при расчете длины сообщения и обработке бинарных протоколов.
+
+```js
+import {Buffer} from 'node:buffer';
+
+const data = Buffer.from('Я', 'utf8');
+console.log(data.length); // 2, а не 1
+console.log(data.toString('utf8')); // Я
+
+const view = data.subarray(0, 1);
+const copy = Buffer.from(view);
+view[0] = 0;
+console.log(data[0], copy[0]); // 0, 208
+```
+
+`subarray` создает представление той же памяти, тогда как `Buffer.from(buffer)` создает копию. Отдельный кусок UTF-8
+может обрываться посреди символа: для текстового потока нужен декодер с сохранением состояния. `Buffer.alloc` обнуляет
+память; `allocUnsafe` нельзя отдавать наружу до полного заполнения. [Buffer](https://nodejs.org/api/buffer.html).
 
 </td></tr></table>
 
@@ -294,8 +495,30 @@ CPU-bound вычислений, а не обычного async I/O. Обмен �
 
 **Полный ответ**
 
-Worker threads выполняют JavaScript параллельно внутри одного Node process с отдельными isolates. Они подходят для
-CPU-bound вычислений, а не обычного async I/O. Обмен сообщениями и shared memory добавляют overhead.
+Worker threads запускают JavaScript в отдельных V8 isolates с собственными event loops внутри одного процесса. Это
+позволяет разгрузить основной поток на CPU-bound задачах. Для обычного неблокирующего I/O как правило достаточно
+встроенных асинхронных API.
+
+```js
+import {Worker} from 'node:worker_threads';
+import {once} from 'node:events';
+
+const worker = new Worker(
+  'const {parentPort, workerData} = require("node:worker_threads"); parentPort.postMessage(workerData ** 2);',
+  {eval: true, workerData: 7},
+);
+const exited = once(worker, 'exit');
+const [result] = await once(worker, 'message');
+const [code] = await exited;
+if (code !== 0) throw new Error('Worker failed');
+console.log(result); // 49
+```
+
+Здесь строка кода фиксированная; в приложении обычно используют отдельный файл worker, а не входной текст пользователя.
+Данные передаются структурным клонированием, transfer list может передать владение ArrayBuffer, а SharedArrayBuffer
+позволяет разделять память и требует синхронизации через Atomics. Создание worker и передача данных стоят времени,
+поэтому для частых задач полезен ограниченный пул и обработка ошибок, завершения без результата и отмены.
+[Worker threads](https://nodejs.org/api/worker_threads.html).
 
 </td></tr></table>
 
