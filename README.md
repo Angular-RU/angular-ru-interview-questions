@@ -41,6 +41,20 @@ npx skills@latest add https://github.com/Angular-RU/angular-ru-interview-questio
 После установки вопросы и ответы доступны без доступа к сайту. Генерация и проверка выполняются автоматически через
 `npm run skills:check`.
 
+## Форматирование Markdown
+
+Для редактирования вопросов, ответов и документации используйте Prettier:
+
+```bash
+npm ci
+npm run format:md
+npm run format:md:check
+```
+
+Команды используют общую конфигурацию Prettier (Markdown: отступ 2 пробела, ширина строки 120 символов). Сгенерированные
+AI Skills и другие игнорируемые файлы не форматируются. Общая проверка `npm run format:check` в GitHub Actions уже
+включает исходные Markdown-файлы.
+
 ## Основы и инструменты
 
 ### Архитектура компьютера [<img src="public/logos/computer-science.svg" width="24" alt="Computer Science logo" />](public/logos/computer-science.svg)
