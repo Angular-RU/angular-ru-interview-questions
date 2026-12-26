@@ -93,8 +93,8 @@ function OrdersPage() {
   template: `
     @for (order of orders(); track order.id) {
       <button
-        type="button"
         (click)="cancel.emit(order.id)"
+        type="button"
       >
         {{ order.number }}
       </button>
@@ -1443,8 +1443,8 @@ React Virtuoso; Angular — CDK virtual scrolling. Fixed item height проще 
 
 ```html title="Angular"
 <cdk-virtual-scroll-viewport
-  itemSize="50"
   class="viewport"
+  itemSize="50"
 >
   <div *cdkVirtualFor="let item of items; trackBy: trackById">{{ item.name }}</div>
 </cdk-virtual-scroll-viewport>

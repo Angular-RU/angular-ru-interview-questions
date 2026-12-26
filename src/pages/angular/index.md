@@ -2989,8 +2989,8 @@ export class ParentComponent {
   selector: 'app-counter',
   template: `
     <button
-      type="button"
       (click)="increment.emit(count() + 1)"
+      type="button"
     >
       +1
     </button>
@@ -6293,8 +6293,8 @@ import {AuthService} from './auth.service';
         autocomplete="current-password"
       />
       <button
-        type="submit"
         [disabled]="isLoading()"
+        type="submit"
       >
         Login
       </button>
@@ -6381,8 +6381,8 @@ import {AuthService} from './auth.service';
   selector: 'app-header',
   template: `
     <button
-      type="button"
       (click)="logout()"
+      type="button"
     >
       Logout
     </button>

@@ -3,8 +3,8 @@
 
     <div class="wrapper-container">
         <section
-            class="wrapper left"
             aria-label="Movies"
+            class="wrapper left"
         >
             <div class="widget">
                 @if (moviesState().status === 'loading') {
@@ -20,8 +20,8 @@
         </section>
 
         <aside
-            class="wrapper right"
             aria-label="Ticket availability"
+            class="wrapper right"
         >
             <div class="widget">
                 @if (ticketAvailabilityState().status === 'loading') {
@@ -41,8 +41,8 @@
 
     @if (bookingMessage(); as message) {
         <p
-            class="booking-message"
             aria-live="polite"
+            class="booking-message"
         >
             {{ message }}
         </p>

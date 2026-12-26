@@ -1,18 +1,23 @@
 {
     "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-    "env": {},
-    "extends": ["github>taiga-family/renovate-config", ":preserveSemverRanges"],
-    "postUpdateOptions": ["npmInstallTwice"],
     "automerge": true,
     "automergeType": "pr",
-    "platformAutomerge": false,
+    "env": {},
+    "extends": ["github>taiga-family/renovate-config", ":preserveSemverRanges"],
     "packageRules": [
         {
-            "matchPackageNames": ["/^@angular\\//", "/^@angular-devkit\\//", "/^@schematics\\//", "ng-packagr"],
-            "separateMinorPatch": false,
+            "matchPackageNames": [
+                "/^@angular\\//",
+                "/^@angular-devkit\\//",
+                "/^@schematics\\//",
+                "ng-packagr"
+            ],
             "postUpgradeTasks": {
                 "commands": []
-            }
+            },
+            "separateMinorPatch": false
         }
-    ]
+    ],
+    "platformAutomerge": false,
+    "postUpdateOptions": ["npmInstallTwice"]
 }

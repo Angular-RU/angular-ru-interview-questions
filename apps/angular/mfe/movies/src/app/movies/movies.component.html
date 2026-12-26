@@ -9,8 +9,8 @@
             <article class="movie-card">
                 <img
                     class="movie-card__preview"
-                    [src]="movie.preview"
                     [alt]="movie.title"
+                    [src]="movie.preview"
                 />
 
                 <div class="movie-card__content">
@@ -21,8 +21,8 @@
                     <p class="movie-card__rating">★ {{ movie.rating }}</p>
 
                     <button
-                        class="movie-card__button"
                         type="button"
+                        class="movie-card__button"
                         (click)="selectMovie(movie)"
                     >
                         Check availability
