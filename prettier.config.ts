@@ -40,7 +40,13 @@ export default {
         },
         {
             files: ['*.md'],
-            options: {parser: 'markdown', tabWidth: 2},
+            options: {
+                parser: 'markdown',
+                printWidth: 120,
+                proseWrap: 'always',
+                tabWidth: 2,
+                embeddedLanguageFormatting: 'auto',
+            },
         },
         {
             files: ['*.html'],
