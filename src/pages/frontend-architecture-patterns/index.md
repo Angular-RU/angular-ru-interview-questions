@@ -851,17 +851,25 @@ Jamstack отделяет заранее сгенерированный markup �
 
 **Полный ответ**
 
-Jamstack отделяет заранее сгенерированный markup от динамических API и раздает static assets через CDN. Подходит для
-контентных сайтов, документации и marketing pages; authenticated dashboard обычно требует CSR или hybrid rendering.
+Jamstack — архитектурный подход, в котором выдача веб-контента отделена от его подготовки и серверных операций.
+Например, CMS хранит новости, сборка генерирует HTML и статические ресурсы, а CDN раздает их без обращения к CMS на
+каждое открытие страницы. Интерактивный поиск, отправка формы или авторизация могут обращаться к API независимо от
+статической выдачи.
 
-```text
-content + templates = static HTML at build time
-static HTML = CDN
-interactive actions = APIs or serverless functions
-```
+Типичный поток публикации:
 
-Примеры: Astro с content API, Next.js с CMS. Angular поддерживает аналогичный вариант через prerendering и route-based
-render modes.
+1. Редактор сохраняет статью, webhook запускает сборку.
+2. Сборка формирует HTML, CSS, JS и публикует новую атомарную версию сайта.
+3. CDN обслуживает HTML и ресурсы, а подписка на рассылку отправляется через API.
+
+Ресурсы с хешем содержимого удобно кешировать надолго, а HTML должен достаточно быстро получать актуальные ссылки на
+них. Если сборка обновляет тысячи страниц при каждой правке, время публикации может стать неприемлемым. Тогда полезны
+Selective Prerendering, инкрементальная регенерация или SSR для изменчивой части.
+
+Возможна индивидуальная интерактивность поверх статического HTML: сам пользовательский dashboard тоже может иметь
+статическую оболочку, но персональные данные необходимо получать с авторизацией. Их нельзя вкладывать в общий сборочный
+артефакт или публичный CDN-кеш. В Angular аналогичный подход поддерживает
+[prerendering маршрутов](https://angular.dev/guide/ssr), в Astro — статическая выдача с интерактивными islands.
 
 </td></tr></table>
 </details>
@@ -877,26 +885,30 @@ render modes.
 
 **Полный ответ**
 
-Страница в основном состоит из static HTML, а независимые интерактивные islands гидратируются отдельно. В Astro это
-выражают directives `client:load`, `client:idle` и `client:visible`.
+Islands Architecture оставляет основную часть страницы в HTML, а JavaScript доставляет для конкретных интерактивных
+компонентов. Острова могут гидратироваться независимо: ошибка или отложенная загрузка виджета не должна блокировать
+остальной контент.
+
+Например, в Astro статья остается серверным контентом, поле поиска требуется сразу, а комментарии ниже первого экрана —
+только при прокрутке. Для импортированных UI-компонентов с renderer используется:
 
 ```astro title="Astro"
 <Article content={post} />
 <SearchBar client:load />
-<Newsletter client:visible />
-<Comments client:idle />
+<Comments client:visible />
 ```
 
-Angular не является islands framework, но incremental hydration и `@defer` решают похожую задачу при SSR: тяжелый блок
-можно загрузить и гидратировать по viewport или interaction trigger.
+Директива `client:load` запускает гидратацию после загрузки страницы, `client:visible` откладывает ее до попадания
+компонента в область видимости, `client:idle` — до менее нагруженного момента. Без клиентской директивы
+серверно-рендеренный framework-компонент не получает клиентскую интерактивность автоматически.
 
-```html title="Angular"
-@defer (on viewport) {
-<app-comments />
-} @placeholder {
-<app-comments-skeleton />
-}
-```
+Острова особенно полезны для документации, карточек товаров и статей с несколькими виджетами. Но независимые React roots
+не разделяют React Context; глобальную корзину или форму из множества островов придется связать через явный механизм
+(например, внешний store). Если таких связей слишком много, единое клиентское дерево может оказаться проще и не дороже.
+
+Angular SSR с `@defer` и [incremental hydration](https://angular.dev/guide/incremental-hydration) решает часть похожих
+задач внутри Angular-приложения, но не требует архитектуры независимых островов. См.
+[Astro Islands](https://docs.astro.build/en/concepts/islands/).
 
 </td></tr></table>
 </details>
@@ -912,20 +924,35 @@ Host загружает exposed modules независимо развернут�
 
 **Полный ответ**
 
-Host загружает exposed modules независимо развернутого remote в build time или runtime. Shared dependencies требуют
-совместимых версий; `singleton: true` снижает риск двух runtime framework, но не заменяет контракт версий.
+Module Federation позволяет модулю host во время выполнения получить модуль remote, собранный и опубликованный другой
+командой. У remote есть публичная точка входа и список exposed modules; host получает контейнер, инициализирует shared
+scope зависимостей и запрашивает экспорт. Такой подход снижает организационную связанность релизов, но переносит часть
+ошибок интеграции из build time в runtime.
 
-```js title="React"
+Например, Webpack remote предоставляет карточку товара:
+
+```js title="webpack.config.js (фрагмент)"
 new ModuleFederationPlugin({
   name: 'catalog',
   filename: 'remoteEntry.js',
   exposes: {'./ProductCard': './src/product-card'},
-  shared: {react: {singleton: true}, 'react-dom': {singleton: true}},
+  shared: {
+    react: {singleton: true},
+    'react-dom': {singleton: true},
+  },
 });
 ```
 
-Для Angular remote экспортирует routes или standalone component, а host подключает их через federation tooling. Shared
-state remote-модулем создает сильную runtime coupling; предпочтительнее versioned events или API contracts.
+На стороне host отдельно настраивается remote `catalog` и используется импорт `catalog/ProductCard`. Для Angular remote
+часто предоставляет routes или standalone component; конкретный механизм загрузки зависит от federation tooling.
+`singleton: true` ограничивает число экземпляров разделяемой зависимости в одном shared scope, но не делает
+несовместимые major-версии совместимыми.
+
+В эксплуатации надо проверять сценарии: remote недоступен, новая версия экспорта несовместима, CDN отдает устаревший
+remoteEntry, хост уже открыт со старой версией. Нужны совместимый публичный контракт, fallback UI, отдельные immutable
+артефакты и стратегия rollback. Общий UI-kit полезен, а один изменяемый store со всеми внутренними моделями может снова
+связать релизы разных команд. Подробнее:
+[Webpack Module Federation](https://webpack.js.org/concepts/module-federation/).
 
 </td></tr></table>
 </details>
@@ -944,12 +971,23 @@ JavaScript availability и client state становятся критичным�
 
 **Полный ответ**
 
-SPA загружает application shell и переключает routes на клиенте; последующая навигация быстрая, но initial bundle,
-JavaScript availability и client state становятся критичными. MPA получает новый HTML document для каждого перехода; она
-проще, надежнее без JavaScript и естественно индексируется, но теряет in-memory state между страницами.
+Главное отличие — граница перехода между страницами. В SPA маршрутизатор меняет содержимое того же документа, не
+загружая новый HTML-документ целиком. В классическом MPA переход по ссылке загружает другой документ с сервера, и
+браузер уничтожает прежний JS-контекст.
 
-React Router и Angular Router строят SPA. Next.js, Astro и Angular SSR могут сочетать server navigation, hydration и
-client navigation, поэтому реальный продукт часто является hybrid, а не чистой SPA или MPA.
+В SPA приложение при входе на `/orders/42` получает оболочку или SSR HTML, после запуска router загружает код и данные
+маршрута. При переходе на `/orders/43` может сохранить уже загруженный список. Нужно отдельно предусмотреть deep links
+(сервер должен обслужить URL), history/back, восстановление scroll, focus и состояние загрузки.
+
+MPA проще пользуется стандартной навигацией, HTTP-кодами, кешем документов и поведением браузера без JS. Однако данные в
+памяти страницы не сохраняются при загрузке нового документа, если их не перенести в URL, storage или серверную сессию.
+MPA тоже может быть тяжелым, а SPA — индексируемым при SSR; индексируемость и скорость не определяются только типом
+навигации.
+
+Оба подхода могут сочетаться: первая страница отдается сервером, затем используется client router, а отдельная ссылка
+открывает другую серверную страницу. При выборе измеряют начальную загрузку и последующие переходы на реальных
+устройствах, а также учитывают сложность доступного управления фокусом и историей браузера. См.
+[Angular rendering strategies](https://angular.dev/guide/ssr).
 
 </td></tr></table>
 </details>
@@ -965,19 +1003,37 @@ Cache strategy выбирают по типу ресурса; бездумный
 
 **Полный ответ**
 
-PWA использует Web App Manifest для installability и service worker для offline cache, update и background behavior.
-Cache strategy выбирают по типу ресурса; бездумный cache-first для API может показывать устаревшие данные.
+PWA — развиваемое поверх веб-приложения поведение: устанавливаемая оболочка (manifest с именем, иконками и start URL),
+доступная по HTTPS выдача и, когда это нужно продукту, service worker для автономной работы. Конкретные критерии
+установки и доступность API зависят от браузера. Service worker выполняется отдельно от страницы, проходит
+install/activate и может перехватывать fetch в своем scope.
 
-```js
+Для versioned статического ресурса допустим cache-first, а для пользовательских данных нужно отдельно выбирать стратегию
+и допустимую свежесть. Минимальный пример ограниченного service worker: кеш `assets-v1` заранее наполняется при install,
+перехватывается только известный публичный ресурс.
+
+```js title="sw.js (фрагмент)"
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  const url = new URL(request.url);
 
-  event.respondWith(caches.match(request).then((cached) => cached ?? fetch(request)));
+  if (request.method !== 'GET' || url.href !== new URL('/logo.svg', self.location.origin).href) {
+    return;
+  }
+
+  event.respondWith(caches.open('assets-v1').then(async (cache) => (await cache.match(request)) ?? fetch(request)));
 });
 ```
 
-В Angular базовый service worker добавляет `ng add @angular/pwa`; правила assets и data groups задаются в
-`ngsw-config.json`. React не содержит PWA layer, его настраивает build framework или Workbox.
+Этот обработчик ничего не сохраняет автоматически: если ресурс отсутствует в кеше, сеть используется как fallback;
+полную offline-стратегию нужно реализовать отдельно. Нельзя кешировать все запросы таким образом: личные данные могут
+остаться между сессиями пользователей, а повторение мутации из офлайн-очереди требует идемпотентности и согласования
+конфликтов.
+
+В Angular `ng add @angular/pwa` добавляет базовую конфигурацию service worker, assetGroups и dataGroups задают разные
+стратегии. В React выбор зависит от инструмента сборки. Обязательно проверяют первый офлайн-переход после установки,
+переход на новую версию кеша и восстановление после ошибки сети, а не только наличие иконки PWA. Подробнее:
+[Service Worker API](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API).
 
 </td></tr></table>
 </details>
@@ -993,19 +1049,25 @@ mobile-oriented UI components. React Native использует JavaScript/Type
 
 **Полный ответ**
 
-Capacitor помещает web app в native shell и дает bridge к Camera, Filesystem и другим platform APIs. Ionic добавляет
-mobile-oriented UI components. React Native использует JavaScript/TypeScript, но рендерит native views, а не DOM.
+В мобильной разработке важно различать способ отрисовки UI и способ доступа к platform API.
 
-```ts
-const photo = await Camera.getPhoto({
-  allowEditing: true,
-  quality: 90,
-  resultType: CameraResultType.Uri,
-});
-```
+- Hybrid WebView (например, Capacitor): приложение выполняется как веб-страница в native shell; bridge позволяет
+  запрашивать камеру, файловую систему и системные разрешения. Ionic обычно предоставляет UI-компоненты поверх этого.
+- React Native: JavaScript/TypeScript описывает компоненты, которые отображаются нативными views, а не обычным DOM.
+  Следовательно, нельзя просто перенести CSS/HTML веб-приложения без адаптации.
+- PWA работает через браузер и установку средствами платформы, но доступ к возможностям устройства ограничен
+  предоставленными web API и поддержкой браузера.
 
-Angular приложения часто используют Ionic + Capacitor. Контракт platform service лучше абстрагировать через DI, чтобы
-browser tests могли подставить fake implementation.
+Например, если команда ведет Angular web-приложение с каталогом и хочет упаковать его в приложение для телефонов,
+Capacitor позволяет повторно использовать существенную часть фронтенда. Однако доступ к камере должен быть отдельной
+зависимостью: в браузере или тесте нужен fallback, на устройстве возможны отказ в разрешении, отсутствие камеры и
+сценарий отмены съемки.
+
+При выборе оценивают требования к native UI, анимации, offline storage, фоновой работе, доступности и способу доставки.
+WebView не гарантирует одинаковое поведение на разных ОС; browser E2E не заменяет проверку установленного приложения на
+реальном устройстве. И React Native не гарантирует использование всей имеющейся веб-компонентной библиотеки. См.
+[Capacitor](https://capacitorjs.com/docs) и
+[React Native Core Components](https://reactnative.dev/docs/intro-react-native-components).
 
 </td></tr></table>
 </details>
@@ -1024,11 +1086,21 @@ HTML на каждый initial request и подходит динамическ�
 
 **Полный ответ**
 
-CSR рендерит после загрузки JavaScript и подходит authenticated applications с высокой интерактивностью. SSR создает
-HTML на каждый initial request и подходит динамическим индексируемым страницам. SSG генерирует HTML на build time и
-лучше всего работает для стабильного контента.
+Rendering strategy выбирают на уровне маршрута и требований к данным.
 
-```ts title="Angular"
+- CSR: сервер раздает оболочку; клиент загружает JS, запрашивает данные и строит DOM. Подходит для сложного внутреннего
+  dashboard, если индексируемость и initial HTML не критичны. Стоимость JS-бандла, запуск приложения и получение данных
+  сказываются на первой загрузке.
+- SSR: HTML создается во время серверного запроса (или возвращается из подходящего серверного кеша). Это позволяет
+  показать содержимое раньше клиентского JS, но серверная задержка и нагрузка могут вырасти.
+- SSG/prerender: HTML производится до пользовательского запроса. Для стабильного контента это удобно, но изменяемые
+  данные требуют новой генерации или догрузки, а индивидуальное состояние не должно попасть в публичный артефакт.
+
+В Angular можно комбинировать эти режимы. Фрагмент конфигурации server routes при настроенном Angular SSR:
+
+```ts title="app.routes.server.ts"
+import {RenderMode, type ServerRoute} from '@angular/ssr';
+
 export const serverRoutes: ServerRoute[] = [
   {path: 'dashboard', renderMode: RenderMode.Client},
   {path: 'products/:id', renderMode: RenderMode.Server},
@@ -1036,8 +1108,12 @@ export const serverRoutes: ServerRoute[] = [
 ];
 ```
 
-React выбирает эти режимы через framework вроде Next.js. Angular SSR поддерживает route-level CSR, SSR и prerendering;
-после SSR hydration делает HTML интерактивным.
+SSR сам по себе не делает компонент интерактивным: hydration связывает имеющийся HTML с клиентским приложением. Нужно
+следить за одинаковым начальным состоянием, избегать прямого доступа к `window` на сервере и исключать общие кеши
+персональных ответов. Для SSG многие динамические параметры должны быть известны до сборки.
+
+На интервью полезнее связать решение с требованиями (свежесть данных, LCP, индексация, объем страниц, стоимость
+серверов), чем объявлять одну стратегию лучшей для всех страниц. См. [Angular SSR](https://angular.dev/guide/ssr).
 
 </td></tr></table>
 </details>
@@ -1053,20 +1129,24 @@ ISR сохраняет производительность static page, но п
 
 **Полный ответ**
 
-ISR сохраняет производительность static page, но периодически или по событию регенерирует ее. Во время regeneration
-пользователь может получить предыдущую версию, поэтому система допускает окно stale content.
+Incremental Static Regeneration — стратегия работы с сгенерированным результатом в поддерживающем framework/hosting:
+страница сохраняется в кеше, а при истечении интервала или вызове revalidation может быть обновлена без полной
+пересборки всех страниц.
 
-```ts title="React / Next.js"
-export const revalidate = 60;
+Например, при интервале 60 секунд страница товара отдается из кеша. После истечения интервала первый запрос может
+получить старый HTML, пока в фоне генерируется новый; последующие запросы получают новый результат после успешной
+регенерации. Это не таймер, который гарантирует обновление ровно через минуту независимо от запросов. При ошибке
+регенерации последняя успешная версия может быть сохранена.
 
-export default async function ProductPage() {
-  const product = await getProduct();
-  return <Product product={product} />;
-}
-```
+Такой подход снижает нагрузку SSR и помогает каталогу с большим числом редко изменяемых страниц. Для показателей, где
+устаревшие данные недопустимы (например, остаток при подтверждении покупки), проверка должна выполняться отдельно по
+актуальному авторитетному источнику.
 
-Это не универсальная browser capability, а функция hosting/framework cache. В Angular похожую семантику строят через
-prerender + deployment rebuild/webhook, CDN stale-while-revalidate или server cache вокруг SSR.
+Вне Next.js похожий эффект строится с помощью server cache вокруг SSR, selective rebuild по webhook CMS или HTTP кеша с
+`stale-while-revalidate`, если его поддерживает инфраструктура. Семантика разных механизмов не идентична: HTTP кеш
+работает с ответами и заголовками, а ISR управляет регенерацией страницы и зависимостей внутри framework. При нескольких
+инстансах отдельно решают, где хранить общий кеш и как распространять инвалидирование. См.
+[Next.js ISR](https://nextjs.org/docs/app/guides/incremental-static-regeneration).
 
 </td></tr></table>
 </details>
@@ -1082,24 +1162,26 @@ APIs. Angular SSR обычно выполняет те же components на serv
 
 **Полный ответ**
 
-RSC остаются server-only и не добавляют свой code в client bundle; client components нужны для state, events и browser
-APIs. Angular SSR обычно выполняет те же components на server для initial HTML, а затем гидратирует их на client.
+Server-side rendering и Server Components отвечают на разные вопросы. SSR определяет, где создается начальный HTML;
+React Server Components (RSC) дополнительно разделяют дерево на выполняемые только на сервере компоненты и клиентские
+компоненты. Framework передает клиенту результат серверного дерева в специальном RSC-представлении, в том числе ссылки
+на client components, но не клиентский JS каждого server component.
 
-```tsx title="React"
-async function BlogPost({id}: {readonly id: string}) {
-  const post = await db.posts.findById(id);
+Например, server component загружает статью из базы, а компонент LikeButton, помеченный `'use client'` в своем модуле,
+принимает идентификатор статьи и выполняет интерактивные действия. Прямой доступ к серверной БД остается на сервере.
+Props на server/client границе должны поддерживать сериализацию согласно контракту React; передавать произвольное
+замыкание или секреты нельзя.
 
-  return (
-    <article>
-      <h1>{post.title}</h1>
-      <LikeButton postId={id} />
-    </article>
-  );
-}
-```
+Angular SSR обычно строит HTML Angular-компонентов на сервере, затем использует Angular hydration на клиенте. `@defer`
+помогает отложить загрузку части компонентного кода, incremental hydration — гидратацию некоторых server-rendered
+блоков. Это уменьшает начальную работу клиента, но не является протоколом RSC, который позволяет не доставлять
+реализацию чистого server component в браузер.
 
-Для Angular ближайшие инструменты — server routes, SSR/prerender, incremental hydration и `@defer`, но это не эквивалент
-RSC protocol один к одному.
+RSC и SSR React могут применяться вместе: первое определяет границы кода и данных, второе — получение initial HTML.
+Выбор зависит от архитектуры приложения, framework/toolchain и разделения серверной логики. Не надо использовать RSC как
+аргумент, что Angular SSR «не серверный», или обещать, что client component никогда не выполняется на сервере.
+Подробнее: [React Server Components](https://react.dev/reference/rsc/server-components) и
+[Angular SSR](https://angular.dev/guide/ssr).
 
 </td></tr></table>
 </details>
@@ -1115,20 +1197,29 @@ runtime часто ограничивает Node.js APIs, execution time и pack
 
 **Полный ответ**
 
-Edge function выполняет SSR или personalization в CDN location рядом с пользователем. Это уменьшает network latency, но
-runtime часто ограничивает Node.js APIs, execution time и package size.
+Edge rendering выполняет подготовку ответа на узле инфраструктуры ближе к пользователю. Это может быть SSR HTML, выбор
+варианта страницы или BFF (Backend for Frontend), который адаптирует ответ для клиента. Уменьшение расстояния до edge не
+гарантирует меньший TTFB: если edge обращается к удаленной централизованной БД, дополнительный сетевой этап может
+увеличить суммарное время.
 
-```ts
-export default async function handler(request: Request): Promise<Response> {
-  const city = new URL(request.url).searchParams.get('city') ?? 'Moscow';
-  const weather = await fetch(`https://api.example.com/weather?city=${encodeURIComponent(city)}`);
+Пример обработчика для публичных данных, использующего только Web API Request и Response:
 
-  return Response.json(await weather.json());
+```js title="Edge handler (фрагмент)"
+export function handler(request) {
+  const language = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'ru';
+
+  return Response.json({language}, {headers: {'Cache-Control': 'public, max-age=60'}});
 }
 ```
 
-React и Angular приложение может вызывать edge BFF одинаково. Возможность рендерить сам framework на edge зависит от
-adapter и hosting provider, поэтому этот runtime нужно проверять отдельно.
+Здесь вариант зависит от URL, который должен входить в ключ кеша. Если ответ содержит данные конкретного пользователя,
+публичное кеширование опасно. Требуется отдельная политика кеша (например, `private, no-store` для чувствительного
+ответа), а не только выбор ближайшего узла.
+
+Edge runtime может отличаться от полноценного Node.js: доступ к filesystem, native extensions и долгим вычислениям
+зависит от провайдера. Проверяют совместимость adapter/framework, cold start, задержки до upstream, региональное
+размещение данных и лимиты исполнения. В некоторых системах центральный SSR с CDN-кешем проще и быстрее edge-вычислений
+на каждый запрос. См. [Cloudflare Workers Runtime APIs](https://developers.cloudflare.com/workers/runtime-apis/).
 
 </td></tr></table>
 </details>
