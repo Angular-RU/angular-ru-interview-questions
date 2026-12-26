@@ -1000,8 +1000,21 @@ validation state и server error.
 
 **Полный ответ**
 
-Для маленького примера достаточно `useEffect + fetch`. В приложении с cache, refetch, retry и синхронизацией server
-state чаще используют TanStack Query или похожую библиотеку.
+Сначала определите, кому принадлежат данные и когда они нужны. Если это независимая загрузка на странице SPA, может
+хватить fetch и custom hook. Если одну сущность читают несколько экранов, понадобится общая модель cache keys,
+invalidation и повторной загрузки.
+
+Например, каталог товаров запрашивается с фильтром и номером страницы. Выбранные фильтры относятся к client state или
+URL, а сами результаты принадлежат server state. Query layer принимает фильтр как часть ключа, переиспользует результаты
+и знает, какие данные пометить устаревшими после изменения товара.
+
+Если приложение использует SSR/fullstack framework, данные часто лучше загружать на уровне route или server component:
+запрос может выполняться до первого клиентского render, без цепочки запросов на mount дочерних компонентов. Client query
+cache тогда нужен для дальнейших интерактивных запросов, а не для обязательного повторения всех серверных загрузок.
+
+Ручной fetch ценен для простых локальных сценариев, но ему не следует скрывать race conditions: при изменении параметра
+старый ответ не должен заменить новый. См.
+[React: fetching data with Effects](https://react.dev/reference/react/useEffect#fetching-data-with-effects).
 
 </td></tr></table>
 
@@ -1018,8 +1031,20 @@ Server state приходит с сервера, может устаревать
 
 **Полный ответ**
 
-Server state приходит с сервера, может устаревать, требует cache, refetch и обработки loading/error. Client state
-принадлежит UI: открытая панель, текущий фильтр, выбранная вкладка, локальный draft.
+Разница определяется владельцем истины, а не тем, лежат ли данные в JavaScript object или Redux store. Server state
+может измениться вне приложения (другим клиентом или backend), поэтому копия на клиенте имеет срок актуальности и
+требует стратегии синхронизации.
+
+Например, заказ с сервера имеет id, статус и сумму. Локально пользователь редактирует форму комментария: это draft,
+который можно отменить без обращения к API. После успешного PUT комментарий становится частью server state, и cache
+записи нужно обновить или инвалидировать. Не храните две независимые «главные» копии заказа одновременно в query cache и
+global client store.
+
+URL может быть источником истины для фильтра и страницы, чтобы работали Back/Forward и deep link. Query cache тогда
+индексируется по этим параметрам. Состояние открытого popover можно оставить локальным.
+
+Проверяйте переходы: старый cache еще доступен при refetch; optimistic mutation не гарантирует сохранение на сервере;
+если сервер отвергает изменение, UI должен обработать ошибку и восстановить согласованное состояние.
 
 </td></tr></table>
 
@@ -1036,8 +1061,39 @@ Server state приходит с сервера, может устаревать
 
 **Полный ответ**
 
-Рядом с источником данных. Если запрос локальный для страницы, можно держать state в hook страницы. Если данные
-переиспользуются, лучше вынести загрузку в custom hook или query layer.
+Загрузка и ошибка относятся к конкретному запросу и его ключу. Не используйте один глобальный boolean loading для всех
+параллельных операций: при завершении A он станет false, пока B еще выполняется. Empty — частный случай успешного
+результата, например пустой массив, а не состояние ошибки или еще не полученного ответа.
+
+В TanStack Query можно отличать первый запрос, успешные данные, которые обновляются в фоне, и ошибку обновления при
+сохраненной копии.
+
+```tsx
+import {useQuery} from '@tanstack/react-query';
+
+export function Products({load}: {load: () => Promise<string[]>}) {
+  const query = useQuery({queryKey: ['products'], queryFn: load, retry: false});
+
+  if (query.data === undefined) {
+    return <p>{query.isError ? 'Ошибка' : query.isFetching ? 'Загрузка' : 'Ожидание сети или параметров'}</p>;
+  }
+
+  return (
+    <>
+      {query.isFetching && <span>Обновление</span>}
+      {query.isError && <p role="alert">Не удалось обновить</p>}
+      <p>{query.data.length ? query.data.join(', ') : 'Нет товаров'}</p>
+    </>
+  );
+}
+```
+
+Компонент ожидает настроенный QueryClientProvider. Он не скрывает уже полученные данные при background refetch. В
+продукте настройку retries и сообщение об ошибке выбирают по контракту. Если сменился пользователь или набор фильтров,
+соответствующий query key должен измениться; не показывайте старый результат для нового пользователя.
+
+Состояния query описаны в
+[TanStack Query: Queries](https://tanstack.com/query/latest/docs/framework/react/guides/queries).
 
 </td></tr></table>
 
@@ -2049,8 +2105,21 @@ updates. Это не то же самое, что global client state вроде
 
 **Полный ответ**
 
-Server state принадлежит серверу, может устаревать, требует cache, refetch, retry, invalidation и обработки concurrent
-updates. Это не то же самое, что global client state вроде открытого sidebar или выбранной темы.
+Server state — это локальное представление данных, авторитетное состояние которых находится на сервере. Например, список
+задач в таблице некоторое время хранится в кеше, но другой пользователь может добавить строку без участия нашего
+браузера.
+
+Cache key описывает идентичность запроса, а не только endpoint. Списки `['tasks', {status: 'active'}]` и
+`['tasks', {status: 'done'}]` не должны конкурировать за один cache entry. После изменения задачи могут устареть и
+подробности записи, и оба списка.
+
+У кеширования две независимые задачи: freshness (когда разрешено переиспользовать представление без нового запроса) и
+retention (как долго хранить запись, когда она не используется). В TanStack Query это staleTime и gcTime. В RTK Query
+retention задается keepUnusedDataFor, а повторная загрузка регулируется отдельно.
+
+Кеш не заменяет серверную авторизацию и контроль конкурентных обновлений. Разделяйте представления разных аккаунтов и
+очищайте/изолируйте их на logout/switch tenant. На сервере SSR cache клиента должен быть привязан к запросу, а не
+разделяться между независимыми пользователями.
 
 </td></tr></table>
 
@@ -2066,14 +2135,25 @@ updates. Это не то же самое, что global client state вроде
 
 **Полный ответ**
 
-| Ситуация                               | Подход                          |
-| -------------------------------------- | ------------------------------- |
-| Учебный пример                         | `useEffect + fetch`             |
-| SPA с REST API и cache                 | TanStack Query                  |
-| Проект уже на Redux Toolkit            | RTK Query                       |
-| GraphQL app                            | Apollo Client / urql / Relay    |
-| Fullstack TypeScript app               | tRPC                            |
-| Next.js App Router с server components | Server-side data fetching / RSC |
+| Ситуация                                                | Подход                                                  |
+| ------------------------------------------------------- | ------------------------------------------------------- |
+| Учебный пример, локальный одноразовый запрос            | `useEffect + fetch`                                     |
+| SPA с REST API и shared server cache                    | TanStack Query                                          |
+| Проект уже на Redux Toolkit                             | RTK Query                                               |
+| GraphQL app                                             | Apollo Client / urql / Relay                            |
+| Fullstack TypeScript app с согласованным API-контрактом | tRPC вместе с поддерживаемым клиентским query layer     |
+| Next.js App Router с server components                  | server-side data fetching в рамках routing/server model |
+
+Это не взаимоисключающие технологии. tRPC определяет типизированный API contract, но само наличие типов не решает stale
+cache или optimistic update. TanStack Query не привязан к REST: его query function может вызвать GraphQL или иной
+Promise-based client.
+
+Перед выбором ответьте, где должны появиться данные в первый раз (сервер, route, mounted component), какие экраны читают
+одну сущность, какие mutations требуют invalidation, нужен ли offline/retry и как обеспечивается ошибка или отмена. Если
+нужно только одно чтение справочника без переиспользования, сложный глобальный store может быть лишним.
+
+При миграции с ручных Effects сначала перенесите один endpoint с четким cache key, сравните запросы, loading/error и
+refetch, затем расширяйте слой. Не переносите server data одновременно в две системы с независимым кешем.
 
 </td></tr></table>
 
@@ -2090,8 +2170,22 @@ updates. Это не то же самое, что global client state вроде
 
 **Полный ответ**
 
-Для маленького учебного примера или одноразового запроса без cache, retry, invalidation и shared ownership. В продукте
-эта схема быстро обрастает ручной логикой loading/error/refetch и начинает дублироваться.
+Effect подходит, если запрос действительно зависит от отображения этого компонента: например, локальная справка при
+открытии панели без дальнейшего переиспользования. В dependency array должны быть параметры запроса, а cleanup должен
+отменять операцию или игнорировать поздний ответ. Проверяйте `response.ok`: fetch не отклоняет promise только из-за
+HTTP 404.
+
+При быстром переходе A → B старый ответ A может прийти уже после B. AbortController экономит работу, если транспорт
+поддерживает abort, но логика должна также не применять устаревший результат (например, cleanup помечает конкретную
+операцию неактуальной). В StrictMode разработческий дополнительный setup/cleanup не должен нарушать итоговое состояние.
+
+Если нужно дедуплицировать запросы двух компонентов, переиспользовать результат после возврата на экран, фоново
+обновлять его и инвалидировать после mutations, эффект превращается в собственную query-библиотеку. Для этих требований
+разумно использовать query layer.
+
+Для framework с SSR или route loaders предпочтите его data mechanism, когда запрос нужен до render. Effect работает на
+клиенте после commit, что может создать network waterfall. См.
+[React: Synchronizing with Effects](https://react.dev/learn/synchronizing-with-effects).
 
 </td></tr></table>
 
@@ -2108,8 +2202,51 @@ Redux в проекте не нужен, TanStack Query часто будет п
 
 **Полный ответ**
 
-RTK Query логичен, если команда уже использует Redux Toolkit и хочет держать API layer рядом с Redux conventions. Если
-Redux в проекте не нужен, TanStack Query часто будет проще как отдельный server-state layer.
+RTK Query — специализированный server-state слой внутри Redux Toolkit. API slice описывает endpoints, аргументы, cache
+lifecycle и tags; reducer и middleware регистрируются в Redux store. При использовании React entry point доступны
+сгенерированные hooks.
+
+Пример ниже без HTTP: два подписанных потребителя читают один endpoint и аргумент. Они разделяют cache entry, а реальный
+baseQuery вызывается один раз.
+
+```js
+import {configureStore} from '@reduxjs/toolkit';
+import {createApi} from '@reduxjs/toolkit/query';
+
+let calls = 0;
+const api = createApi({
+  reducerPath: 'usersApi',
+  baseQuery: async (id) => {
+    calls++;
+    return {data: {id, name: 'Alex'}};
+  },
+  endpoints: (build) => ({
+    user: build.query({query: (id) => id}),
+  }),
+});
+const store = configureStore({
+  reducer: {[api.reducerPath]: api.reducer},
+  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+});
+
+const first = store.dispatch(api.endpoints.user.initiate(1));
+const second = store.dispatch(api.endpoints.user.initiate(1));
+try {
+  console.log(await first.unwrap(), await second.unwrap(), calls); // calls === 1
+} finally {
+  first.unsubscribe();
+  second.unsubscribe();
+  store.dispatch(api.util.resetApiState());
+}
+```
+
+В React hooks обычно управляют подпиской автоматически. В настоящем API вместо custom baseQuery можно использовать
+fetchBaseQuery, а после mutation — invalidatesTags для согласованного refetch активных запросов. Tags не превращают
+результат каждого endpoint в единую нормализованную таблицу.
+
+Если приложение уже использует Redux для client state, API slice дает общий lifecycle и DevTools. Если Redux больше не
+нужен, добавлять весь store только ради сервера необязательно. Подробности:
+[RTK Query cache behavior](https://redux-toolkit.js.org/rtk-query/usage/cache-behavior).
 
 </td></tr></table>
 
@@ -2126,8 +2263,25 @@ Relay - за строгую модель data requirements и масштабир
 
 **Полный ответ**
 
-Это GraphQL-клиенты. Apollo часто выбирают за ecosystem и привычный DX, urql - за более легкий и модульный подход,
-Relay - за строгую модель data requirements и масштабирование больших GraphQL-приложений.
+Эти библиотеки применяются, когда API построен на GraphQL и полезно учитывать структуру операций, fragments, variables и
+общий граф данных.
+
+Apollo Client по умолчанию использует нормализованный cache: объект обычно идентифицируется по __typename и id. Если
+mutation возвращает обновленное поле той же сущности, другие queries могут увидеть изменение через общий cache record.
+Но изменение состава списка (например, создание задачи) иногда требует явного обновления relation или refetch.
+
+urql по умолчанию предлагает document cache и систему exchanges. Если приложение читает много пересекающихся GraphQL
+сущностей, можно подключить Graphcache для нормализации. Relay использует fragments и compiler: компоненты декларативно
+описывают требуемые поля, а tooling помогает соблюдать выбранную schema и data masking. Это дает строгую модель данных,
+но требует соответствующего GraphQL tooling и schema conventions.
+
+Выбор зависит от модели данных и требований команды, а не просто размера приложения. Для малого числа изолированных
+GraphQL queries достаточно обычного query cache; для пересекающихся объектов с mutations нормализация снижает
+необходимость ручной синхронизации. Но даже normalized cache не гарантирует корректное добавление/удаление элементов
+всех фильтрованных коллекций.
+
+Источники: [Apollo caching](https://www.apollographql.com/docs/react/caching/overview),
+[urql Graphcache](https://urql.dev/docs/graphcache/), [Relay fragments](https://relay.dev/docs/tutorial/fragments-1/).
 
 </td></tr></table>
 
@@ -2144,8 +2298,44 @@ updates. Это не replacement для Redux Toolkit, потому что Redux
 
 **Полный ответ**
 
-TanStack Query управляет server state: loading/error, cache, refetch, invalidation, retries, pagination и optimistic
-updates. Это не replacement для Redux Toolkit, потому что Redux Toolkit обычно отвечает за client state и business flow.
+TanStack Query связывает Promise-based query function с декларативным cache key. Компоненты наблюдают состояние запроса,
+а QueryClient управляет переиспользованием, stale/refetch, invalidation и отменой.
+
+Параметры, меняющие результат, должны быть частью key. Следующий пример показывает различие кешированных страниц и
+повторное получение после invalidation.
+
+```js
+import {QueryClient} from '@tanstack/react-query';
+
+let calls = 0;
+const client = new QueryClient();
+const page = (number) =>
+  client.fetchQuery({
+    queryKey: ['products', number],
+    queryFn: async () => ({page: number, call: ++calls}),
+    staleTime: Infinity,
+  });
+
+try {
+  console.log(await page(1)); // {page: 1, call: 1}
+  console.log(await page(2)); // {page: 2, call: 2}
+  console.log(await page(1)); // {page: 1, call: 1}
+  await client.invalidateQueries({queryKey: ['products', 1], exact: true});
+  console.log(await page(1)); // {page: 1, call: 3}
+} finally {
+  client.clear();
+}
+```
+
+В компонентах используют useQuery, а для записи — useMutation. Invalidation помечает данные stale и по умолчанию фоново
+перезапрашивает активные matching queries. gcTime управляет временем хранения неактивного кеша, не временем
+актуальности. Promise query function получает AbortSignal, но фактическое прекращение сетевого запроса требует передать
+этот signal в transport.
+
+Optimistic update требует rollback или reconciliation после неуспеха, а retry mutation должен учитывать идемпотентность.
+Query cache не должен заменять UI state открытого меню, transient draft или navigation state. См.
+[Query keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys),
+[Invalidation](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation).
 
 </td></tr></table>
 
@@ -2162,9 +2352,22 @@ updates. Это не replacement для Redux Toolkit, потому что Redux
 
 **Полный ответ**
 
-В Angular запросы часто оформляют в services на `HttpClient`, а orchestration делают через RxJS или signals. В React нет
-встроенного `HttpClient`, поэтому команда выбирает `fetch`, axios, query library, GraphQL client, tRPC или server
-functions.
+Angular HttpClient решает транспортную часть: HTTP request/response, interceptors, typed API и cancellation через
+unsubscribe. RxJS дает способ композиции и управления потоками. Например, switchMap может отписаться от предыдущего
+запроса поиска при изменении параметра.
+
+TanStack Query и RTK Query решают задачу уровнем выше: shared cache identity, lifecycle подписчиков, freshness, retry и
+invalidation после mutations. Сам `HttpClient.get()` возвращает cold Observable: две независимые подписки обычно
+приводят к двум запросам. `shareReplay` может разделить поток, но его lifetime, keying, invalidation и error policy все
+равно требуется определить.
+
+React без собственного HTTP client использует fetch или сторонний transport, а server-state layer может управлять его
+результатами. Аналогично Angular может применять интеграции TanStack Query или собственный service-level cache, но
+выбирать их стоит по наблюдаемой потребности. Signals удобны для представления reactive UI, но не автоматически
+превращают данные сервера в coherent cache.
+
+При поиске с быстрыми изменениями важна отмена старого процесса; при общей таблице и карточке товара — согласованная
+invalidation. Это разные задачи. Сравнение должно учитывать обе, а не сводиться к «RxJS против React hooks».
 
 </td></tr></table>
 
