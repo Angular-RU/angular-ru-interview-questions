@@ -550,8 +550,18 @@ integration tests. Production orchestration может использовать 
 
 **Полный ответ**
 
-Compose описывает несколько связанных containers, networks и volumes в YAML. Он удобен для локального окружения и
-integration tests. Production orchestration может использовать другие платформы.
+Compose — декларативное описание многоконтейнерного приложения. Вместо серии команд `docker run` команда хранит в
+репозитории `compose.yaml`: какие образы запустить, как соединить контейнеры, какие настройки передать и где хранятся
+данные. Compose строит модель проекта и создает или обновляет его ресурсы через Docker Engine.
+
+Например, для интеграционного теста API можно поднять приложение с PostgreSQL и Redis в отдельном проекте. У каждого
+разработчика одинаковый набор сервисов, а имя проекта позволяет запускать несколько экземпляров окружения с разными
+сетями и томами.
+
+Compose не гарантирует готовность приложения только потому, что контейнер запущен. Для этого нужны проверки здоровья и
+обработка ошибок подключения. Compose подходит для локальной разработки и простых deployment на одном сервере, но не
+предоставляет сам по себе распределенное планирование и failover нескольких узлов. См.
+[модель приложения Compose](https://docs.docker.com/compose/intro/compose-application-model/).
 
 </td></tr></table>
 
@@ -568,8 +578,17 @@ Docker CLI управляет отдельными images и containers, Compose
 
 **Полный ответ**
 
-Docker CLI управляет отдельными images и containers, Compose — набором services как одним проектом. Compose вызывает тот
-же container runtime. Он добавляет декларативную конфигурацию связей и lifecycle.
+Docker предоставляет Engine для сборки образов и запуска контейнеров, а его CLI — команды `docker build`, `docker run`,
+`docker network`, `docker volume`. Compose является CLI-плагином `docker compose`, который использует тот же Engine и
+добавляет декларативное управление приложением как проектом.
+
+Например, при ручном запуске API и базы данных нужно создать сеть, подключить контейнеры, передать строку подключения и
+задать том. В Compose эти связи описываются один раз, а `docker compose up` приводит окружение к описанной конфигурации.
+Повторный `up` может пересоздать сервис с изменившимся образом или настройками, не затрагивая неизмененные сервисы.
+
+Compose не заменяет Dockerfile: инструкция `build` указывает, как получить образ сервиса, Dockerfile описывает
+содержимое самого образа. `docker ps` покажет и контейнеры Compose, а `docker compose ps` ограничивает список текущим
+проектом.
 
 </td></tr></table>
 
@@ -586,8 +605,18 @@ Service описывает image/build, command, ports, environment, volumes и 
 
 **Полный ответ**
 
-Service описывает image/build, command, ports, environment, volumes и dependencies одного типа container. Compose
-создает container instances service. Имя service также работает как DNS hostname внутри default network.
+`services` содержит именованные определения компонентов приложения. У каждого сервиса как минимум задается готовый
+`image` или контекст `build`, а при необходимости переопределяются команда, окружение, mounts и сети. Compose создает
+контейнеры по этим определениям.
+
+Имя `backend` — логическое имя сервиса, а не идентификатор одного конкретного контейнера. В общей сети сервис доступен
+по этому имени, даже если его контейнер пересоздали. Сервис можно масштабировать до нескольких экземпляров;
+фиксированное `container_name` мешает масштабированию, а одинаковый опубликованный host port создаст конфликт на одной
+машине.
+
+Зависимость `depends_on` управляет порядком запуска, но без `condition: service_healthy` не означает, что приложение уже
+принимает запросы. Полный список свойств описан в
+[Compose file reference](https://docs.docker.com/reference/compose-file/services/).
 
 </td></tr></table>
 
@@ -604,8 +633,17 @@ Network соединяет services и изолирует их от других
 
 **Полный ответ**
 
-Network соединяет services и изолирует их от других проектов. Containers обращаются друг к другу по service name и
-внутреннему port. Host port mapping для межконтейнерной связи не нужен.
+По умолчанию Compose создает отдельную сеть проекта. Контейнеры в ней получают DNS-имена сервисов и обращаются к ним по
+внутреннему порту, даже если эти порты не опубликованы на хосте.
+
+Если у API задано `ports: ['127.0.0.1:8081:3000']`, браузер на машине разработчика обращается к `http://localhost:8081`,
+а другой контейнер в той же сети — к `http://api:3000`. Важно не использовать `localhost` внутри соседнего контейнера:
+это его собственный loopback. Также DNS-имя `api` из Compose обычно недоступно браузеру на хосте.
+
+При пересоздании IP контейнера может меняться, поэтому лучше использовать имя сервиса и повторно устанавливать
+соединение при сбоях. Для ограничения доступа можно разделить frontend/backend и database по сетям, подключив API к
+обеим; сетевое разделение не заменяет авторизацию в самом API. См.
+[сетевую модель Compose](https://docs.docker.com/compose/how-tos/networking/).
 
 </td></tr></table>
 
@@ -622,8 +660,19 @@ Volume объявляет persistent или bind-mounted storage для services
 
 **Полный ответ**
 
-Volume объявляет persistent или bind-mounted storage для services. Named volume управляется Docker, bind mount связывает
-конкретный host path. Неправильный mount может скрыть файлы из image.
+Тома позволяют хранить изменяемые данные за пределами writable layer контейнера. Named volume управляется Docker, обычно
+имеет имя с префиксом проекта и продолжает существовать после удаления контейнера. Bind mount подключает путь хостовой
+файловой системы непосредственно в контейнер.
+
+Например, `db-data:/var/lib/postgresql/data` используют для данных PostgreSQL 16, а `./src:/app/src` — для локального
+исходного кода с hot reload. Относительные пути зависят от расположения Compose-файла, а bind mount зависит от файловой
+системы хоста. Если подключить каталог поверх уже существующих файлов образа, эти файлы будут скрыты, пока mount
+активен; так легко случайно скрыть установленные зависимости. Для конфигурации, которую не нужно менять из контейнера,
+полезен режим read-only (`:ro`).
+
+Сохранение named volume после `down` защищает от обычного пересоздания контейнеров, но не заменяет backup:
+`down --volumes` удаляет принадлежащие проекту тома. См. [volumes](https://docs.docker.com/engine/storage/volumes/) и
+[bind mounts](https://docs.docker.com/engine/storage/bind-mounts/).
 
 </td></tr></table>
 
@@ -640,12 +689,22 @@ context.
 
 **Полный ответ**
 
-`up` создает network, builds нужные images и запускает services. `--build` принудительно учитывает изменения Dockerfile
-и context.
+В каталоге с `compose.yaml` запускают `docker compose up`. При необходимости Compose создает ресурсы проекта, получает
+образы, создает или пересоздает контейнеры, подключает их к сетям и запускает в порядке зависимостей.
 
 ```bash
-docker compose up --build
+docker compose config -q
+docker compose up --build -d --wait
+docker compose ps
 ```
+
+`config -q` проверяет итоговую Compose-конфигурацию, `--build` собирает образы перед запуском (но не отключает build
+cache), `-d` оставляет окружение работать в фоне, `--wait` ожидает состояния running или healthy у сервисов. Без
+healthcheck running не гарантирует готовность API или базы данных.
+
+В CI полезно задавать уникальный project name, чтобы параллельные запуски не разделяли сети и тома. При этом
+фиксированные host ports все равно конфликтуют между проектами. См.
+[docker compose up](https://docs.docker.com/reference/cli/docker/compose/up/).
 
 </td></tr></table>
 
@@ -661,11 +720,21 @@ docker compose up --build
 
 **Полный ответ**
 
-Команда агрегирует logs всех services; можно указать имя одного service. `-f` продолжает следить за output.
+`docker compose logs` объединяет вывод stdout/stderr контейнеров проекта. По префиксу строки видно, какой сервис и
+экземпляр ее записал. Для диагностики удобно ограничить время, количество строк и список сервисов:
 
 ```bash
-docker compose logs -f
+docker compose ps -a
+docker compose logs --timestamps --since=10m --tail=100 api db
+docker compose logs -f api
 ```
+
+Первый вызов помогает заметить уже остановившийся контейнер, второй позволяет сопоставить ошибку API с событием в базе,
+третий показывает новые сообщения. `Ctrl+C` прекращает просмотр логов, но не останавливает сервисы, запущенные в фоне.
+
+Логи доступны при поддержке чтения выбранным logging driver; файлы, в которые приложение пишет напрямую, могут в этот
+вывод не попасть. Логи не заменяют метрики, а для воспроизведения ошибки важно не публиковать секреты из вывода. См.
+[docker compose logs](https://docs.docker.com/reference/cli/docker/compose/logs/).
 
 </td></tr></table>
 
@@ -681,11 +750,21 @@ down останавливает и удаляет containers и project network.
 
 **Полный ответ**
 
-`down` останавливает и удаляет containers и project network. Named volumes сохраняются, если не добавить `--volumes`.
+`docker compose stop` останавливает контейнеры, сохраняя их для следующего `docker compose start`. `docker compose down`
+удаляет контейнеры и созданные сети проекта, оставляя обычные named volumes и образы по умолчанию.
 
 ```bash
+docker compose stop
+docker compose start
 docker compose down
 ```
+
+После `down` следующая команда `up` создаст новые контейнеры и подключит сохраненные named volumes. Anonymous volumes по
+умолчанию тоже не удаляются, но их случайные имена не гарантируют повторное подключение при новом `up`.
+
+Для одноразовой тестовой базы `down --volumes` позволяет намеренно сбросить данные, но использовать его в рабочем
+окружении без проверки нельзя. External сети и тома Compose не удаляет. См.
+[docker compose down](https://docs.docker.com/reference/cli/docker/compose/down/).
 
 </td></tr></table>
 
@@ -702,27 +781,52 @@ docker compose down
 
 **Полный ответ**
 
-Одной командой поднимает frontend, backend, database и mocks с согласованными адресами. Это уменьшает расхождения
-локального окружения и onboarding. Health checks и seed data делают сценарий надежнее простого порядка запуска.
+Frontend-разработчик может поднимать API, тестовые данные и веб-сервер с одинаковыми адресами независимо от локально
+установленных языков и runtime. При этом важно различать адреса, доступные контейнерам, и адреса, доступные браузеру.
+
+Минимальный пример с nginx: backend выступает статическим mock-сервером, frontend раздает страницу и проксирует запросы
+`/api/` во внутреннюю сеть. Создайте рядом с `compose.yaml` файл `default.conf` из следующего примера.
 
 ```yaml
 services:
   frontend:
-    build: .
+    image: nginx:alpine
     ports:
-      - '4200:80'
-    environment:
-      API_URL: 'http://backend:3000'
+      - '127.0.0.1:4200:80'
+    volumes:
+      - ./default.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      backend:
+        condition: service_healthy
 
   backend:
-    image: node:22-alpine
-    working_dir: /app
-    command: npm start
-    volumes:
-      - ./backend:/app
-    ports:
-      - '3000:3000'
+    image: nginx:alpine
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/']
+      interval: 5s
+      timeout: 2s
+      retries: 5
 ```
+
+Содержимое `default.conf`:
+
+```nginx
+server {
+    listen 80;
+    root /usr/share/nginx/html;
+
+    location /api/ {
+        proxy_pass http://backend/;
+    }
+}
+```
+
+После `docker compose up -d --wait` запрос `curl http://localhost:4200/api/` должен вернуть стандартную страницу nginx
+от backend. В реальном приложении вместо mock будет API, а вместо стандартной страницы frontend — сборка SPA. В браузере
+достаточно относительного адреса `/api/`: он не должен знать имя `backend`, а отдельный опубликованный порт backend не
+требуется. Healthcheck обеспечивает стартовую готовность, но не гарантирует, что backend не упадет позже. См.
+[управление порядком запуска](https://docs.docker.com/compose/how-tos/startup-order/) и
+[proxy_pass](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass).
 
 </td></tr></table>
 
