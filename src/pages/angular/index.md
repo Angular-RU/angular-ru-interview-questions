@@ -8237,9 +8237,16 @@ CSS должен использовать logical properties там, где эт
 
 **Полный ответ**
 
-Тесты быстро ловят regressions, фиксируют ожидания компонента или сервиса и помогают безопасно менять код. В Angular они
-особенно полезны для forms, routing, DI, HTTP mapping, guards, pipes и сложных states. Хорошие тесты уменьшают страх
-перед refactoring, но не заменяют ручную проверку UX и accessibility.
+Тест фиксирует контракт: например, если для формы обещано, что кнопка недоступна во время async validation, проверка
+должна увидеть именно этот промежуточный статус. Это ловит ошибку, которую TypeScript не заметит: `form.invalid` равен
+`false` и для состояния PENDING.
+
+Тест также служит страховкой при переходе с NgModule на standalone или с RxJS-представления на signals. Если входные
+данные, вывод и реакция на действия пользователя неизменны, большинство таких тестов не должны переписываться.
+
+Польза зависит от качества проверок, а не от процента coverage. Например, тест, который монтирует форму и проверяет
+только существование компонента, не доказывает, что изменение поля дошло до модели. Нужен сценарий с наблюдаемым
+результатом: ввод недопустимого значения, запрет отправки, исправление значения и успешная отправка.
 
 </td></tr></table>
 
@@ -8257,9 +8264,19 @@ mocks проверяют реализацию вместо поведения, �
 
 **Полный ответ**
 
-Тесты требуют времени на написание и поддержку, могут быть хрупкими и иногда закрепляют плохую архитектуру. Избыточные
-mocks проверяют реализацию вместо поведения, а слишком много E2E замедляет feedback. Зрелый подход выбирает уровень
-теста по риску: чистую функцию проверять unit-тестом, пользовательский сценарий — integration или E2E.
+У каждой проверки есть цена: настройка окружения, время исполнения, диагностика падений и поддержка фикстур. Если
+изменение private метода ломает десятки тестов при неизменном поведении, тесты привязаны к реализации слишком сильно.
+
+Например, для фильтрации записей по статусу достаточно чистой функции с тестами на пустые данные и неизвестный статус.
+Но тест функции не поймает неверное связывание input в шаблоне. Один компонентный тест на изменение фильтра проверит
+этот контракт без браузерного E2E для каждой комбинации.
+
+Проверки с реальным браузером и backend нужны там, где риск оправдывает стоимость: авторизация, загрузка файла,
+навигация, работа фокуса. Для быстрого feedback достаточно нескольких критических E2E и большего числа детерминированных
+unit/component тестов.
+
+Не следует удалять тест только потому, что его трудно поддерживать. Нужно выяснить, защищает ли он реальное требование;
+сохранить нужный контракт, уменьшив зависимость от деталей и внешней среды.
 
 </td></tr></table>
 
@@ -8305,9 +8322,17 @@ Angular многие полезные component tests фактически яв�
 
 **Полный ответ**
 
-Unit test проверяет небольшую единицу с изолированными зависимостями: функцию, pipe, mapping или сервис. Integration
-test проверяет совместную работу нескольких частей: компонент с template, DI, Router, forms или HTTP testing layer. В
-Angular многие полезные component tests фактически являются integration tests, и это нормально.
+Различие определяет граница проверяемой системы, а не размер файла или инструмент. Тест pipe через прямой вызов
+`transform` может быть unit-тестом. Если тот же pipe используется в шаблоне и проверяется через Angular fixture,
+проверяется совместная работа binding, change detection и преобразования.
+
+Пример: расчет суммы заказа можно покрыть unit-тестом на округление и пустой список. Отдельный integration test формы
+проверяет, что после ввода количества пересчитанная сумма действительно отображается. Самостоятельная проверка
+вычисления не обнаружит ошибку в шаблоне или wiring events.
+
+TestBed допускает разные уровни: получение одного сервиса со stub-зависимостью может быть unit-тестом, а компонент с
+настоящим child component, Router и DI — integration. Не нужно искусственно выделять unit-тест для каждой строки:
+выбирайте минимальный уровень, который способен воспроизвести реальную ошибку.
 
 </td></tr></table>
 
@@ -8325,9 +8350,20 @@ Integration test запускает часть приложения в тест�
 
 **Полный ответ**
 
-Integration test запускает часть приложения в тестовой среде и контролирует зависимости. E2E test открывает приложение в
-реальном браузере и проверяет пользовательский путь через UI, часто с network layer, auth и routing. E2E дает больше
-уверенности в сценарии, но медленнее и дороже в поддержке.
+Integration test обычно запускается в контролируемом Angular окружении (например, TestBed с DOM implementation и HTTP
+testing backend). Можно проверить навигацию через RouterTestingHarness или отправку формы без развертывания сайта и
+сервера.
+
+E2E открывает собранное или развернутое приложение в браузере. Он обнаруживает проблемы, отсутствующие в DOM-эмуляции:
+реальный layout, focus, загрузку ресурсов, маршрутизацию сервера, CSP и интеграцию сетевого протокола. Например,
+компонентная проверка кнопки Login может пройти, но E2E с реальной тестовой авторизацией выявит неверный redirect URI.
+
+Важно назвать границы: если Playwright перехватывает все API requests, тест проверяет пользовательский путь через
+браузер и согласованный mock contract, но не реальный backend. Такую проверку нельзя выдавать за сквозную приемку всей
+системы.
+
+Обычно component/integration tests покрывают множество edge cases дешево, а E2E оставляют на основные пользовательские
+пути и поведение, специфичное для браузера.
 
 </td></tr></table>
 
@@ -8345,9 +8381,20 @@ signals. Тест должен падать по понятной причине
 
 **Полный ответ**
 
-Проверять observable behavior, использовать role/label/test id selectors, избегать sleeps, стабилизировать данные и
-тестировать loading/error/empty states. Не стоит проверять private methods, случайные CSS classes и внутреннее число
-signals. Тест должен падать по понятной причине и помогать найти regression.
+Проверяйте пользовательский или межкомпонентный контракт и выделяйте Arrange–Act–Assert. Фикстура должна быть
+независимой: отдельные данные, чистое состояние сервиса, отсутствие зависимости от порядка тестов. Если действие
+асинхронно, ожидайте конкретный результат, а не произвольное время.
+
+Например, для сохранения формы нужен не только успешный snapshot, но и проверка между click и ответом сервера: кнопка
+недоступна, повторный запрос не отправлен, после ошибки видна возможность исправить данные и повторить действие. Тест
+только конечного результата может пропустить двойную отправку.
+
+Для HTTP используйте контролируемый backend (`HttpTestingController`), в UI — доступные имена и роли, в E2E —
+автоматические ожидания конкретного состояния. Если намеренно убрать обработчик ошибки, подходящий regression test
+обязан упасть. Это простой способ проверить, что ассерты не проходят случайно.
+
+Избегайте `NO_ERRORS_SCHEMA` как способа скрыть все ошибки шаблона: неверный selector или input тогда может остаться
+незамеченным. Лучше импортировать настоящую легкую зависимость либо подставить stub с нужным публичным контрактом.
 
 </td></tr></table>
 
@@ -8390,9 +8437,40 @@ signals. Тест должен падать по понятной причине
 
 **Полный ответ**
 
-Если контракт виден пользователю или другому компоненту через template, events, forms или accessibility, лучше проверять
-через DOM. Если логика является чистым преобразованием данных, ее проще и быстрее тестировать как функцию. Хороший
-дизайн часто выносит сложные вычисления из компонента, оставляя DOM-тесту только интеграцию.
+DOM-тест проверяет то, что Angular фактически отрисовал, и то, как связан обработчик события. Например, для
+переключателя можно сделать один тест, который кликает кнопку и проверяет новое доступное состояние.
+
+```ts
+import {Component, signal} from '@angular/core';
+import {TestBed} from '@angular/core/testing';
+import {expect, it} from 'vitest';
+
+@Component({
+  selector: 'app-switch',
+  template: '<button [attr.aria-pressed]="active()" (click)="active.set(!active())">Filter</button>',
+})
+class FilterSwitch {
+  readonly active = signal(false);
+}
+
+it('toggles the accessible pressed state', async () => {
+  const fixture = TestBed.createComponent(FilterSwitch);
+  await fixture.whenStable();
+  const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+  expect(button.getAttribute('aria-pressed')).toBe('false');
+  button.click();
+  await fixture.whenStable();
+  expect(button.getAttribute('aria-pressed')).toBe('true');
+});
+```
+
+Этот тест обнаружит потерянный event binding и неправильный attribute binding. Прямой вызов `active.set(true)` не
+проверяет пользовательский click. Но за всеми комбинациями сложной сортировки лучше следить в unit-тестах чистой
+функции: нет необходимости каждый раз создавать fixture и DOM. Для Angular CLI среды с Vitest пример предполагает
+инициализированный Angular TestBed.
+
+DOM-эмуляция не равна реальному браузеру: корректный layout, клавиатурный focus и visual regression требуют
+соответствующей browser-level проверки.
 
 </td></tr></table>
 
@@ -8410,9 +8488,47 @@ input и взаимодействие с HTTP или storage через конт
 
 **Полный ответ**
 
-В service тестируют mapping DTO в domain model, обработку ошибок, cache/invalidation, retries, guards against invalid
-input и взаимодействие с HTTP или storage через контролируемые fakes. Не нужно тестировать сам `HttpClient`; достаточно
-проверить URL, method, body, headers и реакцию на response.
+Тест сервиса должен проверять контракт по отношению к потребителю, например преобразование DTO, обработку 404 или отмену
+устаревшего поиска. Сам `HttpClient` уже реализован Angular, но URL, query parameters, mapping и реакцию на ошибку
+выбирает ваш код.
+
+```ts
+import {HttpClient, provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {Injectable, inject} from '@angular/core';
+import {TestBed} from '@angular/core/testing';
+import {firstValueFrom, map} from 'rxjs';
+import {expect, it} from 'vitest';
+
+@Injectable()
+class UserNameService {
+  private readonly http = inject(HttpClient);
+
+  name() {
+    return this.http.get<{fullName: string}>('/api/user').pipe(map((dto) => dto.fullName));
+  }
+}
+
+it('maps the backend response', async () => {
+  TestBed.configureTestingModule({
+    providers: [UserNameService, provideHttpClient(), provideHttpClientTesting()],
+  });
+  const http = TestBed.inject(HttpTestingController);
+  const name = firstValueFrom(TestBed.inject(UserNameService).name());
+  const request = http.expectOne({method: 'GET', url: '/api/user'});
+  request.flush({fullName: 'Alex'});
+  expect(await name).toBe('Alex');
+  http.verify();
+});
+```
+
+Mapping принадлежит сервису, а тест вызывает его публичный метод. `provideHttpClientTesting()` ставят после
+`provideHttpClient()`, а подписку создают до `expectOne`. При использовании `firstValueFrom` сначала создают promise,
+затем вызывают `flush`, и только после этого ожидают promise.
+
+Для кеша добавьте сценарий повторного чтения без запроса и сценарий invalidation с новым запросом. Для ошибок
+используйте `flush` с HTTP status, для сетевой ошибки — `error` с ProgressEvent. Не подменяйте тестируемый сервис его же
+stub: тогда исчезнет проверяемая логика.
 
 </td></tr></table>
 
@@ -8431,10 +8547,24 @@ Playwright или Cypress, а Angular Testing Library удобна, когда �
 
 **Полный ответ**
 
-Для Angular обычно используют TestBed, Angular testing utilities, `provideHttpClientTesting()`, `HttpTestingController`,
-Router testing harness, Component Harnesses и spies/fakes тестового раннера. Для пользовательских сценариев подходят
-Playwright или Cypress, а Angular Testing Library удобна, когда команда предпочитает DOM-first проверки. Инструмент
-выбирают по контракту, который нужно проверить.
+В Angular важно отличать test runner от testing API. Vitest или Jasmine запускают тесты и предоставляют assertions,
+spies и fake timers. Angular TestBed конфигурирует injector, компоненты и testing environment. Эти инструменты работают
+совместно, а не являются конкурентами.
+
+Практический выбор:
+
+- Для pipe, reducer или чистого преобразования достаточно runner и вызова функции.
+- Для компонента с DI или service с inject используйте TestBed. Для запросов подключайте `provideHttpClientTesting()`,
+  для маршрутов — RouterTestingHarness.
+- Для reusable controls CDK Component Harness может скрыть детали внутреннего DOM за стабильным API (например,
+  `selectOption`).
+- Для настоящей браузерной навигации, viewport и взаимодействия — Playwright или Cypress.
+
+В современных CLI проектах встречается Vitest с DOM-эмуляцией; не переносите автоматически Zone.js fakeAsync из
+Karma/Jasmine. Проверьте конфигурацию проекта и используйте поддерживаемый native async или fake timers runner.
+
+Дополнительные ссылки: [Angular testing overview](https://angular.dev/guide/testing),
+[HTTP testing](https://angular.dev/guide/http/testing).
 
 </td></tr></table>
 
@@ -8453,10 +8583,23 @@ execution.
 
 **Полный ответ**
 
-TestBed — базовый инструмент Angular для DI, components и services. Angular Testing Library удобна для behavior-first
-component tests через DOM queries. Component Harness нужен для стабильного тестового API reusable UI components. Cypress
-и Playwright используют для browser-level сценариев; Playwright особенно силен в multi-browser, tracing и parallel
-execution.
+Выбор зависит не от популярности библиотеки, а от точки наблюдения.
+
+- TestBed — Angular infrastructure: настраивает DI, overrides, component fixture и change detection. Подходит для
+  низкоуровневых Angular integration checks.
+- Angular Testing Library поверх Angular testing APIs дает DOM-first queries и события. Удобна для прикладного UI, где
+  тест должен говорить «кнопка Сохранить» вместо структуры componentInstance.
+- CDK Component Harness дает потребителю стабильные операции, например `isDisabled` и `open`. Это снижает стоимость
+  изменения внутреннего DOM библиотеки; сам harness тоже должен корректно отражать публичное behavior.
+- Playwright и Cypress запускают приложение в браузере и проверяют интеграцию с routing, storage, network и реальным
+  browser environment.
+
+Пример: библиотечный Datepicker разумно покрыть harness-тестом ввода, выбора и disabled состояния, бизнес-форму с
+Datepicker проверить через DOM, а в Playwright оставить сквозной выбор даты, сохранение и возвращение на экран. Проверка
+всех комбинаций только E2E будет дорогой, а все unit-тесты не обнаружат проблемы во взаимодействии нескольких
+компонентов.
+
+Не путайте harness с mock компонента: harness управляет существующим control, а mock заменяет его.
 
 </td></tr></table>
 
@@ -8493,15 +8636,48 @@ TestBed.overrideComponent().
 
 **Полный ответ**
 
+Standalone-компонент можно передать в `imports` TestBed или непосредственно в `createComponent`. Важно определить, где
+зарегистрирована зависимость: provider на самом компоненте скрывает provider testing module. В этом случае обычный
+`TestBed.configureTestingModule({providers: [...]})` не заменит локальный provider.
+
 ```ts
-TestBed.configureTestingModule({
-  imports: [UserCardComponent],
-  providers: [{provide: UserApi, useValue: userApiStub}],
+import {Component, Injectable, inject} from '@angular/core';
+import {TestBed} from '@angular/core/testing';
+import {expect, it} from 'vitest';
+
+@Injectable()
+class UserApi {
+  name() {
+    return 'Real service';
+  }
+}
+
+@Component({
+  selector: 'app-user',
+  providers: [UserApi],
+  template: '<p>{{ api.name() }}</p>',
+})
+class UserCard {
+  readonly api = inject(UserApi);
+}
+
+it('overrides the component-local provider', async () => {
+  TestBed.overrideComponent(UserCard, {
+    set: {providers: [{provide: UserApi, useValue: {name: () => 'Alex'}}]},
+  });
+  const fixture = TestBed.createComponent(UserCard);
+  await fixture.whenStable();
+  expect(fixture.nativeElement.textContent).toContain('Alex');
 });
 ```
 
-Standalone component добавляют в `imports`. При необходимости dependency собственного import компонента заменяют через
-`TestBed.overrideComponent()`.
+Override выполняют до создания fixture. `set` заменяет весь список providers, поэтому сохраняйте необходимые остальные
+зависимости; `remove/add` удобны для точечных замен. `fixture.debugElement.injector.get(UserApi)` позволяет получить
+provider именно компонента. Для standalone imports можно аналогично заменить дочерний компонент на stub с теми же
+selector, inputs и outputs.
+
+Не используйте глобальный mock framework и `NO_ERRORS_SCHEMA`, чтобы скрыть неверные Angular template bindings. Подмена
+должна быть минимальной и сохранять публичный контракт.
 
 </td></tr></table>
 
@@ -8622,12 +8798,20 @@ fakeAsync() виртуализирует timers и microtasks; tick() продв
 
 **Полный ответ**
 
-`fakeAsync()` виртуализирует timers и microtasks; `tick()` продвигает время, `flush()` очищает очередь.
+В Zone.js тестовом окружении `fakeAsync` задает виртуальный clock: `tick(100)` продвигает timers, `flushMicrotasks()`
+выполняет microtasks, `flush()` обрабатывает очередь непериодических timers до исчерпания. `waitForAsync` завершает
+callback после завершения отслеживаемых Zone асинхронных задач, не ускоряя время.
 
-`waitForAsync()` использует реальную async completion и `fixture.whenStable()`.
+`fakeAsync` требует Zone.js. Нельзя ожидать, что тест с таким helper автоматически заработает в современном zoneless
+Vitest. В Angular CLI с Vitest обычно выбирают `async/await`, `fixture.whenStable()` для Angular stability и fake timers
+самого runner для code under test.
 
-`fakeAsync` удобен для debounce/timers, но не поддерживает все browser APIs. В zoneless и signal-based тестах часто
-достаточно `await fixture.whenStable()`.
+`whenStable()` не означает, что произвольный внешний запрос завершен: при controlled HTTP testing сначала возвращают
+response через `flush`, а при promise dependency — явно разрешают promise. Для debounce продвигают fake clock на 299 мс
+(событие еще отсутствует) и еще 1 мс (срабатывание), не делают sleep.
+
+Подробнее: [fakeAsync API](https://angular.dev/api/core/testing/fakeAsync),
+[Angular component testing scenarios](https://angular.dev/guide/testing/components-scenarios).
 
 </td></tr></table>
 
@@ -8666,9 +8850,20 @@ API, порядок независимых async events и snapshots больш�
 
 **Полный ответ**
 
-Хрупкими становятся тесты на CSS classes, внутреннюю структуру DOM, private methods, точные timers, реальные внешние
-API, порядок независимых async events и snapshots больших компонентов. Их чинят через стабильные locators, ожидание
-видимого состояния, deterministic data, fakes и перенос логики в тестируемые чистые функции.
+Тест хрупкий, когда падает при безопасном рефакторинге либо проходит и падает случайно. Например, если
+`querySelector('.wrapper > div:nth-child(2)')` ломается при добавлении декоративной обертки, а пользователь видит то же
+самое, селектор был связан с реализацией.
+
+Для component test проверяйте доступное имя, состояние button, текст ошибки или public output. Для E2E используйте
+стабильный locator и ожидание видимого результата. Проверка `spy.calls.count` нужна только тогда, когда число вызовов —
+часть контракта (например, повторная подписка вызывает лишний HTTP).
+
+Отдельная причина flakiness — скрытая конкуренция: два теста меняют один singleton или используют одинаковую запись в
+backend. Создавайте собственные fixtures, очищайте resources и проверяйте результат в детерминированном порядке, а для
+запросов возвращайте контролируемый ответ.
+
+Если тест падает только на CI, сохраните trace и воспроизведите конкретный race. Увеличение timeout или retries
+маскирует дефект, но не объясняет его.
 
 </td></tr></table>
 
@@ -8739,10 +8934,20 @@ Vitest или Karma. Хороший ответ объясняет не толь�
 
 **Полный ответ**
 
-Нужно понять, какие уровни тестов используются: unit, integration, component, e2e и visual regression. Также важно
-выяснить, какие инструменты приняты: TestBed, Angular Testing Library, Component Harness, Cypress, Playwright, Jest,
-Vitest или Karma. Хороший ответ объясняет не только инструменты, но и что именно ими проверяют и где проходит граница
-между тестом, lint и ручной проверкой.
+Полезно спросить, какие реальные риски команда покрывает и как узнает, что тест работает. Например:
+
+- Что произойдет при регрессии в focus, async validation или отмене HTTP: есть ли воспроизводящий тест, и на каком
+  уровне?
+- Как настраивается TestBed: zoneless или Zone.js, как подменяют DI и network, как очищаются fixtures?
+- Какие проверки обязательны в PR и какие выполняются позже? Можно ли локально запустить тот же минимальный набор?
+- Что делает команда при flaky E2E: хранит ли trace, устраняет ли причину, кто владеет исправлением?
+
+Ответы помогают отличить набор meaningful verification от формального coverage. Если команда говорит, что каждый баг
+покрывается E2E, уточните, где проверяются дешевые edge cases. Если все tests unit с mocks, спросите, как ловят template
+и network contract regressions.
+
+Такой разговор не экзамен на правильный runner. Он показывает, учитывает ли команда стоимость обратной связи, реальное
+поведение и поддерживаемость fixtures.
 
 </td></tr></table>
 
