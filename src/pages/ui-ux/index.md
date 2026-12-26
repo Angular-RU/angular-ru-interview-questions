@@ -1775,9 +1775,9 @@ Label дает полю устойчивое имя, которое остает
 ```html
 <label for="email">Email</label>
 <input
-  id="email"
-  name="email"
-  type="email"
+    id="email"
+    name="email"
+    type="email"
 />
 ```
 
@@ -1824,8 +1824,8 @@ Placeholder хорош как дополнительный пример, но п
 ```html
 <label for="phone">Телефон</label>
 <input
-  id="phone"
-  placeholder="+7 900 000-00-00"
+    id="phone"
+    placeholder="+7 900 000-00-00"
 />
 ```
 
@@ -2218,8 +2218,8 @@ Backend errors полезно разделить на field-level и form-level.
 
 ```json
 {
-  "field": "email",
-  "code": "already_exists"
+    "field": "email",
+    "code": "already_exists"
 }
 ```
 

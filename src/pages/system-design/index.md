@@ -58,13 +58,13 @@ controlled/uncontrolled open state, sizes, destructive actions, async submit, ne
 
 ```html
 <div
-  role="dialog"
-  aria-modal="true"
-  aria-labelledby="dialog-title"
+    aria-labelledby="dialog-title"
+    aria-modal="true"
+    role="dialog"
 >
-  <h2 id="dialog-title">Удалить проект?</h2>
-  <button type="button">Отмена</button>
-  <button type="button">Удалить</button>
+    <h2 id="dialog-title">Удалить проект?</h2>
+    <button type="button">Отмена</button>
+    <button type="button">Удалить</button>
 </div>
 ```
 
@@ -90,9 +90,9 @@ cursor pagination, иначе при изменении данных возмо�
 
 ```ts
 const observer = new IntersectionObserver(([entry]) => {
-  if (entry?.isIntersecting) {
-    loadNextPage();
-  }
+    if (entry?.isIntersecting) {
+        loadNextPage();
+    }
 });
 
 observer.observe(sentinelElement);
@@ -131,10 +131,10 @@ ISR - для контента, который должен обновлятьс�
 
 ```ts
 export const renderingByPageType = {
-  dashboard: 'CSR',
-  article: 'SSG',
-  productPage: 'SSR',
-  catalog: 'ISR',
+    dashboard: 'CSR',
+    article: 'SSG',
+    productPage: 'SSR',
+    catalog: 'ISR',
 } as const;
 ```
 

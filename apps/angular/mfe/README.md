@@ -142,8 +142,8 @@ Host и remotes можно деплоить независимо. Каждый r
 
 ```json
 {
-  "movies": "https://cdn.example.com/movies/remoteEntry.json",
-  "ticket-availability": "https://cdn.example.com/ticket-availability/remoteEntry.json"
+    "movies": "https://cdn.example.com/movies/remoteEntry.json",
+    "ticket-availability": "https://cdn.example.com/ticket-availability/remoteEntry.json"
 }
 ```
 

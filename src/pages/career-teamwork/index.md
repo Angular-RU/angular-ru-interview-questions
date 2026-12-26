@@ -4092,36 +4092,36 @@ loop и пример церемонии без результата. Покаж�
 import assert from 'node:assert/strict';
 
 function createSearch(request, render, guard = true) {
-  let revision = 0;
+    let revision = 0;
 
-  return async (query) => {
-    const current = ++revision;
-    const result = await request(query);
+    return async (query) => {
+        const current = ++revision;
+        const result = await request(query);
 
-    if (!guard || current === revision) {
-      render(result);
-    }
-  };
+        if (!guard || current === revision) {
+            render(result);
+        }
+    };
 }
 
 async function scenario(guard) {
-  const pending = new Map();
-  const rendered = [];
-  const search = createSearch(
-    (query) => new Promise((resolve) => pending.set(query, resolve)),
-    (result) => rendered.push(result),
-    guard,
-  );
+    const pending = new Map();
+    const rendered = [];
+    const search = createSearch(
+        (query) => new Promise((resolve) => pending.set(query, resolve)),
+        (result) => rendered.push(result),
+        guard,
+    );
 
-  const a = search('A');
-  const b = search('B');
+    const a = search('A');
+    const b = search('B');
 
-  pending.get('B')('result B');
-  await b;
-  pending.get('A')('result A');
-  await a;
+    pending.get('B')('result B');
+    await b;
+    pending.get('A')('result A');
+    await a;
 
-  assert.deepEqual(rendered, ['result B']);
+    assert.deepEqual(rendered, ['result B']);
 }
 
 await scenario(true);

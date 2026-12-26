@@ -2914,11 +2914,11 @@ instructions, чтобы уменьшать prompt injection risk.
 
 ```json
 {
-  "file": "src/auth.ts",
-  "line": 42,
-  "severity": "high",
-  "reason": "Authorization check removed",
-  "verification": "Run authorization regression tests"
+    "file": "src/auth.ts",
+    "line": 42,
+    "severity": "high",
+    "reason": "Authorization check removed",
+    "verification": "Run authorization regression tests"
 }
 ```
 

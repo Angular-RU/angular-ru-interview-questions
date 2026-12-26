@@ -465,9 +465,9 @@ age (сколько времени открытой работе), cycle time (�
 
 ```js
 const items = [
-  {start: 1, end: 4},
-  {start: 2, end: 7},
-  {start: 5, end: null},
+    {start: 1, end: 4},
+    {start: 2, end: 7},
+    {start: 5, end: null},
 ];
 const now = 8;
 const finished = items.filter((item) => item.end !== null);

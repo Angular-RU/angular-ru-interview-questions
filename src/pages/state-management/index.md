@@ -196,13 +196,13 @@ Redux хранит общее состояние в store, независимо�
 import {configureStore, createSlice} from '@reduxjs/toolkit';
 
 const cart = createSlice({
-  name: 'cart',
-  initialState: {quantity: 0},
-  reducers: {
-    itemAdded(state) {
-      state.quantity++;
+    name: 'cart',
+    initialState: {quantity: 0},
+    reducers: {
+        itemAdded(state) {
+            state.quantity++;
+        },
     },
-  },
 });
 
 const store = configureStore({reducer: {cart: cart.reducer}});
@@ -239,8 +239,10 @@ State хранится централизованно, изменения опи
 import {combineReducers, createStore} from 'redux';
 
 const reducer = combineReducers({
-  session: (state = {userId: 7}, action) => (action.type === 'session/ended' ? {userId: null} : state),
-  selection: (state = {ids: [1, 2]}, action) => (action.type === 'session/ended' ? {ids: []} : state),
+    session: (state = {userId: 7}, action) =>
+        action.type === 'session/ended' ? {userId: null} : state,
+    selection: (state = {ids: [1, 2]}, action) =>
+        action.type === 'session/ended' ? {ids: []} : state,
 });
 
 const store = createStore(reducer);
@@ -279,7 +281,7 @@ Redux завершает вызов reducer до возврата из dispatch.
 import {configureStore} from '@reduxjs/toolkit';
 
 const store = configureStore({
-  reducer: (state = 0, action) => (action.type === 'increment' ? state + 1 : state),
+    reducer: (state = 0, action) => (action.type === 'increment' ? state + 1 : state),
 });
 const observed = [];
 const unsubscribe = store.subscribe(() => observed.push(store.getState()));
@@ -323,7 +325,7 @@ Action — сообщение о факте или намерении, пере�
 import {createAction} from '@reduxjs/toolkit';
 
 const orderApproved = createAction('orders/approved', (id, approvedAt) => ({
-  payload: {id, approvedAt},
+    payload: {id, approvedAt},
 }));
 
 console.log(orderApproved('order-42', '2026-01-01T10:00:00Z'));
@@ -358,14 +360,14 @@ Reducer преобразует предыдущее состояние на ос
 
 ```js
 function counterReducer(state = {count: 0}, action) {
-  switch (action.type) {
-    case 'increment':
-      return {...state, count: state.count + 1};
-    case 'reset':
-      return state.count === 0 ? state : {...state, count: 0};
-    default:
-      return state;
-  }
+    switch (action.type) {
+        case 'increment':
+            return {...state, count: state.count + 1};
+        case 'reset':
+            return state.count === 0 ? state : {...state, count: 0};
+        default:
+            return state;
+    }
 }
 ```
 
@@ -396,9 +398,9 @@ action часть состояния должна остаться опреде�
 
 ```js
 function approveOrder(state, action) {
-  if (action.type !== 'orders/approved') return state;
+    if (action.type !== 'orders/approved') return state;
 
-  return {...state, status: 'approved', approvedAt: action.payload.approvedAt};
+    return {...state, status: 'approved', approvedAt: action.payload.approvedAt};
 }
 ```
 
@@ -433,19 +435,19 @@ immutable результатом.
 import {createSlice} from '@reduxjs/toolkit';
 
 const inventory = createSlice({
-  name: 'inventory',
-  initialState: {
-    items: [
-      {id: 1, stock: 3},
-      {id: 2, stock: 4},
-    ],
-  },
-  reducers: {
-    sold(state, action) {
-      const item = state.items.find((item) => item.id === action.payload);
-      if (item && item.stock > 0) item.stock--;
+    name: 'inventory',
+    initialState: {
+        items: [
+            {id: 1, stock: 3},
+            {id: 2, stock: 4},
+        ],
     },
-  },
+    reducers: {
+        sold(state, action) {
+            const item = state.items.find((item) => item.id === action.payload);
+            if (item && item.stock > 0) item.stock--;
+        },
+    },
 });
 ```
 
@@ -480,12 +482,12 @@ Selector инкапсулирует чтение state либо вычисляе
 import {createSelector} from '@reduxjs/toolkit';
 
 const selectAvailable = createSelector([(state) => state.products], (products) =>
-  products.filter((product) => product.stock > 0),
+    products.filter((product) => product.stock > 0),
 );
 
 const products = [
-  {id: 1, stock: 2},
-  {id: 2, stock: 0},
+    {id: 1, stock: 2},
+    {id: 2, stock: 0},
 ];
 const first = selectAvailable({products, theme: 'light'});
 const second = selectAvailable({products, theme: 'dark'});
@@ -523,18 +525,18 @@ import {configureStore} from '@reduxjs/toolkit';
 
 const trace = [];
 const audit =
-  ({getState}) =>
-  (next) =>
-  (action) => {
-    const before = getState();
-    const result = next(action);
-    trace.push({type: action.type, before, after: getState()});
-    return result;
-  };
+    ({getState}) =>
+    (next) =>
+    (action) => {
+        const before = getState();
+        const result = next(action);
+        trace.push({type: action.type, before, after: getState()});
+        return result;
+    };
 
 const store = configureStore({
-  reducer: (state = 0, action) => (action.type === 'add' ? state + 1 : state),
-  middleware: (defaults) => defaults().concat(audit),
+    reducer: (state = 0, action) => (action.type === 'add' ? state + 1 : state),
+    middleware: (defaults) => defaults().concat(audit),
 });
 store.dispatch({type: 'add'});
 console.log(trace); // [{type: 'add', before: 0, after: 1}]
@@ -569,36 +571,38 @@ Side effects — взаимодействия с миром вне вычисл�
 ```js
 import {configureStore, createAsyncThunk, createSlice} from '@reduxjs/toolkit';
 
-const loadUser = createAsyncThunk('user/load', (id, {signal, extra}) => extra.getUser(id, signal));
+const loadUser = createAsyncThunk('user/load', (id, {signal, extra}) =>
+    extra.getUser(id, signal),
+);
 
 const user = createSlice({
-  name: 'user',
-  initialState: {value: null, requestId: null, status: 'idle'},
-  reducers: {},
-  extraReducers: (builder) =>
-    builder
-      .addCase(loadUser.pending, (state, action) => {
-        state.status = 'loading';
-        state.requestId = action.meta.requestId;
-      })
-      .addCase(loadUser.fulfilled, (state, action) => {
-        if (state.requestId !== action.meta.requestId) return;
-        state.value = action.payload;
-        state.status = 'success';
-        state.requestId = null;
-      })
-      .addCase(loadUser.rejected, (state, action) => {
-        if (state.requestId !== action.meta.requestId) return;
-        state.status = action.meta.aborted ? 'idle' : 'error';
-        state.requestId = null;
-      }),
+    name: 'user',
+    initialState: {value: null, requestId: null, status: 'idle'},
+    reducers: {},
+    extraReducers: (builder) =>
+        builder
+            .addCase(loadUser.pending, (state, action) => {
+                state.status = 'loading';
+                state.requestId = action.meta.requestId;
+            })
+            .addCase(loadUser.fulfilled, (state, action) => {
+                if (state.requestId !== action.meta.requestId) return;
+                state.value = action.payload;
+                state.status = 'success';
+                state.requestId = null;
+            })
+            .addCase(loadUser.rejected, (state, action) => {
+                if (state.requestId !== action.meta.requestId) return;
+                state.status = action.meta.aborted ? 'idle' : 'error';
+                state.requestId = null;
+            }),
 });
 
 function makeUserStore(api) {
-  return configureStore({
-    reducer: user.reducer,
-    middleware: (defaults) => defaults({thunk: {extraArgument: api}}),
-  });
+    return configureStore({
+        reducer: user.reducer,
+        middleware: (defaults) => defaults({thunk: {extraArgument: api}}),
+    });
 }
 ```
 
@@ -761,16 +765,16 @@ const values = [];
 const stop = autorun(() => values.push(state.mode === 'gross' ? state.gross : state.net));
 
 runInAction(() => {
-  state.net = 85;
+    state.net = 85;
 }); // net еще не наблюдается
 runInAction(() => {
-  state.mode = 'net';
+    state.mode = 'net';
 });
 runInAction(() => {
-  state.gross = 110;
+    state.gross = 110;
 }); // gross больше не наблюдается
 runInAction(() => {
-  state.net = 90;
+    state.net = 90;
 });
 
 console.log(values); // [100, 85, 90]
@@ -807,21 +811,21 @@ Observable позволяет MobX замечать изменение конк�
 import {autorun, makeObservable, observableRef, runInAction} from 'mobx';
 
 class Editor {
-  snapshot = {name: 'Alice'};
+    snapshot = {name: 'Alice'};
 
-  constructor() {
-    makeObservable(this, {snapshot: observableRef});
-  }
+    constructor() {
+        makeObservable(this, {snapshot: observableRef});
+    }
 }
 
 const editor = new Editor();
 const names = [];
 const stop = autorun(() => names.push(editor.snapshot.name));
 runInAction(() => {
-  editor.snapshot.name = 'Bob';
+    editor.snapshot.name = 'Bob';
 }); // вложенное поле не observable
 runInAction(() => {
-  editor.snapshot = {name: 'Carol'};
+    editor.snapshot = {name: 'Carol'};
 });
 console.log(names); // ['Alice', 'Carol']
 stop();
@@ -897,19 +901,19 @@ import {observable, reaction, runInAction} from 'mobx';
 const state = observable({query: '', page: 1});
 const calls = [];
 const stop = reaction(
-  () => state.query,
-  (query) => calls.push([query, state.page]),
+    () => state.query,
+    (query) => calls.push([query, state.page]),
 );
 
 runInAction(() => {
-  state.page = 2;
+    state.page = 2;
 });
 runInAction(() => {
-  state.query = 'angular';
+    state.query = 'angular';
 });
 stop();
 runInAction(() => {
-  state.query = 'react';
+    state.query = 'react';
 });
 console.log(calls); // [['angular', 2]]
 ```
@@ -943,17 +947,17 @@ MobX позволяет выразить поведение рядом с дом
 import {autorun, makeAutoObservable} from 'mobx';
 
 class Range {
-  min = 0;
-  max = 10;
+    min = 0;
+    max = 10;
 
-  constructor() {
-    makeAutoObservable(this);
-  }
+    constructor() {
+        makeAutoObservable(this);
+    }
 
-  setRange(min, max) {
-    this.min = min;
-    this.max = max;
-  }
+    setRange(min, max) {
+        this.min = min;
+        this.max = max;
+    }
 }
 
 const range = new Range();
@@ -998,25 +1002,25 @@ const state = observable({items: [], loading: false, error: null});
 let revision = 0;
 
 async function load(getItems) {
-  const id = ++revision;
-  runInAction(() => {
-    state.loading = true;
-    state.error = null;
-  });
-  try {
-    const items = await getItems();
-    if (id !== revision) return;
+    const id = ++revision;
     runInAction(() => {
-      state.items = items;
-      state.loading = false;
+        state.loading = true;
+        state.error = null;
     });
-  } catch (error) {
-    if (id !== revision) return;
-    runInAction(() => {
-      state.error = String(error);
-      state.loading = false;
-    });
-  }
+    try {
+        const items = await getItems();
+        if (id !== revision) return;
+        runInAction(() => {
+            state.items = items;
+            state.loading = false;
+        });
+    } catch (error) {
+        if (id !== revision) return;
+        runInAction(() => {
+            state.error = String(error);
+            state.loading = false;
+        });
+    }
 }
 ```
 

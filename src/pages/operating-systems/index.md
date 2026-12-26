@@ -848,9 +848,9 @@ tool.
 
 ```json
 {
-  "scripts": {
-    "dev": "vite"
-  }
+    "scripts": {
+        "dev": "vite"
+    }
 }
 ```
 

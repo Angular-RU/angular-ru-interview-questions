@@ -326,9 +326,9 @@ Timeout ограничивает время ожидания операции. R
 const idempotencyKey = crypto.randomUUID();
 
 await fetch('/api/orders', {
-  method: 'POST',
-  headers: {'Idempotency-Key': idempotencyKey},
-  body: JSON.stringify(orderDraft),
+    method: 'POST',
+    headers: {'Idempotency-Key': idempotencyKey},
+    body: JSON.stringify(orderDraft),
 });
 ```
 
@@ -512,9 +512,9 @@ Bundler вычисляет отпечаток содержимого и вклю
 import {createHash} from 'node:crypto';
 
 function assetName(content) {
-  const hash = createHash('sha256').update(content).digest('hex');
+    const hash = createHash('sha256').update(content).digest('hex');
 
-  return `app.${hash}.js`;
+    return `app.${hash}.js`;
 }
 
 console.log(assetName('console.log(1)') === assetName('console.log(1)')); // true
@@ -550,7 +550,7 @@ Bundler может подставить публичные значения пр
 
 ```ts
 const flags = {
-  charts: import.meta.env.VITE_CHARTS_ENABLED === 'true',
+    charts: import.meta.env.VITE_CHARTS_ENABLED === 'true',
 };
 
 console.log(flags.charts);
@@ -589,24 +589,24 @@ Runtime config позволяет продвинуть ровно провере
 type Config = {apiBase: '/api'; charts: boolean};
 
 async function loadConfig(signal: AbortSignal): Promise<Config> {
-  const response = await fetch('/config.json', {cache: 'no-cache', signal});
+    const response = await fetch('/config.json', {cache: 'no-cache', signal});
 
-  if (!response.ok) throw new Error('Config unavailable');
+    if (!response.ok) throw new Error('Config unavailable');
 
-  const value: unknown = await response.json();
+    const value: unknown = await response.json();
 
-  if (
-    typeof value !== 'object' ||
-    value === null ||
-    !('apiBase' in value) ||
-    value.apiBase !== '/api' ||
-    !('charts' in value) ||
-    typeof value.charts !== 'boolean'
-  ) {
-    throw new Error('Invalid config');
-  }
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('apiBase' in value) ||
+        value.apiBase !== '/api' ||
+        !('charts' in value) ||
+        typeof value.charts !== 'boolean'
+    ) {
+        throw new Error('Invalid config');
+    }
 
-  return {apiBase: value.apiBase, charts: value.charts};
+    return {apiBase: value.apiBase, charts: value.charts};
 }
 ```
 
@@ -975,14 +975,17 @@ Host может решать, загружать ли remote, до импорт�
 части без выпуска новой версии всего host.
 
 ```ts
-async function openReports<T>(enabled: boolean, load: () => Promise<T>): Promise<T | 'fallback'> {
-  if (!enabled) return 'fallback';
+async function openReports<T>(
+    enabled: boolean,
+    load: () => Promise<T>,
+): Promise<T | 'fallback'> {
+    if (!enabled) return 'fallback';
 
-  try {
-    return await load();
-  } catch {
-    return 'fallback';
-  }
+    try {
+        return await load();
+    } catch {
+        return 'fallback';
+    }
 }
 ```
 
@@ -1024,16 +1027,16 @@ let revision = 0;
 let snapshot: Flags | null = null;
 
 async function refreshFlags(load: () => Promise<Flags>): Promise<void> {
-  const current = ++revision;
-  snapshot = null;
+    const current = ++revision;
+    snapshot = null;
 
-  try {
-    const flags = await load();
+    try {
+        const flags = await load();
 
-    if (current === revision) snapshot = flags;
-  } catch {
-    if (current === revision) snapshot = null;
-  }
+        if (current === revision) snapshot = flags;
+    } catch {
+        if (current === revision) snapshot = null;
+    }
 }
 ```
 
@@ -1065,10 +1068,11 @@ async function refreshFlags(load: () => Promise<Flags>): Promise<void> {
 при этом не запускать новую рискованную функцию до подтверждённого включения.
 
 ```ts
-type FlagsState = {status: 'loading'} | {status: 'unavailable'} | {status: 'ready'; charts: boolean};
+type FlagsState =
+    {status: 'loading'} | {status: 'unavailable'} | {status: 'ready'; charts: boolean};
 
 function showCharts(state: FlagsState): boolean {
-  return state.status === 'ready' && state.charts;
+    return state.status === 'ready' && state.charts;
 }
 ```
 

@@ -81,12 +81,12 @@ Top-level await позволяет дождаться инициализации
 
 ```js
 function parsePort(value = '3000') {
-  if (!/^\d+$/.test(value)) throw new Error('Invalid PORT');
-  const port = Number(value);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error('Invalid PORT');
-  }
-  return port;
+    if (!/^\d+$/.test(value)) throw new Error('Invalid PORT');
+    const port = Number(value);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) {
+        throw new Error('Invalid PORT');
+    }
+    return port;
 }
 
 const port = parsePort(process.env.PORT);
@@ -122,12 +122,12 @@ Node-процесс с каналом IPC. `execFile` по умолчанию з
 import {spawn} from 'node:child_process';
 
 const child = spawn(process.execPath, ['-e', 'console.log("done")'], {
-  stdio: ['ignore', 'inherit', 'inherit'],
+    stdio: ['ignore', 'inherit', 'inherit'],
 });
 
 child.on('error', (error) => console.error(error));
 child.on('close', (code, signal) => {
-  if (code !== 0 || signal) process.exitCode = 1;
+    if (code !== 0 || signal) process.exitCode = 1;
 });
 ```
 
@@ -303,8 +303,8 @@ pending callbacks. В Node начиная с 20 изменилось полож�
 import {readFile} from 'node:fs';
 
 readFile(new URL(import.meta.url), () => {
-  setTimeout(() => console.log('timeout'), 0);
-  setImmediate(() => console.log('immediate'));
+    setTimeout(() => console.log('timeout'), 0);
+    setImmediate(() => console.log('immediate'));
 });
 ```
 
@@ -429,13 +429,13 @@ import {pipeline} from 'node:stream/promises';
 
 let result = '';
 await pipeline(
-  Readable.from(['hello', ' world']),
-  new Writable({
-    write(chunk, encoding, callback) {
-      result += chunk.toString();
-      callback();
-    },
-  }),
+    Readable.from(['hello', ' world']),
+    new Writable({
+        write(chunk, encoding, callback) {
+            result += chunk.toString();
+            callback();
+        },
+    }),
 );
 console.log(result); // hello world
 ```
@@ -504,8 +504,8 @@ import {Worker} from 'node:worker_threads';
 import {once} from 'node:events';
 
 const worker = new Worker(
-  'const {parentPort, workerData} = require("node:worker_threads"); parentPort.postMessage(workerData ** 2);',
-  {eval: true, workerData: 7},
+    'const {parentPort, workerData} = require("node:worker_threads"); parentPort.postMessage(workerData ** 2);',
+    {eval: true, workerData: 7},
 );
 const exited = once(worker, 'exit');
 const [result] = await once(worker, 'message');
@@ -610,11 +610,11 @@ HTTP server по CPU cores часто используют несколько п
 import {parentPort, workerData} from 'node:worker_threads';
 
 const fibonacci = (value) => {
-  if (value < 2) {
-    return value;
-  }
+    if (value < 2) {
+        return value;
+    }
 
-  return fibonacci(value - 1) + fibonacci(value - 2);
+    return fibonacci(value - 1) + fibonacci(value - 2);
 };
 
 parentPort.postMessage(fibonacci(workerData));
@@ -626,19 +626,19 @@ parentPort.postMessage(fibonacci(workerData));
 import {Worker} from 'node:worker_threads';
 
 const runFibonacci = (value) =>
-  new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('./fibonacci-worker.mjs', import.meta.url), {
-      workerData: value,
-    });
+    new Promise((resolve, reject) => {
+        const worker = new Worker(new URL('./fibonacci-worker.mjs', import.meta.url), {
+            workerData: value,
+        });
 
-    worker.once('message', resolve);
-    worker.once('error', reject);
-    worker.once('exit', (code) => {
-      if (code !== 0) {
-        reject(new Error(`Worker завершился с кодом ${code}`));
-      }
+        worker.once('message', resolve);
+        worker.once('error', reject);
+        worker.once('exit', (code) => {
+            if (code !== 0) {
+                reject(new Error(`Worker завершился с кодом ${code}`));
+            }
+        });
     });
-  });
 
 console.log(await runFibonacci(42));
 ```
@@ -772,58 +772,58 @@ Binary semaphore со значением `1` похож на mutex, но сем�
 
 ```js
 class Semaphore {
-  #available;
-  #queue = [];
+    #available;
+    #queue = [];
 
-  constructor(limit) {
-    if (!Number.isInteger(limit) || limit < 1) {
-      throw new TypeError('Semaphore limit must be a positive integer');
+    constructor(limit) {
+        if (!Number.isInteger(limit) || limit < 1) {
+            throw new TypeError('Semaphore limit must be a positive integer');
+        }
+
+        this.#available = limit;
     }
 
-    this.#available = limit;
-  }
+    acquire() {
+        if (this.#available > 0) {
+            this.#available -= 1;
 
-  acquire() {
-    if (this.#available > 0) {
-      this.#available -= 1;
+            return Promise.resolve(this.#createRelease());
+        }
 
-      return Promise.resolve(this.#createRelease());
+        return new Promise((resolve) => {
+            this.#queue.push(resolve);
+        });
     }
 
-    return new Promise((resolve) => {
-      this.#queue.push(resolve);
-    });
-  }
+    async run(task) {
+        const release = await this.acquire();
 
-  async run(task) {
-    const release = await this.acquire();
-
-    try {
-      return await task();
-    } finally {
-      release();
+        try {
+            return await task();
+        } finally {
+            release();
+        }
     }
-  }
 
-  #createRelease() {
-    let released = false;
+    #createRelease() {
+        let released = false;
 
-    return () => {
-      if (released) {
-        return;
-      }
+        return () => {
+            if (released) {
+                return;
+            }
 
-      released = true;
+            released = true;
 
-      const next = this.#queue.shift();
+            const next = this.#queue.shift();
 
-      if (next) {
-        next(this.#createRelease());
-      } else {
-        this.#available += 1;
-      }
-    };
-  }
+            if (next) {
+                next(this.#createRelease());
+            } else {
+                this.#available += 1;
+            }
+        };
+    }
 }
 ```
 
@@ -859,20 +859,23 @@ workers блокируются через `Atomics.wait()`.
 
 ```js
 export const acquire = (state) => {
-  while (true) {
-    const permits = Atomics.load(state, 0);
+    while (true) {
+        const permits = Atomics.load(state, 0);
 
-    if (permits > 0 && Atomics.compareExchange(state, 0, permits, permits - 1) === permits) {
-      return;
+        if (
+            permits > 0 &&
+            Atomics.compareExchange(state, 0, permits, permits - 1) === permits
+        ) {
+            return;
+        }
+
+        Atomics.wait(state, 0, 0);
     }
-
-    Atomics.wait(state, 0, 0);
-  }
 };
 
 export const release = (state) => {
-  Atomics.add(state, 0, 1);
-  Atomics.notify(state, 0, 1);
+    Atomics.add(state, 0, 1);
+    Atomics.notify(state, 0, 1);
 };
 ```
 
@@ -888,21 +891,21 @@ const state = new Int32Array(buffer);
 Atomics.store(state, 0, permits);
 
 const workers = Array.from(
-  {length: 4},
-  (_, id) =>
-    new Worker(new URL('./worker.mjs', import.meta.url), {
-      workerData: {id, semaphoreBuffer: buffer},
-    }),
+    {length: 4},
+    (_, id) =>
+        new Worker(new URL('./worker.mjs', import.meta.url), {
+            workerData: {id, semaphoreBuffer: buffer},
+        }),
 );
 
 await Promise.all(
-  workers.map(
-    (worker) =>
-      new Promise((resolve, reject) => {
-        worker.once('exit', resolve);
-        worker.once('error', reject);
-      }),
-  ),
+    workers.map(
+        (worker) =>
+            new Promise((resolve, reject) => {
+                worker.once('exit', resolve);
+                worker.once('error', reject);
+            }),
+    ),
 );
 ```
 
@@ -918,10 +921,10 @@ const state = new Int32Array(workerData.semaphoreBuffer);
 acquire(state);
 
 try {
-  console.log(`Worker ${workerData.id} получил permit`);
-  await setTimeout(500);
+    console.log(`Worker ${workerData.id} получил permit`);
+    await setTimeout(500);
 } finally {
-  release(state);
+    release(state);
 }
 ```
 
@@ -1006,14 +1009,14 @@ Manifest проекта описывает metadata, scripts, dependencies, pack
 
 ```json
 {
-  "name": "interview-example",
-  "version": "1.0.0",
-  "type": "module",
-  "exports": "./index.js",
-  "files": ["index.js"],
-  "scripts": {
-    "check": "node --check index.js"
-  }
+    "name": "interview-example",
+    "version": "1.0.0",
+    "type": "module",
+    "exports": "./index.js",
+    "files": ["index.js"],
+    "scripts": {
+        "check": "node --check index.js"
+    }
 }
 ```
 
@@ -1049,11 +1052,11 @@ ESLint.
 
 ```json
 {
-  "name": "example-ui",
-  "version": "1.0.0",
-  "peerDependencies": {
-    "@angular/core": "^22.0.0"
-  }
+    "name": "example-ui",
+    "version": "1.0.0",
+    "peerDependencies": {
+        "@angular/core": "^22.0.0"
+    }
 }
 ```
 
@@ -1092,13 +1095,13 @@ nodemodules/.bin в PATH. Lifecycle scripts могут запускаться а
 
 ```json
 {
-  "name": "script-example",
-  "version": "1.0.0",
-  "scripts": {
-    "pretest": "node -e \"console.log('prepare')\"",
-    "test": "node -e \"console.log('check')\"",
-    "posttest": "node -e \"console.log('finish')\""
-  }
+    "name": "script-example",
+    "version": "1.0.0",
+    "scripts": {
+        "pretest": "node -e \"console.log('prepare')\"",
+        "test": "node -e \"console.log('check')\"",
+        "posttest": "node -e \"console.log('finish')\""
+    }
 }
 ```
 
@@ -2374,22 +2377,22 @@ let requests = 0;
 let previous = performance.now();
 
 setInterval(() => {
-  const now = performance.now();
-  const seconds = (now - previous) / 1000;
+    const now = performance.now();
+    const seconds = (now - previous) / 1000;
 
-  console.log(JSON.stringify({requests, seconds, rps: requests / seconds}));
-  requests = 0;
-  previous = now;
+    console.log(JSON.stringify({requests, seconds, rps: requests / seconds}));
+    requests = 0;
+    previous = now;
 }, 1000).unref();
 
 const server = http.createServer((_request, response) => {
-  requests += 1;
-  response.writeHead(200, {'Content-Type': 'application/json'});
-  response.end(JSON.stringify({ok: true}));
+    requests += 1;
+    response.writeHead(200, {'Content-Type': 'application/json'});
+    response.end(JSON.stringify({ok: true}));
 });
 
 server.listen(3000, '127.0.0.1', () => {
-  console.log('Server started on http://127.0.0.1:3000');
+    console.log('Server started on http://127.0.0.1:3000');
 });
 ```
 
@@ -2589,7 +2592,7 @@ await setTimeout(50);
 
 const until = performance.now() + 120;
 while (performance.now() < until) {
-  // Искусственная CPU-bound работа для локального эксперимента.
+    // Искусственная CPU-bound работа для локального эксперимента.
 }
 
 await setTimeout(50);
@@ -2996,10 +2999,10 @@ polyfills, browserslist или plugin pipeline.
 
 ```json
 {
-  "scripts": {
-    "typecheck": "tsc --noEmit",
-    "build": "vite build"
-  }
+    "scripts": {
+        "typecheck": "tsc --noEmit",
+        "build": "vite build"
+    }
 }
 ```
 
@@ -3028,16 +3031,16 @@ pipeline, source maps и то, как framework CLI ограничивает и�
 
 ```ts
 export default {
-  build: {
-    sourcemap: true,
-    rollupOptions: {
-      output: {
-        manualChunks: {
-          vendor: ['react', 'react-dom'],
+    build: {
+        sourcemap: true,
+        rollupOptions: {
+            output: {
+                manualChunks: {
+                    vendor: ['react', 'react-dom'],
+                },
+            },
         },
-      },
     },
-  },
 };
 ```
 

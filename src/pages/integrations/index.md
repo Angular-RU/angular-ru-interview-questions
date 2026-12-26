@@ -739,14 +739,14 @@ const find = db.prepare(`
 `);
 
 function createOrder(tenant, key, amount) {
-  insert.run(tenant, key, amount);
-  const order = find.get(tenant, key);
+    insert.run(tenant, key, amount);
+    const order = find.get(tenant, key);
 
-  if (order.amount !== amount) {
-    throw new Error('Idempotency key conflict');
-  }
+    if (order.amount !== amount) {
+        throw new Error('Idempotency key conflict');
+    }
 
-  return order.id;
+    return order.id;
 }
 
 console.log(createOrder('shop-a', 'request-1', 100)); // 1
@@ -1260,18 +1260,20 @@ db.exec(`
 `);
 
 function applyEvent(eventId, amount) {
-  db.exec('BEGIN');
+    db.exec('BEGIN');
 
-  try {
-    const {changes} = db.prepare('INSERT INTO inbox VALUES (?) ON CONFLICT DO NOTHING').run(eventId);
-    if (changes === 1) {
-      db.prepare('UPDATE projection SET total = total + ?').run(amount);
+    try {
+        const {changes} = db
+            .prepare('INSERT INTO inbox VALUES (?) ON CONFLICT DO NOTHING')
+            .run(eventId);
+        if (changes === 1) {
+            db.prepare('UPDATE projection SET total = total + ?').run(amount);
+        }
+        db.exec('COMMIT');
+    } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
     }
-    db.exec('COMMIT');
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
 }
 
 applyEvent('event-7', 100);
