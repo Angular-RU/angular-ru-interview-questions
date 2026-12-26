@@ -41,12 +41,6 @@ npx skills@latest add https://github.com/Angular-RU/angular-ru-interview-questio
 После установки вопросы и ответы доступны без доступа к сайту. Генерация и проверка выполняются автоматически через
 `npm run skills:check`.
 
-## Форматирование
-
-Общий Prettier наследует конфигурацию Taiga UI. Локальный плагин в `scripts/prettier-embedded.mjs` применяет правила
-соответствующего языка к fenced code blocks в Markdown, сохраняя собственное форматирование Markdown. Уже существующие
-`npm run format` и `npm run format:check` используют эту конфигурацию.
-
 ## Основы и инструменты
 
 ### Архитектура компьютера [<img src="public/logos/computer-science.svg" width="24" alt="Computer Science logo" />](public/logos/computer-science.svg)

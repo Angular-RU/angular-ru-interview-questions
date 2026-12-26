@@ -48,6 +48,7 @@
         "pagefind": "1.6.0",
         "prettier": "3.10.2",
         "prettier-plugin-astro": "0.14.1",
+        "prettier-plugin-taiga-mdast": "0.3.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "rehype-raw": "7.0.0",

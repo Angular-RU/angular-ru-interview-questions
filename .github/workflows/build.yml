@@ -30,9 +30,6 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Test Markdown code formatting
-        run: node --test scripts/prettier-embedded.test.mjs
-
       - name: Check formatting
         run: npm run format:check
 

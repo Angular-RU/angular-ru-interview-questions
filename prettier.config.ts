@@ -9,7 +9,7 @@ export default {
         ...taiga.overrides,
         {
             files: '*.md',
-            options: {plugins: [...plugins, './scripts/prettier-embedded.mjs']},
+            options: {plugins: [...plugins, 'prettier-plugin-taiga-mdast']},
         },
         {
             // Generated Angular and React tsconfigs contain comments (JSONC).
