@@ -86,8 +86,8 @@ HTML attribute — часть start tag, которая уточняет сво�
 
 ```html
 <a
-  href="/profile"
   class="link"
+  href="/profile"
   lang="en"
 >
   Profile
@@ -3192,8 +3192,8 @@ navigation. Реализацию сверяют с WAI-ARIA APG.
   </button>
 </div>
 <div
-  role="tabpanel"
   id="panel-general"
+  role="tabpanel"
 >
   ...
 </div>
@@ -4548,8 +4548,8 @@ SVG задает geometry:
 
 ```html
 <svg
-  viewBox="0 0 24 24"
   class="icon"
+  viewBox="0 0 24 24"
   aria-hidden="true"
 >
   <path

@@ -7,14 +7,17 @@
     "bugs": {
         "url": "https://github.com/Angular-RU/angular-ru-interview-questions/issues"
     },
-    "workspaces": ["apps/*/*", "apps/*/*/*"],
     "repository": {
         "type": "git",
         "url": "git+https://github.com/Angular-RU/angular-ru-interview-questions.git"
     },
-    "type": "module",
     "license": "MIT",
     "author": "angular-ru@yandex.ru",
+    "type": "module",
+    "workspaces": [
+        "apps/*/*",
+        "apps/*/*/*"
+    ],
     "scripts": {
         "predev": "npm run prebuild",
         "dev": "astro dev",
@@ -33,6 +36,7 @@
     "devDependencies": {
         "@astrojs/markdown-remark": "7.4.0",
         "@astrojs/react": "6.0.6",
+        "@taiga-ui/prettier-config": "0.577.0",
         "@tailwindcss/vite": "4.3.5",
         "@types/node": "26.6.12",
         "@types/react": "19.3.3",

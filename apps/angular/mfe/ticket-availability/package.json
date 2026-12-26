@@ -1,6 +1,7 @@
 {
     "name": "ticket-availability",
     "version": "0.0.0",
+    "private": true,
     "scripts": {
         "ng": "ng",
         "start": "ng serve",
@@ -10,8 +11,6 @@
         "test": "ng test",
         "serve:ssr:ticket-availability": "node dist/ticket-availability/server/server.mjs"
     },
-    "private": true,
-    "packageManager": "npm@11.21.3",
     "dependencies": {
         "@angular-architects/native-federation": "^22.0.1",
         "@angular/common": "22.3.3",
@@ -39,5 +38,6 @@
         "prettier": "3.10.2",
         "typescript": "6.0.3",
         "vitest": "4.1.12"
-    }
+    },
+    "packageManager": "npm@11.21.3"
 }
