@@ -274,10 +274,12 @@ unit-тестами. UI behavior — component или integration tests. Кон�
 import {expect, test} from '@playwright/test';
 
 test('показывает подробности', async ({page}) => {
-  await page.setContent('<details><summary>Подробности</summary><p>Описание заказа</p></details>');
-  await expect(page.getByText('Описание заказа')).toBeHidden();
-  await page.getByText('Подробности', {exact: true}).click();
-  await expect(page.getByText('Описание заказа')).toBeVisible();
+    await page.setContent(
+        '<details><summary>Подробности</summary><p>Описание заказа</p></details>',
+    );
+    await expect(page.getByText('Описание заказа')).toBeHidden();
+    await page.getByText('Подробности', {exact: true}).click();
+    await expect(page.getByText('Описание заказа')).toBeVisible();
 });
 ```
 
@@ -314,20 +316,20 @@ keyboard flow и доступные labels. Для сложной формы п�
 import {expect, test} from '@playwright/test';
 
 test('пустое обязательное поле не отправляет форму', async ({page}) => {
-  await page.setContent(`
+    await page.setContent(`
         <form onsubmit="event.preventDefault(); document.querySelector('output').textContent = 'Сохранено'">
             <label>Имя <input name="name" required></label>
             <button type="submit">Сохранить</button>
         </form>
         <output></output>
     `);
-  const status = page.locator('output');
+    const status = page.locator('output');
 
-  await page.getByRole('button', {name: 'Сохранить'}).click();
-  await expect(status).toBeEmpty();
-  await page.getByRole('textbox', {name: 'Имя'}).fill('Анна');
-  await page.getByRole('button', {name: 'Сохранить'}).click();
-  await expect(status).toHaveText('Сохранено');
+    await page.getByRole('button', {name: 'Сохранить'}).click();
+    await expect(status).toBeEmpty();
+    await page.getByRole('textbox', {name: 'Имя'}).fill('Анна');
+    await page.getByRole('button', {name: 'Сохранить'}).click();
+    await expect(status).toHaveText('Сохранено');
 });
 ```
 
@@ -360,14 +362,14 @@ Playwright управляет настоящими браузерными дви
 import {expect, test} from '@playwright/test';
 
 test('показывает результат после асинхронного действия', async ({page}) => {
-  await page.setContent(`
+    await page.setContent(`
         <button onclick="setTimeout(() => document.querySelector('[role=status]').textContent = 'Готово', 50)">
             Начать
         </button>
         <p role="status">Ожидание</p>
     `);
-  await page.getByRole('button', {name: 'Начать'}).click();
-  await expect(page.getByRole('status')).toHaveText('Готово');
+    await page.getByRole('button', {name: 'Начать'}).click();
+    await expect(page.getByRole('status')).toHaveText('Готово');
 });
 ```
 
@@ -402,9 +404,13 @@ Visual regression testing сравнивает screenshots или snapshots UI �
 import {expect, test} from '@playwright/test';
 
 test('стабильный вид карточки', async ({page}) => {
-  await page.setViewportSize({width: 800, height: 600});
-  await page.setContent('<article style="padding: 20px; background: lightblue">Заказ</article>');
-  await expect(page.getByRole('article')).toHaveScreenshot('order.png', {animations: 'disabled'});
+    await page.setViewportSize({width: 800, height: 600});
+    await page.setContent(
+        '<article style="padding: 20px; background: lightblue">Заказ</article>',
+    );
+    await expect(page.getByRole('article')).toHaveScreenshot('order.png', {
+        animations: 'disabled',
+    });
 });
 ```
 

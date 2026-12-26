@@ -38,9 +38,9 @@ CSS задает правила presentation для DOM: какие элемен
 
 ```css
 .button {
-  color: white;
-  background: royalblue;
-  padding: 0.75rem 1rem;
+    color: white;
+    background: royalblue;
+    padding: 0.75rem 1rem;
 }
 ```
 
@@ -53,8 +53,8 @@ CSS parsing устойчив к ошибкам. Если browser не поним
 
 ```css
 .card {
-  background: rgb(20 20 20);
-  background: color(display-p3 0.1 0.1 0.1);
+    background: rgb(20 20 20);
+    background: color(display-p3 0.1 0.1 0.1);
 }
 ```
 
@@ -84,8 +84,8 @@ CSS rule обычно состоит из **selector** и блока **declarati
 
 ```css
 .card > .title {
-  color: darkslateblue;
-  font-weight: 600;
+    color: darkslateblue;
+    font-weight: 600;
 }
 ```
 
@@ -122,7 +122,7 @@ Shorthand declaration может задавать сразу несколько 
 
 ```css
 .card {
-  margin: 1rem 2rem;
+    margin: 1rem 2rem;
 }
 ```
 
@@ -168,15 +168,15 @@ property?**
 @layer reset, components, overrides;
 
 @layer components {
-  .button {
-    color: blue;
-  }
+    .button {
+        color: blue;
+    }
 }
 
 @layer overrides {
-  .button {
-    color: purple;
-  }
+    .button {
+        color: purple;
+    }
 }
 ```
 
@@ -191,7 +191,7 @@ specificity. Это позволяет управлять архитектуро
 
 ```css
 #app .page .form .button.primary {
-  color: red !important;
+    color: red !important;
 }
 ```
 
@@ -223,8 +223,8 @@ cascade и само property является inherited.
 
 ```css
 body {
-  color: #222;
-  font-family: system-ui;
+    color: #222;
+    font-family: system-ui;
 }
 ```
 
@@ -234,8 +234,8 @@ Layout properties обычно не наследуются:
 
 ```css
 .parent {
-  margin: 2rem;
-  border: 1px solid;
+    margin: 2rem;
+    border: 1px solid;
 }
 ```
 
@@ -245,7 +245,7 @@ Child не получает `margin` и `border`, иначе layout быстро
 
 ```css
 .parent {
-  color: currentColor;
+    color: currentColor;
 }
 ```
 
@@ -253,11 +253,11 @@ Child не получает `margin` и `border`, иначе layout быстро
 
 ```css
 .theme-dark {
-  --surface: #111;
+    --surface: #111;
 }
 
 .card {
-  background: var(--surface);
+    background: var(--surface);
 }
 ```
 
@@ -265,7 +265,7 @@ Child не получает `margin` и `border`, иначе layout быстро
 
 ```css
 .child {
-  border-color: inherit;
+    border-color: inherit;
 }
 ```
 
@@ -304,7 +304,7 @@ default, `unset` выбирает `inherit` или `initial` по природе
 
 ```css
 div {
-  display: initial;
+    display: initial;
 }
 ```
 
@@ -316,7 +316,7 @@ CSS-wide keywords решают разные задачи.
 
 ```css
 .child {
-  border-color: inherit;
+    border-color: inherit;
 }
 ```
 
@@ -324,7 +324,7 @@ CSS-wide keywords решают разные задачи.
 
 ```css
 .element {
-  color: initial;
+    color: initial;
 }
 ```
 
@@ -332,7 +332,7 @@ CSS-wide keywords решают разные задачи.
 
 ```css
 .component {
-  all: unset;
+    all: unset;
 }
 ```
 
@@ -344,7 +344,7 @@ author styles это часто позволяет снова увидеть use
 
 ```css
 button {
-  font: revert;
+    font: revert;
 }
 ```
 
@@ -355,9 +355,9 @@ layers того же origin.
 @layer base, components;
 
 @layer components {
-  .special {
-    color: revert-layer;
-  }
+    .special {
+        color: revert-layer;
+    }
 }
 ```
 
@@ -392,9 +392,9 @@ margin
 
 ```css
 .card {
-  width: 200px;
-  padding: 20px;
-  border: 2px solid;
+    width: 200px;
+    padding: 20px;
+    border: 2px solid;
 }
 ```
 
@@ -445,7 +445,7 @@ margin collapsing и тем, что paint effects не обязательно у
 
 ```css
 .card {
-  padding: 1rem;
+    padding: 1rem;
 }
 ```
 
@@ -456,8 +456,8 @@ margin collapsing и тем, что paint effects не обязательно у
 
 ```css
 .badge {
-  font-size: 0.875rem;
-  padding-inline: 0.75em;
+    font-size: 0.875rem;
+    padding-inline: 0.75em;
 }
 ```
 
@@ -470,7 +470,7 @@ margin collapsing и тем, что paint effects не обязательно у
 
 ```css
 .hero {
-  min-height: 100dvh;
+    min-height: 100dvh;
 }
 ```
 
@@ -509,11 +509,11 @@ CSS custom property — настоящее CSS property с именем, нач�
 
 ```css
 :root {
-  --color-accent: #5b5bd6;
+    --color-accent: #5b5bd6;
 }
 
 .button {
-  background: var(--color-accent);
+    background: var(--color-accent);
 }
 ```
 
@@ -524,18 +524,18 @@ inheritance, может меняться под class/media condition и чер�
 
 ```css
 :root {
-  --surface: white;
-  --text: #222;
+    --surface: white;
+    --text: #222;
 }
 
 [data-theme='dark'] {
-  --surface: #151515;
-  --text: #f5f5f5;
+    --surface: #151515;
+    --text: #f5f5f5;
 }
 
 .card {
-  color: var(--text);
-  background: var(--surface);
+    color: var(--text);
+    background: var(--surface);
 }
 ```
 
@@ -543,7 +543,7 @@ inheritance, может меняться под class/media condition и чер�
 
 ```css
 .card {
-  color: var(--card-color, currentColor);
+    color: var(--card-color, currentColor);
 }
 ```
 
@@ -555,11 +555,11 @@ Fallback используется, когда custom property недоступн
 
 ```css
 :root {
-  --theme-color: 45deg;
+    --theme-color: 45deg;
 }
 
 .card {
-  background-color: var(--theme-color);
+    background-color: var(--theme-color);
 }
 ```
 
@@ -571,9 +571,9 @@ Fallback используется, когда custom property недоступн
 
 ```css
 @property --progress {
-  syntax: '<number>';
-  inherits: false;
-  initial-value: 0;
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
 }
 ```
 
@@ -606,8 +606,8 @@ positions, чтобы visual parts автоматически следовали
 
 ```css
 .link {
-  color: royalblue;
-  border-bottom: 1px solid currentColor;
+    color: royalblue;
+    border-bottom: 1px solid currentColor;
 }
 ```
 
@@ -615,7 +615,7 @@ positions, чтобы visual parts автоматически следовали
 
 ```css
 .link:hover {
-  color: darkblue;
+    color: darkblue;
 }
 ```
 
@@ -625,20 +625,20 @@ Border автоматически станет `darkblue`, потому что �
 
 ```html
 <svg
-  class="icon"
-  viewBox="0 0 24 24"
-  aria-hidden="true"
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    class="icon"
 >
-  <path
-    fill="currentColor"
-    d="..."
-  />
+    <path
+        d="..."
+        fill="currentColor"
+    />
 </svg>
 ```
 
 ```css
 .icon-button {
-  color: var(--icon-color);
+    color: var(--icon-color);
 }
 ```
 
@@ -700,7 +700,7 @@ specificity дальше учитываются scope proximity и source order.
 
 ```css
 :where(.card .title) {
-  margin: 0;
+    margin: 0;
 }
 ```
 
@@ -711,7 +711,7 @@ selector из переданного списка:**
 
 ```css
 :is(.button, #critical) {
-  /* specificity учитывает #critical */
+    /* specificity учитывает #critical */
 }
 ```
 
@@ -761,9 +761,9 @@ Browser обычно задает heading размер/weight/margins, link — 
 
 ```css
 h1 {
-  display: block;
-  font-size: 2em;
-  font-weight: bold;
+    display: block;
+    font-size: 2em;
+    font-weight: bold;
 }
 ```
 
@@ -771,7 +771,7 @@ Author styles в обычной ситуации переопределяют no
 
 ```css
 h1 {
-  margin: 0;
+    margin: 0;
 }
 ```
 
@@ -807,9 +807,9 @@ Default `box-sizing` для большинства elements — `content-box`. �
 
 ```css
 .card {
-  width: 300px;
-  padding: 20px;
-  border: 2px solid;
+    width: 300px;
+    padding: 20px;
+    border: 2px solid;
 }
 ```
 
@@ -819,10 +819,10 @@ Default `box-sizing` для большинства elements — `content-box`. �
 
 ```css
 .card {
-  box-sizing: border-box;
-  width: 300px;
-  padding: 20px;
-  border: 2px solid;
+    box-sizing: border-box;
+    width: 300px;
+    padding: 20px;
+    border: 2px solid;
 }
 ```
 
@@ -834,7 +834,7 @@ Default `box-sizing` для большинства elements — `content-box`. �
 *,
 *::before,
 *::after {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 ```
 
@@ -842,13 +842,13 @@ Default `box-sizing` для большинства elements — `content-box`. �
 
 ```css
 html {
-  box-sizing: border-box;
+    box-sizing: border-box;
 }
 
 *,
 *::before,
 *::after {
-  box-sizing: inherit;
+    box-sizing: inherit;
 }
 ```
 
@@ -882,7 +882,7 @@ layout/paint и размером DOM.
 
 ```css
 .sidebar .menu > li.active a {
-  color: red;
+    color: red;
 }
 ```
 
@@ -900,7 +900,7 @@ win сама по себе.
 
 ```css
 .card:has(.error) {
-  border-color: red;
+    border-color: red;
 }
 ```
 
@@ -945,7 +945,7 @@ Reset CSS aggressively убирает browser defaults, Normalize сохраня
 h1,
 h2,
 p {
-  margin: 0;
+    margin: 0;
 }
 ```
 
@@ -959,22 +959,22 @@ markers, focus indicators, form control behavior и spacing.
 
 ```css
 @layer base {
-  *,
-  *::before,
-  *::after {
-    box-sizing: border-box;
-  }
+    *,
+    *::before,
+    *::after {
+        box-sizing: border-box;
+    }
 
-  body {
-    margin: 0;
-  }
+    body {
+        margin: 0;
+    }
 
-  button,
-  input,
-  textarea,
-  select {
-    font: inherit;
-  }
+    button,
+    input,
+    textarea,
+    select {
+        font: inherit;
+    }
 }
 ```
 
@@ -984,7 +984,7 @@ markers, focus indicators, form control behavior и spacing.
 
 ```css
 * {
-  all: unset;
+    all: unset;
 }
 ```
 
@@ -1030,7 +1030,7 @@ critical CSS strategy и удаление legacy rules часто дают бо�
 
 ```css
 .panel {
-  transition: width 300ms;
+    transition: width 300ms;
 }
 ```
 
@@ -1051,7 +1051,7 @@ layers через бессистемный `will-change` расходует memo
 
 ```css
 * {
-  transition: all 300ms;
+    transition: all 300ms;
 }
 ```
 
@@ -1093,12 +1093,12 @@ Normal flow — базовая модель раскладки, в которо�
 
 ```html
 <article>
-  <h2>Заголовок</h2>
-  <p>
-    Текст
-    <strong>в строке</strong>
-    продолжается дальше.
-  </p>
+    <h2>Заголовок</h2>
+    <p>
+        Текст
+        <strong>в строке</strong>
+        продолжается дальше.
+    </p>
 </article>
 ```
 
@@ -1108,7 +1108,7 @@ Normal flow — базовая модель раскладки, в которо�
 
 ```css
 .toolbar {
-  display: flex;
+    display: flex;
 }
 ```
 
@@ -1144,7 +1144,7 @@ Block formatting context (BFC) — независимая область block l
 
 ```css
 .component {
-  display: flow-root;
+    display: flow-root;
 }
 ```
 
@@ -1155,21 +1155,21 @@ Block formatting context (BFC) — независимая область block l
 
 ```html
 <div class="article">
-  <img
-    class="preview"
-    alt=""
-  />
-  <p>Текст рядом с изображением</p>
+    <img
+        alt=""
+        class="preview"
+    />
+    <p>Текст рядом с изображением</p>
 </div>
 ```
 
 ```css
 .article {
-  display: flow-root;
+    display: flow-root;
 }
 
 .preview {
-  float: left;
+    float: left;
 }
 ```
 
@@ -1205,9 +1205,9 @@ inline boxes собираются в line boxes, а при нехватке inli
 
 ```html
 <p>
-  Текст
-  <strong>важный фрагмент</strong>
-  и продолжение.
+    Текст
+    <strong>важный фрагмент</strong>
+    и продолжение.
 </p>
 ```
 
@@ -1218,7 +1218,7 @@ Browser разбивает содержимое `p` на строки с уче�
 
 ```css
 .icon {
-  vertical-align: middle;
+    vertical-align: middle;
 }
 ```
 
@@ -1260,11 +1260,11 @@ Margin collapsing — правило normal block layout, при котором 
 
 ```css
 .first {
-  margin-bottom: 24px;
+    margin-bottom: 24px;
 }
 
 .second {
-  margin-top: 16px;
+    margin-top: 16px;
 }
 ```
 
@@ -1307,11 +1307,11 @@ Margin collapsing возникает только для определенны�
 
 ```css
 .a {
-  margin-bottom: 2rem;
+    margin-bottom: 2rem;
 }
 
 .b {
-  margin-top: 1rem;
+    margin-top: 1rem;
 }
 ```
 
@@ -1331,7 +1331,7 @@ Margin collapsing возникает только для определенны�
 
 ```html
 <div class="card">
-  <h2>Title</h2>
+    <h2>Title</h2>
 </div>
 ```
 
@@ -1361,9 +1361,9 @@ block flow и adjoining margins.
 
 ```css
 .stack {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
 }
 ```
 
@@ -1374,7 +1374,7 @@ block flow и adjoining margins.
 
 ```css
 .container {
-  display: flow-root;
+    display: flow-root;
 }
 ```
 
@@ -1382,7 +1382,7 @@ block flow и adjoining margins.
 
 ```css
 .container {
-  overflow: hidden;
+    overflow: hidden;
 }
 ```
 
@@ -1424,7 +1424,7 @@ clearance.
 
 ```css
 .card {
-  padding-block-start: 1px;
+    padding-block-start: 1px;
 }
 ```
 
@@ -1433,7 +1433,7 @@ formatting boundary, лучше:
 
 ```css
 .card {
-  display: flow-root;
+    display: flow-root;
 }
 ```
 
@@ -1465,7 +1465,7 @@ bottom, left. Positioning используют для overlays, sticky headers �
 
 ```css
 .element {
-  position: static | relative | absolute | fixed | sticky;
+    position: static | relative | absolute | fixed | sticky;
 }
 ```
 
@@ -1477,9 +1477,9 @@ bottom, left. Positioning используют для overlays, sticky headers �
 
 ```css
 .badge {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
 }
 ```
 
@@ -1490,12 +1490,12 @@ Positioning тесно связан с **containing block** и **stacking**. Н�
 
 ```css
 .card {
-  position: relative;
+    position: relative;
 }
 
 .badge {
-  position: absolute;
-  inset: 0 auto auto 0;
+    position: absolute;
+    inset: 0 auto auto 0;
 }
 ```
 
@@ -1534,8 +1534,8 @@ container и inset, например top: 0.
 
 ```css
 .item {
-  position: relative;
-  inset-inline-start: 8px;
+    position: relative;
+    inset-inline-start: 8px;
 }
 ```
 
@@ -1553,8 +1553,8 @@ constraint:
 
 ```css
 .header {
-  position: sticky;
-  top: 0;
+    position: sticky;
+    top: 0;
 }
 ```
 
@@ -1587,18 +1587,18 @@ Stacking context — локальная координатная система 
 
 ```css
 .panel {
-  position: relative;
-  z-index: 1;
+    position: relative;
+    z-index: 1;
 }
 
 .panel__tooltip {
-  position: absolute;
-  z-index: 999999;
+    position: absolute;
+    z-index: 999999;
 }
 
 .modal {
-  position: relative;
-  z-index: 2;
+    position: relative;
+    z-index: 2;
 }
 ```
 
@@ -1647,8 +1647,8 @@ context, который целиком расположен выше. Нужно
 
 ```css
 .tooltip {
-  position: absolute;
-  z-index: 10000;
+    position: absolute;
+    z-index: 10000;
 }
 ```
 
@@ -1667,9 +1667,9 @@ Integer `z-index` у подходящего element обычно также со
 
 ```css
 :root {
-  --z-dropdown: 10;
-  --z-overlay: 20;
-  --z-toast: 30;
+    --z-dropdown: 10;
+    --z-overlay: 20;
+    --z-toast: 30;
 }
 ```
 
@@ -1700,7 +1700,7 @@ Initial value — `visible`: overflow может рисоваться за box, 
 
 ```css
 .code {
-  overflow-x: auto;
+    overflow-x: auto;
 }
 ```
 
@@ -1766,8 +1766,8 @@ formatting boundary:
 
 ```css
 .box {
-  overflow: clip;
-  display: flow-root;
+    overflow: clip;
+    display: flow-root;
 }
 ```
 
@@ -1806,9 +1806,9 @@ CSS Scroll Snap позволяет scroll container после прокрутк�
 
 ```css
 .carousel {
-  display: flex;
-  overflow-x: auto;
-  scroll-snap-type: x proximity;
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
 }
 ```
 
@@ -1816,8 +1816,8 @@ CSS Scroll Snap позволяет scroll container после прокрутк�
 
 ```css
 .slide {
-  flex: 0 0 80%;
-  scroll-snap-align: start;
+    flex: 0 0 80%;
+    scroll-snap-align: start;
 }
 ```
 
@@ -1834,11 +1834,11 @@ content.
 
 ```css
 .carousel {
-  scroll-padding-inline: 1rem;
+    scroll-padding-inline: 1rem;
 }
 
 .slide {
-  scroll-margin-inline: 0.5rem;
+    scroll-margin-inline: 0.5rem;
 }
 ```
 
@@ -1880,16 +1880,16 @@ Scroll Snap полезен, когда content естественно состо
 
 ```css
 .gallery {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: min(80%, 24rem);
-  overflow-x: auto;
-  gap: 1rem;
-  scroll-snap-type: inline proximity;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: min(80%, 24rem);
+    overflow-x: auto;
+    gap: 1rem;
+    scroll-snap-type: inline proximity;
 }
 
 .gallery > * {
-  scroll-snap-align: start;
+    scroll-snap-align: start;
 }
 ```
 
@@ -1933,8 +1933,8 @@ scroll containers и меняющейся геометрией viewport/content.
 
 ```css
 .carousel {
-  overflow-x: auto;
-  scroll-snap-type: x mandatory;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
 }
 ```
 
@@ -1986,11 +1986,11 @@ container:
 
 ```css
 .parent {
-  width: 600px;
+    width: 600px;
 }
 
 .child {
-  width: 50%;
+    width: 50%;
 }
 ```
 
@@ -2001,13 +2001,13 @@ containing block. Классический пример:
 
 ```css
 .card {
-  position: relative;
+    position: relative;
 }
 
 .badge {
-  position: absolute;
-  inset-block-start: 0;
-  inset-inline-end: 0;
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
 }
 ```
 
@@ -2048,19 +2048,19 @@ clearfix, ломало высоты контейнеров и плохо выр�
 
 ```html
 <article>
-  <img
-    class="photo"
-    alt="..."
-  />
-  <p>Длинный текст статьи...</p>
+    <img
+        alt="..."
+        class="photo"
+    />
+    <p>Длинный текст статьи...</p>
 </article>
 ```
 
 ```css
 .photo {
-  float: inline-start;
-  inline-size: 10rem;
-  margin-inline-end: 1rem;
+    float: inline-start;
+    inline-size: 10rem;
+    margin-inline-end: 1rem;
 }
 ```
 
@@ -2071,13 +2071,13 @@ clearfix, ломало высоты контейнеров и плохо выр�
 
 ```css
 .sidebar {
-  float: left;
-  width: 30%;
+    float: left;
+    width: 30%;
 }
 
 .content {
-  float: left;
-  width: 70%;
+    float: left;
+    width: 70%;
 }
 ```
 
@@ -2121,7 +2121,7 @@ Property `clear` применяется к следующему box:
 
 ```css
 .footer {
-  clear: both;
+    clear: both;
 }
 ```
 
@@ -2131,9 +2131,9 @@ Property `clear` применяется к следующему box:
 
 ```css
 .container::after {
-  content: '';
-  display: table;
-  clear: both;
+    content: '';
+    display: table;
+    clear: both;
 }
 ```
 
@@ -2144,7 +2144,7 @@ Pseudo-element после floats заставляет parent layout учитыв
 
 ```css
 .container {
-  display: flow-root;
+    display: flow-root;
 }
 ```
 
@@ -2194,8 +2194,8 @@ CSS уже умеет graceful fallback через invalid-at-parse-time declara
 
 ```css
 .card {
-  width: 100%;
-  width: min(100%, 40rem);
+    width: 100%;
+    width: min(100%, 40rem);
 }
 ```
 
@@ -2205,14 +2205,14 @@ Browser, который не понимает второе value, игнорир
 
 ```css
 .layout {
-  display: block;
+    display: block;
 }
 
 @supports (display: grid) {
-  .layout {
-    display: grid;
-    grid-template-columns: 16rem 1fr;
-  }
+    .layout {
+        display: grid;
+        grid-template-columns: 16rem 1fr;
+    }
 }
 ```
 
@@ -2262,14 +2262,14 @@ animations дорогими, но сам по себе не означает, ч
 
 ```css
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
+    display: flex;
+    flex-wrap: wrap;
 }
 
 @supports (container-type: inline-size) {
-  .card-list {
-    container-type: inline-size;
-  }
+    .card-list {
+        container-type: inline-size;
+    }
 }
 ```
 
@@ -2281,8 +2281,8 @@ environment ее понимает.
 
 ```css
 .title {
-  color: #663399;
-  color: oklch(50% 0.2 300);
+    color: #663399;
+    color: oklch(50% 0.2 300);
 }
 ```
 
@@ -2318,16 +2318,16 @@ CSS preprocessor принимает source вроде Sass/Less и **до бра
 $space: 8px;
 
 @mixin focus-ring {
-  outline: 2px solid currentColor;
-  outline-offset: 2px;
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
 }
 
 .button {
-  padding: $space $space * 2;
+    padding: $space $space * 2;
 
-  &:focus-visible {
-    @include focus-ring;
-  }
+    &:focus-visible {
+        @include focus-ring;
+    }
 }
 ```
 
@@ -2338,11 +2338,11 @@ JavaScript, cascade или media query не могут изменить ее з�
 
 ```css
 :root {
-  --space: 0.5rem;
+    --space: 0.5rem;
 }
 
 .card {
-  padding: var(--space);
+    padding: var(--space);
 }
 ```
 
@@ -2368,11 +2368,11 @@ custom properties решают пересекающиеся, но не один�
 
 ```css
 .card {
-  padding: 1rem;
+    padding: 1rem;
 
-  & > .title {
-    font-weight: 600;
-  }
+    & > .title {
+        font-weight: 600;
+    }
 }
 ```
 
@@ -2409,7 +2409,7 @@ CSS postprocessor работает с CSS как с входными данны�
 
 ```css
 .example {
-  user-select: none;
+    user-select: none;
 }
 ```
 
@@ -2474,15 +2474,15 @@ Web font обычно объявляют через `@font-face`, после ч�
 
 ```css
 @font-face {
-  font-family: 'Product Sans';
-  src: url('/fonts/product-sans-regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
+    font-family: 'Product Sans';
+    src: url('/fonts/product-sans-regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
 }
 
 body {
-  font-family: 'Product Sans', system-ui, sans-serif;
+    font-family: 'Product Sans', system-ui, sans-serif;
 }
 ```
 
@@ -2494,11 +2494,11 @@ Variable font способен покрыть диапазон weights одни�
 
 ```css
 @font-face {
-  font-family: 'Product Sans Variable';
-  src: url('/fonts/product-sans.woff2') format('woff2');
-  font-weight: 100 900;
-  font-style: normal;
-  font-display: swap;
+    font-family: 'Product Sans Variable';
+    src: url('/fonts/product-sans.woff2') format('woff2');
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
 }
 ```
 
@@ -2521,9 +2521,9 @@ fallback, CSS Fonts дает descriptors вроде `size-adjust`, `ascent-overr
 
 ```css
 @font-face {
-  font-family: 'Product Fallback';
-  src: local('Arial');
-  size-adjust: 102%;
+    font-family: 'Product Fallback';
+    src: local('Arial');
+    size-adjust: 102%;
 }
 ```
 
@@ -2561,9 +2561,9 @@ invisible fallback, но визуально пользователь его не
 
 ```css
 @font-face {
-  font-family: 'Brand';
-  src: url('/brand.woff2') format('woff2');
-  font-display: swap;
+    font-family: 'Brand';
+    src: url('/brand.woff2') format('woff2');
+    font-display: swap;
 }
 ```
 
@@ -2619,7 +2619,7 @@ Pseudo-element позволяет выбрать и стилизовать **ч�
 
 ```css
 selector::pseudo-element {
-  /* declarations */
+    /* declarations */
 }
 ```
 
@@ -2627,15 +2627,15 @@ selector::pseudo-element {
 
 ```css
 li::marker {
-  color: tomato;
+    color: tomato;
 }
 
 input::placeholder {
-  color: gray;
+    color: gray;
 }
 
 p::first-line {
-  font-weight: 600;
+    font-weight: 600;
 }
 ```
 
@@ -2646,7 +2646,7 @@ line. Это показывает, почему pseudo-element нельзя св
 
 ```css
 .external-link::after {
-  content: ' ↗';
+    content: ' ↗';
 }
 ```
 
@@ -2733,7 +2733,7 @@ button:not(:disabled) {
 
 ```css
 :where(.dialog, .popover) button {
-  font: inherit;
+    font: inherit;
 }
 ```
 
@@ -2768,15 +2768,15 @@ p:nth-child(2) выберет p, только если он второй child �
 
 ```html
 <section>
-  <h2>Title</h2>
-  <p>First paragraph</p>
-  <p>Second paragraph</p>
+    <h2>Title</h2>
+    <p>First paragraph</p>
+    <p>Second paragraph</p>
 </section>
 ```
 
 ```css
 p:nth-child(2) {
-  color: red;
+    color: red;
 }
 ```
 
@@ -2786,7 +2786,7 @@ p:nth-child(2) {
 
 ```css
 p:nth-of-type(2) {
-  color: blue;
+    color: blue;
 }
 ```
 
@@ -2799,7 +2799,7 @@ p:nth-of-type(2) {
 
 ```css
 tr:nth-child(even of :not([hidden])) {
-  background: var(--stripe);
+    background: var(--stripe);
 }
 ```
 
@@ -2841,9 +2841,9 @@ container/viewport, zoom, orientation и input capabilities.
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -2851,14 +2851,14 @@ container/viewport, zoom, orientation и input capabilities.
 
 ```css
 .page {
-  display: block;
+    display: block;
 }
 
 @media (width >= 48rem) {
-  .page {
-    display: grid;
-    grid-template-columns: 16rem minmax(0, 1fr);
-  }
+    .page {
+        display: grid;
+        grid-template-columns: 16rem minmax(0, 1fr);
+    }
 }
 ```
 
@@ -2869,14 +2869,14 @@ Desktop-first тоже может быть responsive:
 
 ```css
 .page {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
 }
 
 @media (width < 48rem) {
-  .page {
-    display: block;
-  }
+    .page {
+        display: block;
+    }
 }
 ```
 
@@ -2919,7 +2919,7 @@ constraints плюс media/container queries там, где действител
 
 ```css
 .page {
-  inline-size: 60rem;
+    inline-size: 60rem;
 }
 ```
 
@@ -2930,11 +2930,11 @@ constraints плюс media/container queries там, где действител
 
 ```css
 .page {
-  inline-size: 100%;
+    inline-size: 100%;
 }
 
 .sidebar {
-  inline-size: 30%;
+    inline-size: 30%;
 }
 ```
 
@@ -2942,12 +2942,12 @@ constraints плюс media/container queries там, где действител
 
 ```css
 .page {
-  inline-size: min(100% - 2rem, 75rem);
-  margin-inline: auto;
+    inline-size: min(100% - 2rem, 75rem);
+    margin-inline: auto;
 }
 
 .title {
-  font-size: clamp(1.5rem, 1rem + 2vw, 3rem);
+    font-size: clamp(1.5rem, 1rem + 2vw, 3rem);
 }
 ```
 
@@ -2958,14 +2958,14 @@ constraints плюс media/container queries там, где действител
 
 ```css
 .layout {
-  display: grid;
-  grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: 1fr;
 }
 
 @media (width >= 60rem) {
-  .layout {
-    grid-template-columns: 18rem minmax(0, 1fr);
-  }
+    .layout {
+        grid-template-columns: 18rem minmax(0, 1fr);
+    }
 }
 ```
 
@@ -2973,13 +2973,13 @@ constraints плюс media/container queries там, где действител
 
 ```css
 .card-list {
-  container-type: inline-size;
+    container-type: inline-size;
 }
 
 @container (width >= 40rem) {
-  .card {
-    grid-template-columns: 12rem 1fr;
-  }
+    .card {
+        grid-template-columns: 12rem 1fr;
+    }
 }
 ```
 
@@ -3029,7 +3029,7 @@ CSS Display описывает common значения так:
 
 ```css
 .block {
-  display: block;
+    display: block;
 }
 ```
 
@@ -3038,7 +3038,7 @@ Non-replaced `inline` участвует в inline formatting context и мож�
 
 ```css
 .label {
-  display: inline;
+    display: inline;
 }
 ```
 
@@ -3047,8 +3047,8 @@ Non-replaced `inline` участвует в inline formatting context и мож�
 
 ```css
 .badge {
-  display: inline-block;
-  inline-size: 6rem;
+    display: inline-block;
+    inline-size: 6rem;
 }
 ```
 
@@ -3056,11 +3056,11 @@ Non-replaced `inline` участвует в inline formatting context и мож�
 
 ```css
 .toolbar {
-  display: flex;
+    display: flex;
 }
 
 .dashboard {
-  display: grid;
+    display: grid;
 }
 ```
 
@@ -3099,13 +3099,13 @@ utility, а не `display: none`.
 
 ```css
 .visually-hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip: rect(1px, 1px, 1px, 1px);
-  clip-path: inset(100%);
-  white-space: nowrap;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(1px, 1px, 1px, 1px);
+    clip-path: inset(100%);
+    white-space: nowrap;
 }
 ```
 
@@ -3116,7 +3116,7 @@ utility, а не `display: none`.
 
 ```css
 .hidden {
-  display: none;
+    display: none;
 }
 ```
 
@@ -3131,17 +3131,17 @@ content нужно скрыть от assistive technology — это проти�
 
 ```css
 .skip-link:not(:focus) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(100%);
-  white-space: nowrap;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(100%);
+    white-space: nowrap;
 }
 
 .skip-link:focus {
-  position: fixed;
-  inset: 1rem auto auto 1rem;
+    position: fixed;
+    inset: 1rem auto auto 1rem;
 }
 ```
 
@@ -3179,14 +3179,14 @@ nothing. Обычно важнее media features, чем media types.
 
 ```css
 @media print {
-  nav,
-  .toolbar {
-    display: none;
-  }
+    nav,
+    .toolbar {
+        display: none;
+    }
 
-  a[href]::after {
-    content: ' (' attr(href) ')';
-  }
+    a[href]::after {
+        content: ' (' attr(href) ')';
+    }
 }
 ```
 
@@ -3194,7 +3194,7 @@ nothing. Обычно важнее media features, чем media types.
 
 ```css
 @media (width >= 60rem) {
-  /* effectively all + width condition */
+    /* effectively all + width condition */
 }
 ```
 
@@ -3208,15 +3208,15 @@ feature:
 
 ```css
 @media (hover: hover) and (pointer: fine) {
-  .menu-item:hover {
-    text-decoration: underline;
-  }
+    .menu-item:hover {
+        text-decoration: underline;
+    }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  * {
-    scroll-behavior: auto;
-  }
+    * {
+        scroll-behavior: auto;
+    }
 }
 ```
 
@@ -3251,11 +3251,11 @@ intrinsic resolution, чтобы не выглядеть размытой.
 
 ```html
 <img
-  src="avatar-200.jpg"
-  srcset="avatar-200.jpg 1x, avatar-400.jpg 2x"
-  width="200"
-  height="200"
-  alt="Профиль пользователя"
+    alt="Профиль пользователя"
+    height="200"
+    src="avatar-200.jpg"
+    srcset="avatar-200.jpg 1x, avatar-400.jpg 2x"
+    width="200"
 />
 ```
 
@@ -3266,12 +3266,12 @@ zoom и другие факторы, включая network conditions.
 
 ```html
 <img
-  src="photo-640.jpg"
-  srcset="photo-480.jpg 480w, photo-960.jpg 960w, photo-1440.jpg 1440w"
-  sizes="(width < 40rem) 100vw, 50vw"
-  width="1440"
-  height="900"
-  alt="Городская площадь"
+    alt="Городская площадь"
+    height="900"
+    sizes="(width < 40rem) 100vw, 50vw"
+    src="photo-640.jpg"
+    srcset="photo-480.jpg 480w, photo-960.jpg 960w, photo-1440.jpg 1440w"
+    width="1440"
 />
 ```
 
@@ -3286,7 +3286,7 @@ icons, logos и diagram-like graphics, но фотографию не следу
 
 ```css
 .hero {
-  background-image: image-set(url('/hero.webp') 1x, url('/hero@2x.webp') 2x);
+    background-image: image-set(url('/hero.webp') 1x, url('/hero@2x.webp') 2x);
 }
 ```
 
@@ -3337,9 +3337,9 @@ flex container, а его in-flow children — flex items.
 
 ```css
 .toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
 }
 ```
 
@@ -3351,8 +3351,8 @@ Flexbox называют **одномерной** моделью не потом
 
 ```css
 .card {
-  display: flex;
-  flex-direction: column;
+    display: flex;
+    flex-direction: column;
 }
 ```
 
@@ -3400,14 +3400,14 @@ Flexbox особенно удобен, когда главная задача ф
 
 ```css
 .header {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
 }
 
 .header__title {
-  flex: 1 1 auto;
-  min-width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 ```
 
@@ -3447,8 +3447,8 @@ Flexbox использует flow-relative термины вместо жест�
 
 ```css
 .container {
-  display: flex;
-  flex-direction: row;
+    display: flex;
+    flex-direction: row;
 }
 ```
 
@@ -3459,9 +3459,9 @@ Flexbox использует flow-relative термины вместо жест�
 
 ```css
 .rtl-toolbar {
-  direction: rtl;
-  display: flex;
-  flex-direction: row;
+    direction: rtl;
+    display: flex;
+    flex-direction: row;
 }
 ```
 
@@ -3507,8 +3507,8 @@ inline axis, `column` — block axis; `*-reverse` меняет визуальн�
 
 ```css
 .stack {
-  display: flex;
-  flex-direction: column;
+    display: flex;
+    flex-direction: column;
 }
 ```
 
@@ -3520,8 +3520,8 @@ inline axis, `column` — block axis; `*-reverse` меняет визуальн�
 
 ```css
 .actions {
-  display: flex;
-  flex-direction: row-reverse;
+    display: flex;
+    flex-direction: row-reverse;
 }
 ```
 
@@ -3533,8 +3533,8 @@ keyboard navigation и логический порядок документа м
 
 ```css
 .list {
-  display: flex;
-  flex-flow: row wrap;
+    display: flex;
+    flex-flow: row wrap;
 }
 ```
 
@@ -3564,9 +3564,9 @@ lines по cross axis.
 
 ```css
 .tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 ```
 
@@ -3583,12 +3583,12 @@ lines по cross axis.
 
 ```css
 .cards {
-  display: flex;
-  flex-wrap: wrap;
+    display: flex;
+    flex-wrap: wrap;
 }
 
 .card {
-  flex: 1 1 16rem;
+    flex: 1 1 16rem;
 }
 ```
 
@@ -3623,8 +3623,8 @@ flexbox `column-gap` разделяет items по main axis, `row-gap` — со
 
 ```css
 .toolbar {
-  display: flex;
-  gap: 0.75rem;
+    display: flex;
+    gap: 0.75rem;
 }
 ```
 
@@ -3634,10 +3634,10 @@ flexbox `column-gap` разделяет items по main axis, `row-gap` — со
 
 ```css
 .tags {
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: 0.75rem;
-  column-gap: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 0.75rem;
+    column-gap: 0.5rem;
 }
 ```
 
@@ -3652,9 +3652,9 @@ flexbox `column-gap` разделяет items по main axis, `row-gap` — со
 
 ```css
 .actions {
-  display: flex;
-  justify-content: space-between;
-  gap: 1rem;
+    display: flex;
+    justify-content: space-between;
+    gap: 1rem;
 }
 ```
 
@@ -3690,7 +3690,7 @@ Margin все еще нужен, когда spacing относится к кон
 
 ```css
 .item {
-  flex: 1;
+    flex: 1;
 }
 ```
 
@@ -3698,7 +3698,7 @@ Margin все еще нужен, когда spacing относится к кон
 
 ```css
 .item {
-  flex: 1 1 0;
+    flex: 1 1 0;
 }
 ```
 
@@ -3712,13 +3712,13 @@ Margin все еще нужен, когда spacing относится к кон
 
 ```css
 .columns {
-  display: flex;
-  gap: 1rem;
+    display: flex;
+    gap: 1rem;
 }
 
 .column {
-  flex: 1;
-  min-width: 0;
+    flex: 1;
+    min-width: 0;
 }
 ```
 
@@ -3731,8 +3731,8 @@ constraints.
 
 ```css
 .column {
-  flex: 1;
-  min-width: 0;
+    flex: 1;
+    min-width: 0;
 }
 ```
 
@@ -3743,16 +3743,16 @@ constraints.
 
 ```css
 .initial {
-  flex: initial;
+    flex: initial;
 } /* 0 1 auto */
 .auto {
-  flex: auto;
+    flex: auto;
 } /* 1 1 auto */
 .none {
-  flex: none;
+    flex: none;
 } /* 0 0 auto */
 .one {
-  flex: 1;
+    flex: 1;
 } /* numeric flex, zero basis */
 ```
 
@@ -3781,13 +3781,13 @@ margin:
 
 ```css
 .card {
-  display: flex;
-  flex-direction: column;
-  min-block-size: 18rem;
+    display: flex;
+    flex-direction: column;
+    min-block-size: 18rem;
 }
 
 .card__actions {
-  margin-block-start: auto;
+    margin-block-start: auto;
 }
 ```
 
@@ -3806,9 +3806,9 @@ margin:
 
 ```css
 .card {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
 }
 ```
 
@@ -3844,9 +3844,9 @@ contract: обычно scrollable section получает `min-height: 0` и `o
 
 ```css
 .center {
-  display: flex;
-  justify-content: center;
-  align-items: center;
+    display: flex;
+    justify-content: center;
+    align-items: center;
 }
 ```
 
@@ -3862,10 +3862,10 @@ contract: обычно scrollable section получает `min-height: 0` и `o
 
 ```css
 .center {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
 }
 ```
 
@@ -3876,10 +3876,10 @@ meaning properties на «horizontal/vertical» — меняется mapping axe
 
 ```css
 .viewport-center {
-  min-block-size: 100dvh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+    min-block-size: 100dvh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
 }
 ```
 
@@ -3915,8 +3915,8 @@ algorithm определил их размеры.
 
 ```css
 .toolbar {
-  display: flex;
-  justify-content: space-between;
+    display: flex;
+    justify-content: space-between;
 }
 ```
 
@@ -3927,8 +3927,8 @@ algorithm определил их размеры.
 
 ```css
 .toolbar {
-  display: flex;
-  align-items: center;
+    display: flex;
+    align-items: center;
 }
 ```
 
@@ -3936,7 +3936,7 @@ algorithm определил их размеры.
 
 ```css
 .toolbar__badge {
-  align-self: flex-start;
+    align-self: flex-start;
 }
 ```
 
@@ -3950,7 +3950,7 @@ algorithm определил их размеры.
 
 ```css
 .item {
-  flex: 1 1 0;
+    flex: 1 1 0;
 }
 ```
 
@@ -3982,9 +3982,9 @@ cross axis; `align-content` = alignment flex lines**.
 
 ```css
 .actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
 }
 ```
 
@@ -3995,7 +3995,7 @@ cross axis; `align-content` = alignment flex lines**.
 
 ```css
 .actions > *:not(:last-child) {
-  margin-inline-end: 0.75rem;
+    margin-inline-end: 0.75rem;
 }
 ```
 
@@ -4042,9 +4042,9 @@ space добавится **сверх** gap, поэтому фактическо
 
 ```css
 .item {
-  flex-grow: 1;
-  flex-shrink: 1;
-  flex-basis: 12rem;
+    flex-grow: 1;
+    flex-shrink: 1;
+    flex-basis: 12rem;
 }
 ```
 
@@ -4056,7 +4056,7 @@ space добавится **сверх** gap, поэтому фактическо
 
 ```css
 .item {
-  flex-basis: 12rem;
+    flex-basis: 12rem;
 }
 ```
 
@@ -4068,10 +4068,10 @@ space добавится **сверх** gap, поэтому фактическо
 
 ```css
 .a {
-  flex: 1 1 10rem;
+    flex: 1 1 10rem;
 }
 .b {
-  flex: 2 1 10rem;
+    flex: 2 1 10rem;
 }
 ```
 
@@ -4084,10 +4084,10 @@ space добавится **сверх** gap, поэтому фактическо
 
 ```css
 .a {
-  flex: 0 1 20rem;
+    flex: 0 1 20rem;
 }
 .b {
-  flex: 0 2 20rem;
+    flex: 0 2 20rem;
 }
 ```
 
@@ -4101,10 +4101,10 @@ minimum size. Поэтому формула grow/shrink не является п
 
 ```css
 .sidebar {
-  flex: 0 0 18rem;
+    flex: 0 0 18rem;
 }
 .content {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 ```
 
@@ -4138,7 +4138,7 @@ size получается после flexing и min/max clamping**.
 
 ```css
 .item {
-  flex: 1 1 0;
+    flex: 1 1 0;
 }
 ```
 
@@ -4149,8 +4149,8 @@ Basis равна нулю. Если несколько items имеют один
 
 ```css
 .item {
-  flex: 1 1 auto;
-  width: 20rem;
+    flex: 1 1 auto;
+    width: 20rem;
 }
 ```
 
@@ -4161,10 +4161,10 @@ property сама `auto`, basis становится content-based.
 
 ```css
 .short {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 .long {
-  flex: 1 1 auto;
+    flex: 1 1 auto;
 }
 ```
 
@@ -4176,8 +4176,8 @@ property сама `auto`, basis становится content-based.
 ```css
 .short,
 .long {
-  flex: 1 1 0;
-  min-width: 0;
+    flex: 1 1 0;
+    min-width: 0;
 }
 ```
 
@@ -4213,11 +4213,11 @@ minimum size, из-за которой item не сжимается до дос�
 
 ```css
 .row {
-  display: flex;
+    display: flex;
 }
 
 .content {
-  flex: 1;
+    flex: 1;
 }
 ```
 
@@ -4232,8 +4232,8 @@ axis для non-scrollable item может быть **content-based**. То ес
 
 ```css
 .content {
-  flex: 1 1 auto;
-  min-width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 ```
 
@@ -4242,9 +4242,9 @@ behavior:
 
 ```css
 .title {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 ```
 
@@ -4255,15 +4255,15 @@ behavior:
 
 ```css
 .page {
-  display: flex;
-  flex-direction: column;
-  block-size: 100dvh;
+    display: flex;
+    flex-direction: column;
+    block-size: 100dvh;
 }
 
 .main {
-  flex: 1;
-  min-height: 0;
-  overflow: auto;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
 }
 ```
 
@@ -4297,17 +4297,17 @@ behavior:
 
 ```css
 .layout {
-  display: flex;
-  gap: 1rem;
+    display: flex;
+    gap: 1rem;
 }
 
 .sidebar {
-  flex: 0 0 17.5rem;
+    flex: 0 0 17.5rem;
 }
 
 .content {
-  flex: 1 1 auto;
-  min-width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 ```
 
@@ -4325,13 +4325,13 @@ behavior:
 
 ```css
 @media (width < 48rem) {
-  .layout {
-    flex-direction: column;
-  }
+    .layout {
+        flex-direction: column;
+    }
 
-  .sidebar {
-    flex-basis: auto;
-  }
+    .sidebar {
+        flex-basis: auto;
+    }
 }
 ```
 
@@ -4365,13 +4365,13 @@ padding и intrinsic constraints все еще могут повлиять на 
 
 ```css
 .columns {
-  display: flex;
-  gap: 1rem;
+    display: flex;
+    gap: 1rem;
 }
 
 .column {
-  flex: 1 1 0;
-  min-width: 0;
+    flex: 1 1 0;
+    min-width: 0;
 }
 ```
 
@@ -4387,7 +4387,7 @@ grow factor лишь добавит одинаковую долю оставше
 
 ```css
 .column--featured {
-  min-width: 20rem;
+    min-width: 20rem;
 }
 ```
 
@@ -4402,9 +4402,9 @@ Padding/borders тоже относятся к box model. Если у колон
 
 ```css
 .columns {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -4450,9 +4450,9 @@ sizes могут вмешаться; для настоящих равных trac
 
 ```css
 .toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
 }
 ```
 
@@ -4465,8 +4465,8 @@ sizes могут вмешаться; для настоящих равных trac
 
 ```css
 .content {
-  flex: 1 1 auto;
-  min-width: 0;
+    flex: 1 1 auto;
+    min-width: 0;
 }
 ```
 
@@ -4521,10 +4521,10 @@ lines, cells или named areas.
 
 ```css
 .layout {
-  display: grid;
-  grid-template-columns: 16rem minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: 16rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 1rem;
 }
 ```
 
@@ -4565,9 +4565,9 @@ Grid не обязан быть жестким: tracks могут быть flexi
 
 ```css
 .page {
-  display: grid;
-  grid-template-columns: 15rem minmax(0, 1fr);
-  grid-template-rows: auto 1fr auto;
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
 }
 ```
 
@@ -4575,7 +4575,7 @@ Track может быть fixed, flexible или intrinsic:
 
 ```css
 .grid {
-  grid-template-columns: 12rem 25% 1fr minmax(10rem, 2fr) max-content;
+    grid-template-columns: 12rem 25% 1fr minmax(10rem, 2fr) max-content;
 }
 ```
 
@@ -4586,8 +4586,8 @@ Track может быть fixed, flexible или intrinsic:
 
 ```css
 .grid {
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: minmax(6rem, auto);
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: minmax(6rem, auto);
 }
 ```
 
@@ -4624,9 +4624,9 @@ Flexbox обычно подходит, когда задача звучит ка
 
 ```css
 .toolbar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
 }
 ```
 
@@ -4634,9 +4634,9 @@ Grid лучше, когда нужны общие rows/columns, по котор�
 
 ```css
 .form {
-  display: grid;
-  grid-template-columns: 10rem minmax(0, 1fr);
-  gap: 0.75rem 1rem;
+    display: grid;
+    grid-template-columns: 10rem minmax(0, 1fr);
+    gap: 0.75rem 1rem;
 }
 ```
 
@@ -4677,15 +4677,15 @@ Flexbox берет items, определяет main axis и распределя
 
 ```css
 .toolbar {
-  display: flex;
-  gap: 1rem;
+    display: flex;
+    gap: 1rem;
 }
 
 .dashboard {
-  display: grid;
-  grid-template-columns: 18rem minmax(0, 1fr);
-  grid-template-rows: auto 1fr;
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: 18rem minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    gap: 1rem;
 }
 ```
 
@@ -4722,12 +4722,12 @@ Grid стоит выбирать, когда общая двумерная ст�
 
 ```css
 .page {
-  display: grid;
-  grid-template-areas:
-    'header header'
-    'sidebar main';
-  grid-template-columns: 16rem minmax(0, 1fr);
-  gap: 1rem;
+    display: grid;
+    grid-template-areas:
+        'header header'
+        'sidebar main';
+    grid-template-columns: 16rem minmax(0, 1fr);
+    gap: 1rem;
 }
 ```
 
@@ -4738,9 +4738,9 @@ Responsive card grid часто обходится без media query:
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(18rem, 100%), 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -4770,8 +4770,8 @@ minmax(min, max) задает диапазон размера grid track. Нап
 
 ```css
 .layout {
-  display: grid;
-  grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
+    display: grid;
+    grid-template-columns: minmax(12rem, 20rem) minmax(0, 1fr);
 }
 ```
 
@@ -4781,9 +4781,9 @@ minmax(min, max) задает диапазон размера grid track. Нап
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -4818,9 +4818,9 @@ responsive Grid patterns**. Практика: [`CSS Grid: адаптивная �
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -4861,12 +4861,12 @@ Grid позволяет нескольким items занимать одну и 
 
 ```css
 .hero {
-  display: grid;
+    display: grid;
 }
 
 .hero > img,
 .hero > .content {
-  grid-area: 1 / 1;
+    grid-area: 1 / 1;
 }
 ```
 
@@ -4877,11 +4877,11 @@ absolute-positioned element, который обычно out-of-flow.
 
 ```css
 .hero > img {
-  z-index: 0;
+    z-index: 0;
 }
 
 .hero > .content {
-  z-index: 1;
+    z-index: 1;
 }
 ```
 
@@ -4916,9 +4916,9 @@ Grid stacking удобен для text-over-image, badge/decorative layers, skel
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -4932,9 +4932,9 @@ column tracks.
 
 ```css
 .grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-auto-rows: minmax(8rem, auto);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-auto-rows: minmax(8rem, auto);
 }
 ```
 
@@ -4972,9 +4972,9 @@ Responsive layout плавно подстраивается под доступ�
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+    gap: 1rem;
 }
 ```
 
@@ -4984,14 +4984,14 @@ Responsive layout плавно подстраивается под доступ�
 
 ```css
 .page {
-  display: grid;
-  grid-template-columns: 1fr;
+    display: grid;
+    grid-template-columns: 1fr;
 }
 
 @media (width >= 64rem) {
-  .page {
-    grid-template-columns: 18rem minmax(0, 1fr);
-  }
+    .page {
+        grid-template-columns: 18rem minmax(0, 1fr);
+    }
 }
 ```
 
@@ -5030,14 +5030,14 @@ Mobile-first — это **стратегия authoring**, при которой 
 
 ```css
 .profile {
-  display: grid;
-  gap: 1rem;
+    display: grid;
+    gap: 1rem;
 }
 
 @media (width >= 48rem) {
-  .profile {
-    grid-template-columns: 14rem minmax(0, 1fr);
-  }
+    .profile {
+        grid-template-columns: 14rem minmax(0, 1fr);
+    }
 }
 ```
 
@@ -5060,9 +5060,9 @@ mouse pointer. Для interaction capabilities есть отдельные queri
 
 ```css
 @media (hover: hover) and (pointer: fine) {
-  .card:hover {
-    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
-  }
+    .card:hover {
+        box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
+    }
 }
 ```
 
@@ -5099,8 +5099,8 @@ Safe area — область viewport, внутри которой важный 
 
 ```css
 .bottom-bar {
-  padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
-    max(1rem, env(safe-area-inset-left));
+    padding: 0.75rem max(1rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom))
+        max(1rem, env(safe-area-inset-left));
 }
 ```
 
@@ -5110,9 +5110,9 @@ Safe area особенно важна для элементов, прижаты�
 
 ```css
 .floating-action {
-  position: fixed;
-  right: max(1rem, env(safe-area-inset-right));
-  bottom: max(1rem, env(safe-area-inset-bottom));
+    position: fixed;
+    right: max(1rem, env(safe-area-inset-right));
+    bottom: max(1rem, env(safe-area-inset-bottom));
 }
 ```
 
@@ -5161,11 +5161,11 @@ candidates:
 
 ```html
 <img
-  src="avatar.png"
-  srcset="avatar.png 1x, avatar@2x.png 2x"
-  width="64"
-  height="64"
-  alt=""
+    alt=""
+    height="64"
+    src="avatar.png"
+    srcset="avatar.png 1x, avatar@2x.png 2x"
+    width="64"
 />
 ```
 
@@ -5173,7 +5173,7 @@ candidates:
 
 ```css
 .logo {
-  background-image: image-set(url('/logo.png') 1x, url('/logo@2x.png') 2x);
+    background-image: image-set(url('/logo.png') 1x, url('/logo@2x.png') 2x);
 }
 ```
 
@@ -5187,7 +5187,7 @@ resolution.
 
 ```css
 @media (resolution >= 2dppx) {
-  /* density-specific detail */
+    /* density-specific detail */
 }
 ```
 
@@ -5219,12 +5219,12 @@ Responsive layout определяет, **какой slot** получит из�
 
 ```html
 <img
-  src="photo-960.jpg"
-  srcset="photo-480.jpg 480w, photo-960.jpg 960w, photo-1440.jpg 1440w"
-  sizes="(width < 48rem) 100vw, 50vw"
-  width="1440"
-  height="900"
-  alt="Городская площадь"
+    alt="Городская площадь"
+    height="900"
+    sizes="(width < 48rem) 100vw, 50vw"
+    src="photo-960.jpg"
+    srcset="photo-480.jpg 480w, photo-960.jpg 960w, photo-1440.jpg 1440w"
+    width="1440"
 />
 ```
 
@@ -5239,11 +5239,11 @@ Browser сопоставляет slot, available candidates, effective pixel den
 
 ```html
 <img
-  src="icon.png"
-  srcset="icon.png 1x, icon@2x.png 2x"
-  width="32"
-  height="32"
-  alt=""
+    alt=""
+    height="32"
+    src="icon.png"
+    srcset="icon.png 1x, icon@2x.png 2x"
+    width="32"
 />
 ```
 
@@ -5253,18 +5253,18 @@ Browser сопоставляет slot, available candidates, effective pixel den
 
 ```html
 <picture>
-  <source
-    media="(width < 40rem)"
-    srcset="hero-crop-mobile.avif"
-  />
-  <source
-    type="image/avif"
-    srcset="hero.avif"
-  />
-  <img
-    src="hero.jpg"
-    alt="Команда в офисе"
-  />
+    <source
+        media="(width < 40rem)"
+        srcset="hero-crop-mobile.avif"
+    />
+    <source
+        srcset="hero.avif"
+        type="image/avif"
+    />
+    <img
+        alt="Команда в офисе"
+        src="hero.jpg"
+    />
 </picture>
 ```
 
@@ -5294,9 +5294,9 @@ orientation, hover, pointer, prefers-reduced-motion, prefers-color-scheme и д�
 
 ```css
 @media (width >= 48rem) {
-  .layout {
-    grid-template-columns: 16rem minmax(0, 1fr);
-  }
+    .layout {
+        grid-template-columns: 16rem minmax(0, 1fr);
+    }
 }
 ```
 
@@ -5307,9 +5307,9 @@ Media queries не ограничены шириной. Они могут опи
 
 ```css
 @media (hover: hover) and (pointer: fine) {
-  .card:hover {
-    box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
-  }
+    .card:hover {
+        box-shadow: 0 0.5rem 2rem rgb(0 0 0 / 0.15);
+    }
 }
 ```
 
@@ -5317,10 +5317,10 @@ Media queries не ограничены шириной. Они могут опи
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .animated {
-    animation: none;
-    scroll-behavior: auto;
-  }
+    .animated {
+        animation: none;
+        scroll-behavior: auto;
+    }
 }
 ```
 
@@ -5360,7 +5360,7 @@ container.
 
 ```css
 .sidebar-slot {
-  container-type: inline-size;
+    container-type: inline-size;
 }
 ```
 
@@ -5368,14 +5368,14 @@ container.
 
 ```css
 .card {
-  display: grid;
-  gap: 0.75rem;
+    display: grid;
+    gap: 0.75rem;
 }
 
 @container (width >= 30rem) {
-  .card {
-    grid-template-columns: 8rem minmax(0, 1fr);
-  }
+    .card {
+        grid-template-columns: 8rem minmax(0, 1fr);
+    }
 }
 ```
 
@@ -5389,13 +5389,13 @@ Containers можно именовать:
 
 ```css
 .workspace {
-  container: workspace / inline-size;
+    container: workspace / inline-size;
 }
 
 @container workspace (width >= 50rem) {
-  .panel {
-    grid-template-columns: 1fr 1fr;
-  }
+    .panel {
+        grid-template-columns: 1fr 1fr;
+    }
 }
 ```
 
@@ -5428,7 +5428,7 @@ Fluid typography позволяет font size изменяться вместе 
 
 ```css
 .title {
-  font-size: clamp(1.5rem, 1rem + 2vw, 3rem);
+    font-size: clamp(1.5rem, 1rem + 2vw, 3rem);
 }
 ```
 
@@ -5439,7 +5439,7 @@ Browser вычисляет preferred expression `1rem + 2vw`, но резуль�
 
 ```css
 .title {
-  font-size: 4vw;
+    font-size: 4vw;
 }
 ```
 
@@ -5451,7 +5451,7 @@ user font/zoom settings, и с available width.
 
 ```css
 .card-title {
-  font-size: clamp(1.125rem, 1rem + 1cqi, 1.75rem);
+    font-size: clamp(1.125rem, 1rem + 1cqi, 1.75rem);
 }
 ```
 
@@ -5461,7 +5461,7 @@ user font/zoom settings, и с available width.
 
 ```css
 .page {
-  padding-inline: clamp(1rem, 4vw, 4rem);
+    padding-inline: clamp(1rem, 4vw, 4rem);
 }
 ```
 
@@ -5557,8 +5557,8 @@ Primitive tokens описывают палитру/шкалу:
 
 ```css
 :root {
-  --blue-600: #2563eb;
-  --space-2: 0.5rem;
+    --blue-600: #2563eb;
+    --space-2: 0.5rem;
 }
 ```
 
@@ -5566,9 +5566,9 @@ Semantic tokens описывают назначение:
 
 ```css
 :root {
-  --color-text-primary: #111827;
-  --color-action-primary: var(--blue-600);
-  --space-control-gap: var(--space-2);
+    --color-text-primary: #111827;
+    --color-action-primary: var(--blue-600);
+    --space-control-gap: var(--space-2);
 }
 ```
 
@@ -5576,9 +5576,9 @@ Component может использовать именно semantic contract:
 
 ```css
 .button {
-  color: white;
-  background: var(--color-action-primary);
-  gap: var(--space-control-gap);
+    color: white;
+    background: var(--color-action-primary);
+    gap: var(--space-control-gap);
 }
 ```
 
@@ -5586,8 +5586,8 @@ Component может использовать именно semantic contract:
 
 ```css
 [data-theme='dark'] {
-  --color-text-primary: #f9fafb;
-  --color-action-primary: #60a5fa;
+    --color-text-primary: #f9fafb;
+    --color-action-primary: #60a5fa;
 }
 ```
 
@@ -5632,15 +5632,15 @@ Cascade layers позволяют явно задать **порядок при�
 @layer reset, base, components, utilities, overrides;
 
 @layer components {
-  .button {
-    color: blue;
-  }
+    .button {
+        color: blue;
+    }
 }
 
 @layer utilities {
-  .text-danger {
-    color: red;
-  }
+    .text-danger {
+        color: red;
+    }
 }
 ```
 
@@ -5720,8 +5720,8 @@ Inherited properties и CSS custom properties могут проходить че
 
 ```css
 my-card {
-  color: var(--color-text-primary);
-  --card-radius: 1rem;
+    color: var(--color-text-primary);
+    --card-radius: 1rem;
 }
 ```
 
@@ -5731,7 +5731,7 @@ my-card {
 
 ```css
 :host {
-  display: block;
+    display: block;
 }
 ```
 
@@ -5739,7 +5739,7 @@ my-card {
 
 ```css
 ::slotted(a) {
-  font-weight: 600;
+    font-weight: 600;
 }
 ```
 
@@ -5753,7 +5753,7 @@ my-card {
 
 ```css
 my-button::part(control) {
-  border-radius: 999px;
+    border-radius: 999px;
 }
 ```
 
@@ -5787,7 +5787,7 @@ BEM (Block, Element, Modifier) — naming convention, которая кодир�
 
 ```html
 <article class="user-card user-card--compact">
-  <h2 class="user-card__title">Max</h2>
+    <h2 class="user-card__title">Max</h2>
 </article>
 ```
 
@@ -5920,9 +5920,9 @@ performance-ограничение или нестандартный layout. И�
 @layer vendor, components, overrides;
 
 @layer overrides {
-  .payment-widget .vendor-button {
-    min-inline-size: 10rem;
-  }
+    .payment-widget .vendor-button {
+        min-inline-size: 10rem;
+    }
 }
 ```
 
@@ -5940,7 +5940,7 @@ performance-ограничение или нестандартный layout. И�
 ```css
 /* TODO(PROJ-123): remove after vendor exposes ::part(control) */
 .checkout .third-party-control {
-  /* narrow workaround */
+    /* narrow workaround */
 }
 ```
 
@@ -5998,7 +5998,7 @@ infrastructure или полноценную design system.
 
 ```css
 .some-page .library-dialog > div:nth-child(2) button.primary {
-  /* ... */
+    /* ... */
 }
 ```
 
@@ -6113,7 +6113,7 @@ CSS пишется в обычном файле, а build step преобраз�
 ```css
 /* card.module.css */
 .title {
-  font-weight: 600;
+    font-weight: 600;
 }
 ```
 
@@ -6241,24 +6241,24 @@ media assets и browser controls через color-scheme.
 
 ```css
 :root {
-  color-scheme: light;
+    color-scheme: light;
 
-  --color-surface: white;
-  --color-text: #111827;
-  --color-action: #2563eb;
+    --color-surface: white;
+    --color-text: #111827;
+    --color-action: #2563eb;
 }
 
 [data-theme='dark'] {
-  color-scheme: dark;
+    color-scheme: dark;
 
-  --color-surface: #111827;
-  --color-text: #f9fafb;
-  --color-action: #60a5fa;
+    --color-surface: #111827;
+    --color-text: #f9fafb;
+    --color-action: #60a5fa;
 }
 
 .card {
-  color: var(--color-text);
-  background: var(--color-surface);
+    color: var(--color-text);
+    background: var(--color-surface);
 }
 ```
 
@@ -6269,11 +6269,11 @@ System preference удобно использовать как **initial default
 
 ```css
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --color-surface: #111827;
-    --color-text: #f9fafb;
-  }
+    :root:not([data-theme]) {
+        color-scheme: dark;
+        --color-surface: #111827;
+        --color-text: #f9fafb;
+    }
 }
 ```
 
@@ -6326,11 +6326,11 @@ Global CSS имеет самый широкий **blast radius**: один selec
 
 ```css
 button {
-  border: 0;
+    border: 0;
 }
 
 .content h2 {
-  margin-block: 0;
+    margin-block: 0;
 }
 ```
 
@@ -6361,14 +6361,14 @@ button {
 @layer reset, base, components, utilities;
 
 @layer base {
-  :root {
-    --color-text: #111827;
-  }
+    :root {
+        --color-text: #111827;
+    }
 
-  body {
-    margin: 0;
-    font-family: system-ui, sans-serif;
-  }
+    body {
+        margin: 0;
+        font-family: system-ui, sans-serif;
+    }
 }
 ```
 
@@ -6403,7 +6403,7 @@ Sass `@import` — legacy module mechanism с **общим global namespace**. �
 @import 'buttons';
 
 .button {
-  color: $primary;
+    color: $primary;
 }
 ```
 
@@ -6415,7 +6415,7 @@ Sass `@use` использует module system:
 @use 'tokens';
 
 .button {
-  color: tokens.$primary;
+    color: tokens.$primary;
 }
 ```
 
@@ -6615,14 +6615,14 @@ stylesheet, если большая его часть нужна только н
 
 ```html
 <style>
-  .app-shell {
-    display: grid;
-    min-block-size: 100dvh;
-  }
+    .app-shell {
+        display: grid;
+        min-block-size: 100dvh;
+    }
 
-  .hero {
-    min-block-size: 20rem;
-  }
+    .hero {
+        min-block-size: 20rem;
+    }
 </style>
 ```
 
@@ -6740,14 +6740,14 @@ compositing. Но до этого content нужно style/layout-ить, paint-
 
 ```css
 .card {
-  transition:
-    transform 200ms,
-    opacity 200ms;
+    transition:
+        transform 200ms,
+        opacity 200ms;
 }
 
 .card:hover {
-  transform: translateY(-0.25rem);
-  opacity: 0.9;
+    transform: translateY(-0.25rem);
+    opacity: 0.9;
 }
 ```
 
@@ -6808,7 +6808,7 @@ engine возможность сильнее локализовать style/layo
 
 ```css
 .widget {
-  contain: layout paint;
+    contain: layout paint;
 }
 ```
 
@@ -6819,8 +6819,8 @@ engine возможность сильнее локализовать style/layo
 
 ```css
 .feed-section {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 30rem;
+    content-visibility: auto;
+    contain-intrinsic-size: auto 30rem;
 }
 ```
 
@@ -6839,7 +6839,7 @@ element уже был отрендерен.
 
 ```css
 .panel[hidden] {
-  content-visibility: hidden;
+    content-visibility: hidden;
 }
 ```
 
@@ -6874,7 +6874,7 @@ Repaint — разговорное название повторного **paint
 
 ```css
 .button.is-active {
-  background: tomato;
+    background: tomato;
 }
 ```
 
@@ -6934,8 +6934,8 @@ Compositor особенно полезен, когда visual content не ну�
 
 ```css
 .toast {
-  transform: translateY(var(--offset));
-  opacity: var(--opacity);
+    transform: translateY(var(--offset));
+    opacity: var(--opacity);
 }
 ```
 
@@ -7131,8 +7131,8 @@ Paint нужен, когда geometry может остаться прежней
 
 ```css
 .button.is-active {
-  background: tomato;
-  color: white;
+    background: tomato;
+    color: white;
 }
 ```
 
@@ -7182,14 +7182,14 @@ effects и invalidation region, поэтому проверять нужно р�
 
 ```css
 .card {
-  transition:
-    transform 180ms,
-    opacity 180ms;
+    transition:
+        transform 180ms,
+        opacity 180ms;
 }
 
 .card.is-leaving {
-  transform: translateY(0.5rem);
-  opacity: 0;
+    transform: translateY(0.5rem);
+    opacity: 0;
 }
 ```
 
@@ -7200,7 +7200,7 @@ effects и invalidation region, поэтому проверять нужно р�
 
 ```css
 .card {
-  transition: width 180ms;
+    transition: width 180ms;
 }
 ```
 
@@ -7266,7 +7266,7 @@ hardware accelerated», а не «это CSS-свойство выполняет
 
 ```css
 .panel {
-  transform: translateX(var(--x));
+    transform: translateX(var(--x));
 }
 ```
 
@@ -7276,7 +7276,7 @@ hardware accelerated», а не «это CSS-свойство выполняет
 
 ```js
 while (performance.now() - start < 100) {
-  // blocking work
+    // blocking work
 }
 ```
 
@@ -7323,7 +7323,7 @@ compositить** при сборке frame.
 
 ```css
 .drawer {
-  transform: translateX(var(--offset));
+    transform: translateX(var(--offset));
 }
 ```
 
@@ -7384,7 +7384,7 @@ Layer promotion — ситуация, когда browser решает разме
 
 ```css
 .element {
-  transform: translateZ(0);
+    transform: translateZ(0);
 }
 ```
 
@@ -7394,7 +7394,7 @@ Layer promotion — ситуация, когда browser решает разме
 
 ```css
 .menu {
-  transform: translateY(var(--offset));
+    transform: translateY(var(--offset));
 }
 ```
 
@@ -7432,7 +7432,7 @@ heuristic, не гарантированный эффект конкретног
 
 ```css
 .card.is-about-to-animate {
-  will-change: transform;
+    will-change: transform;
 }
 ```
 
@@ -7454,15 +7454,15 @@ Browser может заранее выбрать подходящую rendering 
 
 ```js
 card.addEventListener('pointerenter', () => {
-  card.style.willChange = 'transform';
+    card.style.willChange = 'transform';
 
-  requestAnimationFrame(() => {
-    card.classList.add('is-open');
-  });
+    requestAnimationFrame(() => {
+        card.classList.add('is-open');
+    });
 });
 
 card.addEventListener('transitionend', () => {
-  card.style.willChange = 'auto';
+    card.style.willChange = 'auto';
 });
 ```
 
@@ -7499,7 +7499,7 @@ card.addEventListener('transitionend', () => {
 
 ```css
 * {
-  will-change: transform;
+    will-change: transform;
 }
 ```
 
@@ -7507,7 +7507,7 @@ card.addEventListener('transitionend', () => {
 
 ```css
 .card {
-  will-change: transform;
+    will-change: transform;
 }
 ```
 
@@ -7531,11 +7531,11 @@ premature optimization.
 
 ```js
 function prepare(element) {
-  element.style.willChange = 'transform';
+    element.style.willChange = 'transform';
 }
 
 function cleanup(element) {
-  element.style.willChange = 'auto';
+    element.style.willChange = 'auto';
 }
 ```
 
@@ -7572,13 +7572,13 @@ compositor stage.
 ```css
 /* geometry меняется */
 .box {
-  position: relative;
-  left: 0;
-  transition: left 200ms;
+    position: relative;
+    left: 0;
+    transition: left 200ms;
 }
 
 .box.is-open {
-  left: 10rem;
+    left: 10rem;
 }
 ```
 
@@ -7588,12 +7588,12 @@ compositor stage.
 
 ```css
 .box {
-  transform: translateX(0);
-  transition: transform 200ms;
+    transform: translateX(0);
+    transition: transform 200ms;
 }
 
 .box.is-open {
-  transform: translateX(10rem);
+    transform: translateX(10rem);
 }
 ```
 
@@ -7642,7 +7642,7 @@ radius, размера области и частоты обновления.
 
 ```css
 .card {
-  box-shadow: 0 2rem 6rem rgb(0 0 0 / 0.35);
+    box-shadow: 0 2rem 6rem rgb(0 0 0 / 0.35);
 }
 ```
 
@@ -7653,7 +7653,7 @@ radius, размера области и частоты обновления.
 
 ```css
 .backdrop {
-  filter: blur(20px);
+    filter: blur(20px);
 }
 ```
 
@@ -7684,16 +7684,16 @@ blur может выйти за frame budget.
 
 ```css
 .card::before {
-  position: absolute;
-  inset: 0;
-  box-shadow: 0 2rem 6rem rgb(0 0 0 / 0.35);
-  content: '';
-  opacity: 0;
-  transition: opacity 200ms;
+    position: absolute;
+    inset: 0;
+    box-shadow: 0 2rem 6rem rgb(0 0 0 / 0.35);
+    content: '';
+    opacity: 0;
+    transition: opacity 200ms;
 }
 
 .card:hover::before {
-  opacity: 1;
+    opacity: 1;
 }
 ```
 
@@ -7725,7 +7725,7 @@ reads в одном task/цикле.
 
 ```js
 for (const item of items) {
-  item.style.width = `${container.offsetWidth}px`;
+    item.style.width = `${container.offsetWidth}px`;
 }
 ```
 
@@ -7754,7 +7754,7 @@ Layout-triggering reads могут включать, в зависимости �
 const width = container.offsetWidth;
 
 for (const item of items) {
-  item.style.width = `${width}px`;
+    item.style.width = `${width}px`;
 }
 ```
 
@@ -7764,8 +7764,8 @@ for (const item of items) {
 
 ```css
 .list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
 }
 ```
 
@@ -7797,8 +7797,8 @@ geometry**.
 
 ```js
 for (const item of items) {
-  item.classList.add('expanded');
-  console.log(item.offsetHeight);
+    item.classList.add('expanded');
+    console.log(item.offsetHeight);
 }
 ```
 
@@ -7810,8 +7810,8 @@ for (const item of items) {
 const heights = items.map((item) => item.offsetHeight);
 
 items.forEach((item, index) => {
-  item.style.setProperty('--previous-height', `${heights[index]}px`);
-  item.classList.add('expanded');
+    item.style.setProperty('--previous-height', `${heights[index]}px`);
+    item.classList.add('expanded');
 });
 ```
 
@@ -7829,8 +7829,8 @@ items.forEach((item, index) => {
 
 ```js
 requestAnimationFrame(() => {
-  element.style.width = '20rem';
-  console.log(element.offsetWidth); // все еще write -> read
+    element.style.width = '20rem';
+    console.log(element.offsetWidth); // все еще write -> read
 });
 ```
 
@@ -7883,7 +7883,7 @@ recalculation и layout. Это называют forced synchronous layout/force
 
 ```js
 for (const item of items) {
-  item.style.width = `${item.offsetWidth + 10}px`;
+    item.style.width = `${item.offsetWidth + 10}px`;
 }
 ```
 
@@ -7895,7 +7895,7 @@ for (const item of items) {
 const widths = items.map((item) => item.offsetWidth);
 
 items.forEach((item, index) => {
-  item.style.width = `${widths[index] + 10}px`;
+    item.style.width = `${widths[index] + 10}px`;
 });
 ```
 
@@ -8124,16 +8124,16 @@ animation frame. Это связывает JavaScript animation с refresh cycle
 let start;
 
 function animate(timestamp) {
-  start ??= timestamp;
+    start ??= timestamp;
 
-  const elapsed = timestamp - start;
-  const progress = Math.min(elapsed / 300, 1);
+    const elapsed = timestamp - start;
+    const progress = Math.min(elapsed / 300, 1);
 
-  element.style.transform = `translateX(${progress * 200}px)`;
+    element.style.transform = `translateX(${progress * 200}px)`;
 
-  if (progress < 1) {
-    requestAnimationFrame(animate);
-  }
+    if (progress < 1) {
+        requestAnimationFrame(animate);
+    }
 }
 
 requestAnimationFrame(animate);
@@ -8156,7 +8156,7 @@ tabs или hidden iframes, что экономит CPU/battery.
 
 ```js
 requestAnimationFrame(() => {
-  doExpensiveWorkFor40Ms();
+    doExpensiveWorkFor40Ms();
 });
 ```
 
@@ -8167,8 +8167,8 @@ layout или paint.
 
 ```js
 requestAnimationFrame(() => {
-  element.style.width = '20rem';
-  console.log(element.offsetWidth);
+    element.style.width = '20rem';
+    console.log(element.offsetWidth);
 });
 ```
 
@@ -8212,7 +8212,7 @@ stylesheet загружается после первого render, подклю
 
 ```html
 <script>
-  import('/styles/theme.js').then(({loadStyles}) => loadStyles());
+    import('/styles/theme.js').then(({loadStyles}) => loadStyles());
 </script>
 ```
 
@@ -8265,15 +8265,15 @@ Custom font добавляет отдельный network и rendering dependenc
 
 ```css
 @font-face {
-  font-family: 'App Sans';
-  src: url('/fonts/app-sans-latin.woff2') format('woff2');
-  font-display: swap;
-  font-weight: 400;
-  font-style: normal;
+    font-family: 'App Sans';
+    src: url('/fonts/app-sans-latin.woff2') format('woff2');
+    font-display: swap;
+    font-weight: 400;
+    font-style: normal;
 }
 
 body {
-  font-family: 'App Sans', system-ui, sans-serif;
+    font-family: 'App Sans', system-ui, sans-serif;
 }
 ```
 
@@ -8293,12 +8293,12 @@ text, но может вызвать FOUT и layout shift, если metrics си
 
 ```css
 @font-face {
-  font-family: 'App Sans Fallback';
-  src: local('Arial');
-  size-adjust: 98%;
-  ascent-override: 92%;
-  descent-override: 24%;
-  line-gap-override: 0%;
+    font-family: 'App Sans Fallback';
+    src: local('Arial');
+    size-adjust: 98%;
+    ascent-override: 92%;
+    descent-override: 24%;
+    line-gap-override: 0%;
 }
 ```
 
@@ -8339,8 +8339,8 @@ DOM + CSSOM -> computed styles -> layout/paint
 
 ```html
 <link
-  rel="stylesheet"
-  href="/app.css"
+    href="/app.css"
+    rel="stylesheet"
 />
 ```
 
@@ -8360,9 +8360,9 @@ viewport так же, как unconditional critical CSS:
 
 ```html
 <link
-  rel="stylesheet"
-  href="/print.css"
-  media="print"
+    href="/print.css"
+    media="print"
+    rel="stylesheet"
 />
 ```
 
@@ -8370,13 +8370,13 @@ Critical CSS может уменьшить время до первого meanin
 
 ```html
 <style>
-  .app-shell {
-    min-height: 100vh;
-  }
+    .app-shell {
+        min-height: 100vh;
+    }
 </style>
 <link
-  rel="stylesheet"
-  href="/app.css"
+    href="/app.css"
+    rel="stylesheet"
 />
 ```
 
@@ -8424,7 +8424,7 @@ layout -> paint -> composite
 
 ```css
 .hidden {
-  display: none;
+    display: none;
 }
 ```
 
@@ -8434,7 +8434,7 @@ Element остается в DOM и доступен JavaScript, но не соз
 
 ```css
 .invisible {
-  visibility: hidden;
+    visibility: hidden;
 }
 ```
 
@@ -8476,8 +8476,8 @@ layout и paint.
 
 ```css
 .card {
-  width: 50%;
-  padding: 1rem;
+    width: 50%;
+    padding: 1rem;
 }
 ```
 
@@ -8504,7 +8504,7 @@ layer transform -> style -> composite
 
 ```js
 for (const item of items) {
-  item.style.width = item.offsetWidth + 1 + 'px';
+    item.style.width = item.offsetWidth + 1 + 'px';
 }
 ```
 
@@ -8601,8 +8601,8 @@ Resource называют render-blocking, если browser откладывае
 
 ```html
 <link
-  rel="stylesheet"
-  href="/app.css"
+    href="/app.css"
+    rel="stylesheet"
 />
 ```
 
@@ -8620,8 +8620,8 @@ parser, а значит косвенно может задержать и render
 
 ```html
 <script
-  src="/analytics.js"
-  defer
+    defer
+    src="/analytics.js"
 ></script>
 ```
 
@@ -8631,13 +8631,13 @@ CSS можно разделять по conditions:
 
 ```html
 <link
-  rel="stylesheet"
-  href="/screen.css"
+    href="/screen.css"
+    rel="stylesheet"
 />
 <link
-  rel="stylesheet"
-  href="/print.css"
-  media="print"
+    href="/print.css"
+    media="print"
+    rel="stylesheet"
 />
 ```
 
@@ -8679,8 +8679,8 @@ style/layout, paint или слишком тяжелой raster/compositing work
 
 ```js
 window.addEventListener('scroll', () => {
-  const rect = panel.getBoundingClientRect();
-  panel.style.height = rect.height + 1 + 'px';
+    const rect = panel.getBoundingClientRect();
+    panel.style.height = rect.height + 1 + 'px';
 });
 ```
 
@@ -8690,7 +8690,7 @@ window.addEventListener('scroll', () => {
 
 ```js
 const observer = new IntersectionObserver(([entry]) => {
-  entry.target.classList.toggle('is-visible', entry.isIntersecting);
+    entry.target.classList.toggle('is-visible', entry.isIntersecting);
 });
 
 observer.observe(card);
@@ -8746,13 +8746,13 @@ work; passive listeners — только один точечный инстру�
 
 ```css
 .card {
-  transition: all 200ms ease;
+    transition: all 200ms ease;
 }
 
 .card.expanded {
-  width: 100%;
-  box-shadow: 0 1rem 3rem rgb(0 0 0 / 20%);
-  opacity: 1;
+    width: 100%;
+    box-shadow: 0 1rem 3rem rgb(0 0 0 / 20%);
+    opacity: 1;
 }
 ```
 
@@ -8763,9 +8763,9 @@ work; passive listeners — только один точечный инстру�
 
 ```css
 .card {
-  transition:
-    transform 200ms ease,
-    opacity 200ms ease;
+    transition:
+        transform 200ms ease,
+        opacity 200ms ease;
 }
 ```
 
@@ -8775,7 +8775,7 @@ work; passive listeners — только один точечный инстру�
 
 ```css
 .card {
-  color: var(--text);
+    color: var(--text);
 }
 ```
 
@@ -8790,9 +8790,9 @@ performance и API component styles.
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .card {
-    transition-duration: 0.01ms;
-  }
+    .card {
+        transition-duration: 0.01ms;
+    }
 }
 ```
 
@@ -8826,15 +8826,15 @@ CSS nesting позволяет описывать связанные selectors �
 
 ```css
 .card {
-  padding: 1rem;
+    padding: 1rem;
 
-  &:hover {
-    box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 12%);
-  }
+    &:hover {
+        box-shadow: 0 0.5rem 1.5rem rgb(0 0 0 / 12%);
+    }
 
-  & > .title {
-    font-weight: 600;
-  }
+    & > .title {
+        font-weight: 600;
+    }
 }
 ```
 
@@ -8845,13 +8845,13 @@ Nesting уменьшает повторение component selector и может
 
 ```css
 .button {
-  &.is-loading {
-    cursor: progress;
-  }
+    &.is-loading {
+        cursor: progress;
+    }
 
-  &[aria-disabled='true'] {
-    opacity: 0.6;
-  }
+    &[aria-disabled='true'] {
+        opacity: 0.6;
+    }
 }
 ```
 
@@ -8860,14 +8860,14 @@ cascade. Поэтому такая структура быстро станов�
 
 ```css
 .page {
-  .sidebar {
-    .navigation {
-      .item {
-        .label {
+    .sidebar {
+        .navigation {
+            .item {
+                .label {
+                }
+            }
         }
-      }
     }
-  }
 }
 ```
 
@@ -8903,7 +8903,7 @@ selector.
 
 ```css
 .field:has(input:invalid) {
-  border-color: crimson;
+    border-color: crimson;
 }
 ```
 
@@ -8913,7 +8913,7 @@ selector.
 
 ```css
 .heading:has(+ .description) {
-  margin-bottom: 0.25rem;
+    margin-bottom: 0.25rem;
 }
 ```
 
@@ -8921,7 +8921,7 @@ selector.
 
 ```css
 .card:has(> input[type='checkbox']:checked) {
-  outline: 2px solid currentColor;
+    outline: 2px solid currentColor;
 }
 ```
 
@@ -8969,14 +8969,14 @@ computed style value задано container?".
 
 ```css
 .panel {
-  --density: compact;
+    --density: compact;
 }
 
 @container style(--density: compact) {
-  .item {
-    min-height: 2rem;
-    padding-block: 0.25rem;
-  }
+    .item {
+        min-height: 2rem;
+        padding-block: 0.25rem;
+    }
 }
 ```
 
@@ -8997,13 +8997,13 @@ Media query смотрит на environment/viewport. Size container query см�
 
 ```css
 .toolbar {
-  --toolbar-variant: dense;
+    --toolbar-variant: dense;
 }
 
 @container style(--toolbar-variant: dense) {
-  .toolbar-button {
-    padding-inline: 0.5rem;
-  }
+    .toolbar-button {
+        padding-inline: 0.5rem;
+    }
 }
 ```
 
@@ -9039,8 +9039,8 @@ Physical properties привязаны к конкретным сторонам 
 
 ```css
 .card {
-  margin-left: 1rem;
-  padding-right: 0.5rem;
+    margin-left: 1rem;
+    padding-right: 0.5rem;
 }
 ```
 
@@ -9048,8 +9048,8 @@ Logical properties описывают layout через axes документа:
 
 ```css
 .card {
-  margin-inline-start: 1rem;
-  padding-inline-end: 0.5rem;
+    margin-inline-start: 1rem;
+    padding-inline-end: 0.5rem;
 }
 ```
 
@@ -9068,10 +9068,10 @@ block-end    = bottom
 
 ```css
 .dialog {
-  inline-size: min(30rem, 100%);
-  max-block-size: 80dvb;
-  inset-inline-end: 1rem;
-  border-start-start-radius: 1rem;
+    inline-size: min(30rem, 100%);
+    max-block-size: 80dvb;
+    inset-inline-end: 1rem;
+    border-start-start-radius: 1rem;
 }
 ```
 
@@ -9108,10 +9108,10 @@ mixed-direction text и часть interaction patterns. Базу лучше с�
 
 ```html
 <html
-  lang="ar"
-  dir="rtl"
+    dir="rtl"
+    lang="ar"
 >
-  ...
+    ...
 </html>
 ```
 
@@ -9122,11 +9122,11 @@ CSS лучше строить на logical properties:
 
 ```css
 .toolbar {
-  padding-inline: 1rem;
+    padding-inline: 1rem;
 }
 
 .icon {
-  margin-inline-end: 0.5rem;
+    margin-inline-end: 0.5rem;
 }
 ```
 
@@ -9179,7 +9179,7 @@ logical properties и проверка directional UI semantics**.
 .card h2,
 .card h3,
 .card h4 {
-  margin-block: 0;
+    margin-block: 0;
 }
 ```
 
@@ -9187,7 +9187,7 @@ logical properties и проверка directional UI semantics**.
 
 ```css
 .card :is(h2, h3, h4) {
-  margin-block: 0;
+    margin-block: 0;
 }
 ```
 
@@ -9207,7 +9207,7 @@ selector.
 
 ```css
 :where(.prose h2, .prose h3) {
-  margin-block: 1em 0.5em;
+    margin-block: 1em 0.5em;
 }
 ```
 
@@ -9218,8 +9218,8 @@ specificity escalation.
 
 ```css
 :where(.button) {
-  font: inherit;
-  border: 0;
+    font: inherit;
+    border: 0;
 }
 ```
 
@@ -9227,7 +9227,7 @@ specificity escalation.
 
 ```css
 .button:is(:hover, :focus-visible) {
-  text-decoration: underline;
+    text-decoration: underline;
 }
 ```
 
@@ -9256,7 +9256,7 @@ schemes поддерживает область, чтобы он мог согл
 
 ```css
 :root {
-  accent-color: #5b5bd6;
+    accent-color: #5b5bd6;
 }
 ```
 
@@ -9270,7 +9270,7 @@ keyboard behavior, forced-colors, high contrast, focus styles и accessibility �
 
 ```css
 :root {
-  color-scheme: light dark;
+    color-scheme: light dark;
 }
 ```
 
@@ -9281,9 +9281,9 @@ scrollbars, canvas/background defaults и system colors с активной sche
 
 ```css
 :root {
-  color-scheme: light dark;
-  --surface: light-dark(#fff, #171717);
-  --text: light-dark(#171717, #f5f5f5);
+    color-scheme: light dark;
+    --surface: light-dark(#fff, #171717);
+    --text: light-dark(#171717, #f5f5f5);
 }
 ```
 
@@ -9313,15 +9313,15 @@ system default.
 
 ```css
 :root {
-  --surface: #fff;
-  --text: #111;
+    --surface: #fff;
+    --text: #111;
 }
 
 @media (prefers-color-scheme: dark) {
-  :root {
-    --surface: #171717;
-    --text: #f5f5f5;
-  }
+    :root {
+        --surface: #171717;
+        --text: #f5f5f5;
+    }
 }
 ```
 
@@ -9336,13 +9336,13 @@ system/local storage и переключает dark, возникает flash. T
 
 ```css
 @media (prefers-reduced-motion: reduce) {
-  .dialog {
-    animation: none;
-  }
+    .dialog {
+        animation: none;
+    }
 
-  .carousel {
-    scroll-behavior: auto;
-  }
+    .carousel {
+        scroll-behavior: auto;
+    }
 }
 ```
 
@@ -9377,8 +9377,8 @@ accessibility setting может влиять только на необязат
 
 ```css
 .video {
-  inline-size: 100%;
-  aspect-ratio: 16 / 9;
+    inline-size: 100%;
+    aspect-ratio: 16 / 9;
 }
 ```
 
@@ -9389,10 +9389,10 @@ content.
 
 ```html
 <img
-  src="/photo.jpg"
-  width="1200"
-  height="800"
-  alt=""
+    alt=""
+    height="800"
+    src="/photo.jpg"
+    width="1200"
 />
 ```
 
@@ -9402,10 +9402,10 @@ Browser знает ratio уже из attributes и может уменьшить
 
 ```css
 .avatar {
-  inline-size: 4rem;
-  block-size: 4rem;
-  object-fit: cover;
-  border-radius: 50%;
+    inline-size: 4rem;
+    block-size: 4rem;
+    object-fit: cover;
+    border-radius: 50%;
 }
 ```
 
@@ -9416,8 +9416,8 @@ Crop можно контролировать:
 
 ```css
 .hero-image {
-  object-fit: cover;
-  object-position: 50% 20%;
+    object-fit: cover;
+    object-position: 50% 20%;
 }
 ```
 
@@ -9452,8 +9452,8 @@ scroll chaining.
 
 ```css
 .modal-content {
-  overflow: auto;
-  overscroll-behavior: contain;
+    overflow: auto;
+    overscroll-behavior: contain;
 }
 ```
 
@@ -9466,8 +9466,8 @@ Property можно задавать по axes:
 
 ```css
 .carousel {
-  overflow-x: auto;
-  overscroll-behavior-inline: contain;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
 }
 ```
 
@@ -9476,7 +9476,7 @@ Property можно задавать по axes:
 
 ```css
 .page {
-  scrollbar-gutter: stable;
+    scrollbar-gutter: stable;
 }
 ```
 
@@ -9511,8 +9511,8 @@ interaction, а `scrollbar-gutter` там, где появление classic scr
 
 ```css
 .form-row {
-  display: grid;
-  grid-template-columns: 10rem 1fr;
+    display: grid;
+    grid-template-columns: 10rem 1fr;
 }
 ```
 
@@ -9521,15 +9521,15 @@ interaction, а `scrollbar-gutter` там, где появление classic scr
 
 ```css
 .form {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 0.75rem 1rem;
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: 0.75rem 1rem;
 }
 
 .form-group {
-  display: grid;
-  grid-column: 1 / -1;
-  grid-template-columns: subgrid;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
 }
 ```
 
@@ -9540,9 +9540,9 @@ Subgrid можно включить только по одной axis:
 
 ```css
 .item {
-  display: grid;
-  grid-template-columns: subgrid;
-  grid-template-rows: auto 1fr;
+    display: grid;
+    grid-template-columns: subgrid;
+    grid-template-rows: auto 1fr;
 }
 ```
 
@@ -9582,38 +9582,38 @@ accessible name и понятное состояние для screen reader.
 
 ```html
 <span
-  class="rating"
-  style="--rating: 3.5"
-  aria-label="Рейтинг: 3.5 из 5"
+    aria-label="Рейтинг: 3.5 из 5"
+    style="--rating: 3.5"
+    class="rating"
 >
-  <span aria-hidden="true">★★★★★</span>
+    <span aria-hidden="true">★★★★★</span>
 </span>
 ```
 
 ```css
 .rating {
-  --max-rating: 5;
-  --percent: calc(var(--rating) / var(--max-rating) * 100%);
+    --max-rating: 5;
+    --percent: calc(var(--rating) / var(--max-rating) * 100%);
 
-  display: inline-block;
-  position: relative;
-  font-size: 1.25rem;
-  line-height: 1;
+    display: inline-block;
+    position: relative;
+    font-size: 1.25rem;
+    line-height: 1;
 }
 
 .rating > span {
-  color: #c8c8c8;
+    color: #c8c8c8;
 }
 
 .rating::after {
-  content: '★★★★★';
-  position: absolute;
-  inset: 0;
-  inline-size: var(--percent);
-  overflow: hidden;
-  color: currentColor;
-  white-space: nowrap;
-  pointer-events: none;
+    content: '★★★★★';
+    position: absolute;
+    inset: 0;
+    inline-size: var(--percent);
+    overflow: hidden;
+    color: currentColor;
+    white-space: nowrap;
+    pointer-events: none;
 }
 ```
 
@@ -9623,9 +9623,9 @@ accessible name и понятное состояние для screen reader.
 
 ```css
 .rating > span {
-  background: linear-gradient(90deg, currentColor var(--percent), #c8c8c8 var(--percent));
-  background-clip: text;
-  color: transparent;
+    background: linear-gradient(90deg, currentColor var(--percent), #c8c8c8 var(--percent));
+    background-clip: text;
+    color: transparent;
 }
 ```
 
@@ -9643,7 +9643,7 @@ accessible name и понятное состояние для screen reader.
 
 ```css
 [dir='rtl'] .rating > span {
-  background-image: linear-gradient(270deg, currentColor var(--percent), #c8c8c8 var(--percent));
+    background-image: linear-gradient(270deg, currentColor var(--percent), #c8c8c8 var(--percent));
 }
 ```
 
@@ -9651,48 +9651,48 @@ accessible name и понятное состояние для screen reader.
 
 ```html
 <fieldset>
-  <legend>Оцените товар</legend>
+    <legend>Оцените товар</legend>
 
-  <label>
-    <input
-      type="radio"
-      name="rating"
-      value="1"
-    />
-    1
-  </label>
-  <label>
-    <input
-      type="radio"
-      name="rating"
-      value="2"
-    />
-    2
-  </label>
-  <label>
-    <input
-      type="radio"
-      name="rating"
-      value="3"
-    />
-    3
-  </label>
-  <label>
-    <input
-      type="radio"
-      name="rating"
-      value="4"
-    />
-    4
-  </label>
-  <label>
-    <input
-      type="radio"
-      name="rating"
-      value="5"
-    />
-    5
-  </label>
+    <label>
+        <input
+            name="rating"
+            type="radio"
+            value="1"
+        />
+        1
+    </label>
+    <label>
+        <input
+            name="rating"
+            type="radio"
+            value="2"
+        />
+        2
+    </label>
+    <label>
+        <input
+            name="rating"
+            type="radio"
+            value="3"
+        />
+        3
+    </label>
+    <label>
+        <input
+            name="rating"
+            type="radio"
+            value="4"
+        />
+        4
+    </label>
+    <label>
+        <input
+            name="rating"
+            type="radio"
+            value="5"
+        />
+        5
+    </label>
 </fieldset>
 ```
 
@@ -9730,13 +9730,13 @@ JavaScript и без жестких breakpoints. Нужно ограничить
 
 ```css
 .cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
-  gap: 1rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+    gap: 1rem;
 }
 
 .card {
-  min-inline-size: 0;
+    min-inline-size: 0;
 }
 ```
 
@@ -9762,13 +9762,13 @@ repeat(auto-fit, minmax(min(100%, 18rem), 1fr))
 
 ```css
 .cards {
-  container-type: inline-size;
+    container-type: inline-size;
 }
 
 @container (width < 32rem) {
-  .card {
-    grid-template-columns: auto 1fr;
-  }
+    .card {
+        grid-template-columns: auto 1fr;
+    }
 }
 ```
 
@@ -9788,7 +9788,7 @@ grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
 
 ```css
 .card__content {
-  min-inline-size: 0;
+    min-inline-size: 0;
 }
 ```
 
@@ -9796,7 +9796,7 @@ grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
 
 ```css
 .card__title {
-  overflow-wrap: anywhere;
+    overflow-wrap: anywhere;
 }
 ```
 
@@ -9804,14 +9804,14 @@ grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
 
 ```css
 .card__media {
-  aspect-ratio: 16 / 9;
-  overflow: hidden;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
 }
 
 .card__media img {
-  inline-size: 100%;
-  block-size: 100%;
-  object-fit: cover;
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
 }
 ```
 

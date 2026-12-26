@@ -170,15 +170,15 @@ Metadata — конфигурация decorator-а, например `selector`,
 
 ```ts
 @Component({
-  selector: 'app-user-card',
-  imports: [DatePipe],
-  templateUrl: './user-card.html',
-  host: {
-    '[class.selected]': 'selected()',
-  },
+    selector: 'app-user-card',
+    imports: [DatePipe],
+    templateUrl: './user-card.html',
+    host: {
+        '[class.selected]': 'selected()',
+    },
 })
 export class UserCardComponent {
-  readonly selected = input(false);
+    readonly selected = input(false);
 }
 ```
 
@@ -257,7 +257,7 @@ MVVM - шаблон проектирования архитектуры прил
 
 ```ts
 bootstrapApplication(AppComponent, {
-  providers: [provideRouter(routes), provideHttpClient()],
+    providers: [provideRouter(routes), provideHttpClient()],
 });
 ```
 
@@ -338,18 +338,18 @@ component/directive providers; Angular DI при этом иерархическ
 
 ```ts
 @Injectable({
-  providedIn: 'root',
+    providedIn: 'root',
 })
 export class UserService {}
 
 @Component({
-  selector: 'app-profile',
-  template: `
-    ...
-  `,
+    selector: 'app-profile',
+    template: `
+        ...
+    `,
 })
 export class ProfileComponent {
-  private readonly userService = inject(UserService);
+    private readonly userService = inject(UserService);
 }
 ```
 
@@ -374,13 +374,13 @@ Provider связывает DI token со способом получения з
 
 ```ts
 providers: [
-  {provide: Logger, useClass: ConsoleLogger},
-  {provide: API_URL, useValue: '/api'},
-  {
-    provide: APP_CONFIG,
-    useFactory: () => createConfig(inject(EnvironmentService)),
-  },
-  {provide: AbstractLogger, useExisting: Logger},
+    {provide: Logger, useClass: ConsoleLogger},
+    {provide: API_URL, useValue: '/api'},
+    {
+        provide: APP_CONFIG,
+        useFactory: () => createConfig(inject(EnvironmentService)),
+    },
+    {provide: AbstractLogger, useExisting: Logger},
 ];
 ```
 
@@ -439,8 +439,8 @@ ElementInjector.
 
 ```ts
 @Component({
-  selector: 'app-editor',
-  providers: [DraftService],
+    selector: 'app-editor',
+    providers: [DraftService],
 })
 export class EditorComponent {}
 ```
@@ -478,10 +478,10 @@ export class EditorComponent {}
 export class CounterService {}
 
 @Component({
-  providers: [CounterService],
+    providers: [CounterService],
 })
 export class LocalCounterComponent {
-  readonly counter = inject(CounterService); // Локальный экземпляр
+    readonly counter = inject(CounterService); // Локальный экземпляр
 }
 ```
 
@@ -508,7 +508,7 @@ TypeScript interface отсутствует в runtime и не может быт
 
 ```ts
 export interface AnalyticsConfig {
-  readonly endpoint: string;
+    readonly endpoint: string;
 }
 
 export const ANALYTICS_CONFIG = new InjectionToken<AnalyticsConfig>('ANALYTICS_CONFIG');
@@ -539,7 +539,7 @@ inject() получает dependency без constructor parameter. Он рабо
 
 ```ts
 export class UserStore {
-  private readonly api = inject(UserApi);
+    private readonly api = inject(UserApi);
 }
 ```
 
@@ -589,11 +589,11 @@ Import cycles проверяют инструментами dependency graph и 
 
 ```ts
 TestBed.configureTestingModule({
-  providers: [UserStore, {provide: UserApi, useValue: userApiMock}],
+    providers: [UserStore, {provide: UserApi, useValue: userApiMock}],
 });
 
 TestBed.overrideProvider(APP_CONFIG, {
-  useValue: testConfig,
+    useValue: testConfig,
 });
 ```
 
@@ -622,7 +622,7 @@ TestBed.overrideProvider(APP_CONFIG, {
 
 ```ts
 class UserComponent {
-  private api = new UserApiService();
+    private api = new UserApiService();
 }
 ```
 
@@ -630,12 +630,12 @@ class UserComponent {
 
 ```ts
 @Component({
-  // ...
+    // ...
 })
 export class UserComponent {
-  private readonly api = inject(UserApiService);
-  // или через constructor:
-  // constructor(private readonly api: UserApiService) {}
+    private readonly api = inject(UserApiService);
+    // или через constructor:
+    // constructor(private readonly api: UserApiService) {}
 }
 ```
 
@@ -647,12 +647,12 @@ Angular сам найдет UserApiService, создаст экземпляр и
 
 ```ts
 @Component({
-  // ...
+    // ...
 })
 export class ProfileComponent {
-  loadProfile(): void {
-    // Нужно сходить на backend
-  }
+    loadProfile(): void {
+        // Нужно сходить на backend
+    }
 }
 ```
 
@@ -676,11 +676,11 @@ export class ProfileComponent {
 
 ```ts
 export class ProfileComponent {
-  private readonly service = new ProfileService();
+    private readonly service = new ProfileService();
 
-  load(): void {
-    this.service.loadProfile();
-  }
+    load(): void {
+        this.service.loadProfile();
+    }
 }
 ```
 
@@ -697,30 +697,30 @@ export class ProfileComponent {
 
 ```ts
 @Injectable({
-  providedIn: 'root',
+    providedIn: 'root',
 })
 export class ProfileService {
-  private readonly http = inject(HttpClient);
+    private readonly http = inject(HttpClient);
 
-  loadProfile() {
-    return this.http.get('/api/profile');
-  }
+    loadProfile() {
+        return this.http.get('/api/profile');
+    }
 }
 ```
 
 ```ts
 @Component({
-  selector: 'app-profile',
-  template: `
-    ...
-  `,
+    selector: 'app-profile',
+    template: `
+        ...
+    `,
 })
 export class ProfileComponent {
-  private readonly profileService = inject(ProfileService);
+    private readonly profileService = inject(ProfileService);
 
-  load(): void {
-    this.profileService.loadProfile().subscribe();
-  }
+    load(): void {
+        this.profileService.loadProfile().subscribe();
+    }
 }
 ```
 
@@ -738,15 +738,15 @@ Angular смотрит в injector и возвращает нужный экзе
 
 ```ts
 export class ProfileComponent {
-  private readonly http = new HttpClient(/* ... */);
+    private readonly http = new HttpClient(/* ... */);
 
-  loadProfile() {
-    return this.http.get('/api/profile');
-  }
+    loadProfile() {
+        return this.http.get('/api/profile');
+    }
 
-  renderProfile() {
-    // UI logic
-  }
+    renderProfile() {
+        // UI logic
+    }
 }
 ```
 
@@ -756,27 +756,27 @@ export class ProfileComponent {
 
 ```ts
 @Injectable({
-  providedIn: 'root',
+    providedIn: 'root',
 })
 export class ProfileApiService {
-  private readonly http = inject(HttpClient);
+    private readonly http = inject(HttpClient);
 
-  getProfile() {
-    return this.http.get('/api/profile');
-  }
+    getProfile() {
+        return this.http.get('/api/profile');
+    }
 }
 ```
 
 ```ts
 @Component({
-  //...
+    //...
 })
 export class ProfileComponent {
-  private readonly api = inject(ProfileApiService);
+    private readonly api = inject(ProfileApiService);
 
-  load(): void {
-    this.api.getProfile().subscribe();
-  }
+    load(): void {
+        this.api.getProfile().subscribe();
+    }
 }
 ```
 
@@ -795,9 +795,9 @@ DI помогает не смешивать ответственности.
 
 ```ts
 export class AnalyticsService {
-  track(event: string): void {
-    console.log(event);
-  }
+    track(event: string): void {
+        console.log(event);
+    }
 }
 ```
 
@@ -805,14 +805,14 @@ export class AnalyticsService {
 
 ```ts
 @Component({
-  // ...
+    // ...
 })
 export class ButtonComponent {
-  private readonly analytics = inject(AnalyticsService);
+    private readonly analytics = inject(AnalyticsService);
 
-  click(): void {
-    this.analytics.track('button_click');
-  }
+    click(): void {
+        this.analytics.track('button_click');
+    }
 }
 ```
 
@@ -822,7 +822,7 @@ export class ButtonComponent {
 
 ```ts
 export interface Analytics {
-  track(event: string): void;
+    track(event: string): void;
 }
 
 export const ANALYTICS = new InjectionToken<Analytics>('ANALYTICS');
@@ -833,9 +833,9 @@ export const ANALYTICS = new InjectionToken<Analytics>('ANALYTICS');
 ```ts
 @Injectable()
 export class ConsoleAnalyticsService implements Analytics {
-  track(event: string): void {
-    console.log(event);
-  }
+    track(event: string): void {
+        console.log(event);
+    }
 }
 ```
 
@@ -843,12 +843,12 @@ Provider:
 
 ```ts
 bootstrapApplication(AppComponent, {
-  providers: [
-    {
-      provide: ANALYTICS,
-      useClass: ConsoleAnalyticsService,
-    },
-  ],
+    providers: [
+        {
+            provide: ANALYTICS,
+            useClass: ConsoleAnalyticsService,
+        },
+    ],
 });
 ```
 
@@ -856,14 +856,14 @@ bootstrapApplication(AppComponent, {
 
 ```ts
 @Component({
-  // ...
+    // ...
 })
 export class ButtonComponent {
-  private readonly analytics = inject(ANALYTICS);
+    private readonly analytics = inject(ANALYTICS);
 
-  click(): void {
-    this.analytics.track('button_click');
-  }
+    click(): void {
+        this.analytics.track('button_click');
+    }
 }
 ```
 
@@ -871,10 +871,10 @@ export class ButtonComponent {
 
 ```ts
 providers: [
-  {
-    provide: ANALYTICS,
-    useClass: FirebaseAnalyticsService,
-  },
+    {
+        provide: ANALYTICS,
+        useClass: FirebaseAnalyticsService,
+    },
 ];
 ```
 
@@ -888,8 +888,8 @@ providers: [
 
 ```ts
 export interface AuthStorage {
-  getToken(): string | null;
-  setToken(token: string): void;
+    getToken(): string | null;
+    setToken(token: string): void;
 }
 ```
 
@@ -898,13 +898,13 @@ export interface AuthStorage {
 ```ts
 @Injectable()
 export class LocalStorageAuthStorage implements AuthStorage {
-  getToken(): string | null {
-    return localStorage.getItem('token');
-  }
+    getToken(): string | null {
+        return localStorage.getItem('token');
+    }
 
-  setToken(token: string): void {
-    localStorage.setItem('token', token);
-  }
+    setToken(token: string): void {
+        localStorage.setItem('token', token);
+    }
 }
 ```
 
@@ -913,15 +913,15 @@ export class LocalStorageAuthStorage implements AuthStorage {
 ```ts
 @Injectable()
 export class MemoryAuthStorage implements AuthStorage {
-  private token: string | null = null;
+    private token: string | null = null;
 
-  getToken(): string | null {
-    return this.token;
-  }
+    getToken(): string | null {
+        return this.token;
+    }
 
-  setToken(token: string): void {
-    this.token = token;
-  }
+    setToken(token: string): void {
+        this.token = token;
+    }
 }
 ```
 
@@ -931,10 +931,10 @@ DI позволяет подставить любую реализацию:
 export const AUTH_STORAGE = new InjectionToken<AuthStorage>('AUTH_STORAGE');
 
 providers: [
-  {
-    provide: AUTH_STORAGE,
-    useClass: LocalStorageAuthStorage,
-  },
+    {
+        provide: AUTH_STORAGE,
+        useClass: LocalStorageAuthStorage,
+    },
 ];
 ```
 
@@ -942,14 +942,14 @@ providers: [
 
 ```ts
 @Injectable({
-  providedIn: 'root',
+    providedIn: 'root',
 })
 export class AuthService {
-  private readonly storage = inject(AUTH_STORAGE);
+    private readonly storage = inject(AUTH_STORAGE);
 
-  getToken(): string | null {
-    return this.storage.getToken();
-  }
+    getToken(): string | null {
+        return this.storage.getToken();
+    }
 }
 ```
 
@@ -963,11 +963,11 @@ export class AuthService {
 
 ```ts
 export interface UserFacade {
-  loadUser(): Observable<User>;
-  updateUser(user: User): Observable<User>;
-  deleteUser(id: string): Observable<void>;
-  exportUsers(): Observable<Blob>;
-  sendMarketingEmail(): void;
+    loadUser(): Observable<User>;
+    updateUser(user: User): Observable<User>;
+    deleteUser(id: string): Observable<void>;
+    exportUsers(): Observable<Blob>;
+    sendMarketingEmail(): void;
 }
 ```
 
@@ -977,11 +977,11 @@ export interface UserFacade {
 
 ```ts
 export interface UserReader {
-  loadUser(): Observable<User>;
+    loadUser(): Observable<User>;
 }
 
 export interface UserWriter {
-  updateUser(user: User): Observable<User>;
+    updateUser(user: User): Observable<User>;
 }
 ```
 
@@ -995,14 +995,14 @@ export const USER_READER = new InjectionToken<UserReader>('USER_READER');
 
 ```ts
 @Component({
-  // ...
+    // ...
 })
 export class ProfileComponent {
-  private readonly userReader = inject(USER_READER);
+    private readonly userReader = inject(USER_READER);
 
-  ngOnInit(): void {
-    this.userReader.loadUser().subscribe();
-  }
+    ngOnInit(): void {
+        this.userReader.loadUser().subscribe();
+    }
 }
 ```
 
@@ -1017,7 +1017,7 @@ export class ProfileComponent {
 
 ```ts
 export class AuthService {
-  private readonly storage = new LocalStorageAuthStorage();
+    private readonly storage = new LocalStorageAuthStorage();
 }
 ```
 
@@ -1027,8 +1027,8 @@ AuthService зависит от конкретной детали: LocalStorageA
 
 ```ts
 export interface AuthStorage {
-  getToken(): string | null;
-  setToken(token: string): void;
+    getToken(): string | null;
+    setToken(token: string): void;
 }
 
 export const AUTH_STORAGE = new InjectionToken<AuthStorage>('AUTH_STORAGE');
@@ -1036,19 +1036,19 @@ export const AUTH_STORAGE = new InjectionToken<AuthStorage>('AUTH_STORAGE');
 
 ```ts
 @Injectable({
-  providedIn: 'root',
+    providedIn: 'root',
 })
 export class AuthService {
-  private readonly storage = inject(AUTH_STORAGE);
+    private readonly storage = inject(AUTH_STORAGE);
 }
 ```
 
 ```ts
 providers: [
-  {
-    provide: AUTH_STORAGE,
-    useClass: LocalStorageAuthStorage,
-  },
+    {
+        provide: AUTH_STORAGE,
+        useClass: LocalStorageAuthStorage,
+    },
 ];
 ```
 
@@ -1169,7 +1169,7 @@ Template expression вычисляет значение для interpolation, pr
 Template expression вычисляет значение для interpolation, property binding, class/style binding или pipe:
 
 ```html
-<button [disabled]="saving() || !form.valid">{{ user()?.name ?? "Гость" }}</button>
+<button [disabled]="saving() || !form.valid">{{ user()?.name ?? 'Гость' }}</button>
 ```
 
 Template statement выполняется в response на событие:
@@ -1185,7 +1185,7 @@ comparison, logical operators, `??`, optional chaining, ternary operator, pipe o
 Pipe имеет более низкий приоритет, чем ternary, поэтому неоднозначные выражения лучше группировать скобками:
 
 ```html
-{{ isAdmin ? (name | uppercase) : "guest" }}
+{{ isAdmin ? (name | uppercase) : 'guest' }}
 ```
 
 </td></tr></table>
@@ -1323,10 +1323,10 @@ instances вместо пересоздания списка.
 
 ```html
 <button
-  [class.active]="isActive()"
-  [style.width.px]="width()"
+    [class.active]="isActive()"
+    [style.width.px]="width()"
 >
-  ...
+    ...
 </button>
 ```
 
@@ -1412,14 +1412,14 @@ Angular, это было сделано с точки зрения совмес�
 
 ```html
 <div
-  class="lessons-list"
-  *ngIf="lessons; else loading"
+    *ngIf="lessons; else loading"
+    class="lessons-list"
 >
-  ...
+    ...
 </div>
 
 <ng-template #loading>
-  <div>Loading...</div>
+    <div>Loading...</div>
 </ng-template>
 ```
 
@@ -1433,14 +1433,14 @@ Angular, это было сделано с точки зрения совмес�
 
 ```html
 <ng-template
-  [ngIf]="lessons"
-  [ngIfElse]="loading"
+    [ngIf]="lessons"
+    [ngIfElse]="loading"
 >
-  <div class="lessons-list">...</div>
+    <div class="lessons-list">...</div>
 </ng-template>
 
 <ng-template #loading>
-  <div>Loading...</div>
+    <div>Loading...</div>
 </ng-template>
 ```
 
@@ -1448,11 +1448,11 @@ Angular, это было сделано с точки зрения совмес�
 
 ```html
 <div
-  class="lesson"
-  *ngIf="lessons"
-  *ngFor="let lesson of lessons"
+    *ngFor="let lesson of lessons"
+    *ngIf="lessons"
+    class="lesson"
 >
-  <div class="lesson-detail">{{ lesson | json }}</div>
+    <div class="lesson-detail">{{ lesson | json }}</div>
 </div>
 ```
 
@@ -1466,12 +1466,12 @@ named 'template' or prefixed with *
 
 ```html
 <div *ngIf="lessons">
-  <div
-    class="lesson"
-    *ngFor="let lesson of lessons"
-  >
-    <div class="lesson-detail">{{ lesson | json }}</div>
-  </div>
+    <div
+        *ngFor="let lesson of lessons"
+        class="lesson"
+    >
+        <div class="lesson-detail">{{ lesson | json }}</div>
+    </div>
 </div>
 ```
 
@@ -1480,12 +1480,12 @@ ng-container:
 
 ```html
 <ng-container *ngIf="lessons">
-  <div
-    class="lesson"
-    *ngFor="let lesson of lessons"
-  >
-    <div class="lesson-detail">{{ lesson | json }}</div>
-  </div>
+    <div
+        *ngFor="let lesson of lessons"
+        class="lesson"
+    >
+        <div class="lesson-detail">{{ lesson | json }}</div>
+    </div>
 </ng-container>
 ```
 
@@ -1499,10 +1499,10 @@ ng-container:
 
 ```html
 <div class="mainWrap">
-  <ng-container *ngIf="true">
-    <h2>Title</h2>
-    <div>Content</div>
-  </ng-container>
+    <ng-container *ngIf="true">
+        <h2>Title</h2>
+        <div>Content</div>
+    </ng-container>
 </div>
 ```
 
@@ -1510,10 +1510,10 @@ ng-container:
 
 ```html
 <div class="mainWrap">
-  <ng-template [ngIf]="true">
-    <h2>Title</h2>
-    <div>Content</div>
-  </ng-template>
+    <ng-template [ngIf]="true">
+        <h2>Title</h2>
+        <div>Content</div>
+    </ng-template>
 </div>
 ```
 
@@ -1521,8 +1521,8 @@ ng-container:
 
 ```html
 <div class="mainWrap">
-  <h2>Title</h2>
-  <div>Content</div>
+    <h2>Title</h2>
+    <div>Content</div>
 </div>
 ```
 
@@ -1544,14 +1544,14 @@ comment.component.ts:
 
 ```ts
 @Component({
-  selector: 'comment',
-  template: `
-    <h1>Комментарий:</h1>
-    <p>{{ data }}</p>
-  `,
+    selector: 'comment',
+    template: `
+        <h1>Комментарий:</h1>
+        <p>{{ data }}</p>
+    `,
 })
 export class CommentComponent {
-  readonly data = input.required<string>();
+    readonly data = input.required<string>();
 }
 ```
 
@@ -1570,11 +1570,11 @@ comment.component.ts:
 
 ```ts
 @Component({
-  selector: 'comment',
-  template: `
-    <h1>Комментарий:</h1>
-    <ng-content></ng-content>
-  `,
+    selector: 'comment',
+    template: `
+        <h1>Комментарий:</h1>
+        <ng-content></ng-content>
+    `,
 })
 export class CommentComponent {}
 ```
@@ -1612,9 +1612,9 @@ Standalone-компонент напрямую импортирует завис
 
 ```ts
 @Component({
-  selector: 'app-profile',
-  imports: [DatePipe, RouterLink],
-  templateUrl: './profile.html',
+    selector: 'app-profile',
+    imports: [DatePipe, RouterLink],
+    templateUrl: './profile.html',
 })
 export class ProfileComponent {}
 ```
@@ -1645,10 +1645,10 @@ Template reference variable объявляется через `#name` и дае�
 ```html
 <input #emailInput />
 <button
-  type="button"
-  (click)="emailInput.focus()"
+    type="button"
+    (click)="emailInput.focus()"
 >
-  Фокус
+    Фокус
 </button>
 ```
 
@@ -1725,19 +1725,19 @@ Alias меняет публичное имя binding-а в шаблоне, но 
 
 ```ts
 @Component({
-  selector: 'app-rating',
-  templateUrl: './rating.html',
+    selector: 'app-rating',
+    templateUrl: './rating.html',
 })
 export class RatingComponent {
-  readonly value = input(0, {alias: 'rating'});
-  readonly valueChange = output<number>({alias: 'ratingChange'});
+    readonly value = input(0, {alias: 'rating'});
+    readonly valueChange = output<number>({alias: 'ratingChange'});
 }
 ```
 
 ```html
 <app-rating
-  [rating]="score()"
-  (ratingChange)="score.set($event)"
+    [rating]="score()"
+    (ratingChange)="score.set($event)"
 />
 ```
 
@@ -1787,8 +1787,8 @@ DOM-элемента. ng-template хранит неотрендеренный Te
 
 ```ts
 export class SearchComponent {
-  readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
-  readonly projectedAction = contentChild(ActionDirective);
+    readonly searchInput = viewChild<ElementRef<HTMLInputElement>>('searchInput');
+    readonly projectedAction = contentChild(ActionDirective);
 }
 ```
 
@@ -1825,18 +1825,20 @@ OnPush-компоненту новую ссылку, даже если исхо�
 import {Component, computed, signal} from '@angular/core';
 
 @Component({
-  selector: 'app-search',
-  template: '@for (item of visible(); track item.id) {<p>{{ item.name }}</p>}',
+    selector: 'app-search',
+    template: '@for (item of visible(); track item.id) {<p>{{ item.name }}</p>}',
 })
 export class Search {
-  readonly items = signal([
-    {id: 1, name: 'Angular'},
-    {id: 2, name: 'React'},
-  ]);
-  readonly query = signal('ang');
-  readonly visible = computed(() =>
-    this.items().filter((item) => item.name.toLowerCase().includes(this.query().toLowerCase())),
-  );
+    readonly items = signal([
+        {id: 1, name: 'Angular'},
+        {id: 2, name: 'React'},
+    ]);
+    readonly query = signal('ang');
+    readonly visible = computed(() =>
+        this.items().filter((item) =>
+            item.name.toLowerCase().includes(this.query().toLowerCase()),
+        ),
+    );
 }
 ```
 
@@ -1867,9 +1869,10 @@ export class Search {
 Если значение используется дважды в одном представлении, можно переиспользовать одну привязку:
 
 ```html
-@let total = total$ | async; @if (total !== null) {
-<strong>{{ total }}</strong>
-<span>Итого: {{ total }}</span>
+@let total = total$ | async;
+@if (total !== null) {
+    <strong>{{ total }}</strong>
+    <span>Итого: {{ total }}</span>
 }
 ```
 
@@ -1926,16 +1929,16 @@ export class Search {
 
 ```ts
 @Directive({
-  selector: '[appHighlight]',
-  host: {
-    '(mouseenter)': 'active.set(true)',
-    '(mouseleave)': 'active.set(false)',
-    '[style.backgroundColor]': 'active() ? color() : null',
-  },
+    selector: '[appHighlight]',
+    host: {
+        '(mouseenter)': 'active.set(true)',
+        '(mouseleave)': 'active.set(false)',
+        '[style.backgroundColor]': 'active() ? color() : null',
+    },
 })
 export class HighlightDirective {
-  readonly color = input('yellow', {alias: 'appHighlight'});
-  readonly active = signal(false);
+    readonly color = input('yellow', {alias: 'appHighlight'});
+    readonly active = signal(false);
 }
 ```
 
@@ -1946,22 +1949,22 @@ export class HighlightDirective {
 
 ```ts
 @Directive({
-  selector: '[appUnless]',
+    selector: '[appUnless]',
 })
 export class UnlessDirective {
-  private readonly template = inject(TemplateRef<unknown>);
-  private readonly container = inject(ViewContainerRef);
-  private readonly condition = input.required<boolean>({alias: 'appUnless'});
+    private readonly template = inject(TemplateRef<unknown>);
+    private readonly container = inject(ViewContainerRef);
+    private readonly condition = input.required<boolean>({alias: 'appUnless'});
 
-  constructor() {
-    effect(() => {
-      this.container.clear();
+    constructor() {
+        effect(() => {
+            this.container.clear();
 
-      if (!this.condition()) {
-        this.container.createEmbeddedView(this.template);
-      }
-    });
-  }
+            if (!this.condition()) {
+                this.container.createEmbeddedView(this.template);
+            }
+        });
+    }
 }
 ```
 
@@ -2004,19 +2007,19 @@ Inputs, outputs и queries в новом коде объявляют в клас
 
 ```ts
 @Component({
-  selector: 'app-user-card',
-  imports: [DatePipe],
-  templateUrl: './user-card.component.html',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  host: {
-    '[class.selected]': 'selected()',
-  },
+    selector: 'app-user-card',
+    imports: [DatePipe],
+    templateUrl: './user-card.component.html',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    host: {
+        '[class.selected]': 'selected()',
+    },
 })
 export class UserCardComponent {
-  readonly user = input.required<User>();
-  readonly selected = input(false);
-  readonly selectedChange = output<boolean>();
-  readonly menu = viewChild(MenuComponent);
+    readonly user = input.required<User>();
+    readonly selected = input(false);
+    readonly selectedChange = output<boolean>();
+    readonly menu = viewChild(MenuComponent);
 }
 ```
 
@@ -2050,27 +2053,27 @@ export class UserCardComponent {
 
 ```ts
 @Component({
-  selector: 'app-dialog-host',
-  template: `
-    <ng-container #container />
-  `,
+    selector: 'app-dialog-host',
+    template: `
+        <ng-container #container />
+    `,
 })
 export class DialogHostComponent {
-  private readonly container = viewChild.required('container', {
-    read: ViewContainerRef,
-  });
+    private readonly container = viewChild.required('container', {
+        read: ViewContainerRef,
+    });
 
-  open(): void {
-    const componentRef = this.container().createComponent(UserDialogComponent);
+    open(): void {
+        const componentRef = this.container().createComponent(UserDialogComponent);
 
-    componentRef.setInput('userId', '42');
-    componentRef.instance.closed.subscribe(() => componentRef.destroy());
-  }
+        componentRef.setInput('userId', '42');
+        componentRef.instance.closed.subscribe(() => componentRef.destroy());
+    }
 }
 
 export class UserDialogComponent {
-  readonly userId = input.required<string>();
-  readonly closed = output<void>();
+    readonly userId = input.required<string>();
+    readonly closed = output<void>();
 }
 ```
 
@@ -2104,11 +2107,11 @@ export class UserDialogComponent {
 
 ```css
 .dialog-enter {
-  animation: fade-in 180ms ease-out;
+    animation: fade-in 180ms ease-out;
 }
 
 .dialog-leave {
-  animation: fade-out 120ms ease-in;
+    animation: fade-out 120ms ease-in;
 }
 ```
 
@@ -2244,19 +2247,19 @@ Angular renderer.
 
 ```ts
 @Directive({
-  selector: '[appInvalidControl]',
-  host: {
-    '[attr.aria-invalid]': 'invalid()',
-    '[class.invalid]': 'invalid()',
-    '(blur)': 'markAsTouched()',
-  },
+    selector: '[appInvalidControl]',
+    host: {
+        '[attr.aria-invalid]': 'invalid()',
+        '[class.invalid]': 'invalid()',
+        '(blur)': 'markAsTouched()',
+    },
 })
 export class InvalidControlDirective {
-  readonly invalid = input(false);
+    readonly invalid = input(false);
 
-  protected markAsTouched(): void {
-    // ...
-  }
+    protected markAsTouched(): void {
+        // ...
+    }
 }
 ```
 
@@ -2266,16 +2269,16 @@ export class InvalidControlDirective {
 
 ```ts
 @Directive({
-  selector: '[appAutofocus]',
+    selector: '[appAutofocus]',
 })
 export class AutofocusDirective {
-  private readonly host = inject(ElementRef<HTMLElement>);
-  private readonly renderer = inject(Renderer2);
+    private readonly host = inject(ElementRef<HTMLElement>);
+    private readonly renderer = inject(Renderer2);
 
-  ngAfterViewInit(): void {
-    this.renderer.setAttribute(this.host.nativeElement, 'tabindex', '-1');
-    this.host.nativeElement.focus();
-  }
+    ngAfterViewInit(): void {
+        this.renderer.setAttribute(this.host.nativeElement, 'tabindex', '-1');
+        this.host.nativeElement.focus();
+    }
 }
 ```
 
@@ -2310,14 +2313,14 @@ API поддерживается, но для нового кода предпо
 
 ```ts
 @Directive({
-  selector: '[appBusy]',
-  host: {
-    '[attr.aria-busy]': 'busy()',
-    '[class.busy]': 'busy()',
-  },
+    selector: '[appBusy]',
+    host: {
+        '[attr.aria-busy]': 'busy()',
+        '[class.busy]': 'busy()',
+    },
 })
 export class BusyDirective {
-  readonly busy = input(false);
+    readonly busy = input(false);
 }
 ```
 
@@ -2392,31 +2395,31 @@ setTimeout(..., 0) и других tasks. В Angular это иногда пол�
 
 ```ts
 @Directive({
-  selector: '[appSelectOption]',
-  host: {
-    '(click)': 'onClick()',
-  },
+    selector: '[appSelectOption]',
+    host: {
+        '(click)': 'onClick()',
+    },
 })
 export class SelectOptionDirective {
-  private readonly selectState = inject(SelectState);
+    private readonly selectState = inject(SelectState);
 
-  protected onClick(): void {
-    this.selectState.selectOption('first');
-  }
+    protected onClick(): void {
+        this.selectState.selectOption('first');
+    }
 }
 
 @Directive({
-  selector: '[appCloseDropdown]',
-  host: {
-    '(click)': 'onClick()',
-  },
+    selector: '[appCloseDropdown]',
+    host: {
+        '(click)': 'onClick()',
+    },
 })
 export class CloseDropdownDirective {
-  private readonly selectState = inject(SelectState);
+    private readonly selectState = inject(SelectState);
 
-  protected onClick(): void {
-    this.selectState.closeIfSelected();
-  }
+    protected onClick(): void {
+        this.selectState.closeIfSelected();
+    }
 }
 ```
 
@@ -2425,19 +2428,19 @@ export class CloseDropdownDirective {
 
 ```ts
 @Directive({
-  selector: '[appCloseDropdown]',
-  host: {
-    '(click)': 'onClick()',
-  },
+    selector: '[appCloseDropdown]',
+    host: {
+        '(click)': 'onClick()',
+    },
 })
 export class CloseDropdownDirective {
-  private readonly selectState = inject(SelectState);
+    private readonly selectState = inject(SelectState);
 
-  protected onClick(): void {
-    queueMicrotask(() => {
-      this.selectState.closeIfSelected();
-    });
-  }
+    protected onClick(): void {
+        queueMicrotask(() => {
+            this.selectState.closeIfSelected();
+        });
+    }
 }
 ```
 
@@ -2447,11 +2450,11 @@ export class CloseDropdownDirective {
 console.log('start');
 
 queueMicrotask(() => {
-  console.log('microtask');
+    console.log('microtask');
 });
 
 setTimeout(() => {
-  console.log('timeout');
+    console.log('timeout');
 }, 0);
 
 console.log('end');
@@ -2484,11 +2487,11 @@ console.log('end');
 
 ```ts
 it('closes dropdown after click microtask', async () => {
-  directive.onClick();
+    directive.onClick();
 
-  await Promise.resolve();
+    await Promise.resolve();
 
-  expect(selectState.isOpen()).toBe(false);
+    expect(selectState.isOpen()).toBe(false);
 });
 ```
 
@@ -2496,11 +2499,11 @@ it('closes dropdown after click microtask', async () => {
 
 ```ts
 it('closes dropdown after click microtask', fakeAsync(() => {
-  directive.onClick();
+    directive.onClick();
 
-  flushMicrotasks();
+    flushMicrotasks();
 
-  expect(selectState.isOpen()).toBe(false);
+    expect(selectState.isOpen()).toBe(false);
 }));
 ```
 
@@ -2630,10 +2633,10 @@ Standalone component сам объявляет template dependencies через 
 
 ```ts
 export const routes: Routes = [
-  {
-    path: 'profile',
-    loadComponent: async () => (await import('./profile.component')).ProfileComponent,
-  },
+    {
+        path: 'profile',
+        loadComponent: async () => (await import('./profile.component')).ProfileComponent,
+    },
 ];
 ```
 
@@ -2665,19 +2668,19 @@ import {Component, Pipe, PipeTransform} from '@angular/core';
 
 @Pipe({name: 'sum'})
 export class SumPipe implements PipeTransform {
-  transform(values: readonly number[], multiplier = 1): number {
-    return values.reduce((sum, value) => sum + value, 0) * multiplier;
-  }
+    transform(values: readonly number[], multiplier = 1): number {
+        return values.reduce((sum, value) => sum + value, 0) * multiplier;
+    }
 }
 
 @Component({
-  selector: 'app-total',
-  imports: [SumPipe],
-  template: '{{ values | sum: multiplier }}',
+    selector: 'app-total',
+    imports: [SumPipe],
+    template: '{{ values | sum: multiplier }}',
 })
 export class Total {
-  values = [1, 2];
-  multiplier = 1;
+    values = [1, 2];
+    multiplier = 1;
 }
 ```
 
@@ -2710,18 +2713,18 @@ import {Component, Pipe, PipeTransform} from '@angular/core';
 
 @Pipe({name: 'itemCount', pure: false})
 export class ItemCountPipe implements PipeTransform {
-  transform(items: readonly string[]): number {
-    return items.length;
-  }
+    transform(items: readonly string[]): number {
+        return items.length;
+    }
 }
 
 @Component({
-  selector: 'app-count',
-  imports: [ItemCountPipe],
-  template: '{{ items | itemCount }}',
+    selector: 'app-count',
+    imports: [ItemCountPipe],
+    template: '{{ items | itemCount }}',
 })
 export class Count {
-  items = ['A'];
+    items = ['A'];
 }
 ```
 
@@ -2756,12 +2759,12 @@ import {Component, signal} from '@angular/core';
 import {Observable, of} from 'rxjs';
 
 @Component({
-  selector: 'app-result',
-  imports: [AsyncPipe],
-  template: '{{ result() | async }}',
+    selector: 'app-result',
+    imports: [AsyncPipe],
+    template: '{{ result() | async }}',
 })
 export class Result {
-  readonly result = signal<Observable<string>>(of('initial'));
+    readonly result = signal<Observable<string>>(of('initial'));
 }
 ```
 
@@ -2797,22 +2800,22 @@ import {Component, Pipe, PipeTransform} from '@angular/core';
 
 @Pipe({name: 'initials'})
 export class InitialsPipe implements PipeTransform {
-  transform(value: string | null | undefined): string {
-    return (value ?? '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .map((part) => Array.from(part)[0])
-      .join('');
-  }
+    transform(value: string | null | undefined): string {
+        return (value ?? '')
+            .split(/\s+/)
+            .filter(Boolean)
+            .map((part) => Array.from(part)[0])
+            .join('');
+    }
 }
 
 @Component({
-  selector: 'app-avatar',
-  imports: [InitialsPipe],
-  template: '{{ name | initials }}',
+    selector: 'app-avatar',
+    imports: [InitialsPipe],
+    template: '{{ name | initials }}',
 })
 export class Avatar {
-  name: string | null = 'Анна Иванова';
+    name: string | null = 'Анна Иванова';
 }
 ```
 
@@ -2911,7 +2914,10 @@ bootstrapApplication(AppComponent, appConfig).catch(reportError);
 
 ```ts
 export const appConfig: ApplicationConfig = {
-  providers: [provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor]))],
+    providers: [
+        provideRouter(routes),
+        provideHttpClient(withInterceptors([authInterceptor])),
+    ],
 };
 ```
 
@@ -2973,33 +2979,33 @@ blocking guards или hydration mismatch задерживают интерак�
 
 ```ts
 @Component({
-  selector: 'app-parent',
-  template: `
-    <app-counter
-      [count]="count()"
-      (increment)="count.set($event)"
-    />
-  `,
+    selector: 'app-parent',
+    template: `
+        <app-counter
+            [count]="count()"
+            (increment)="count.set($event)"
+        />
+    `,
 })
 export class ParentComponent {
-  readonly count = signal(0);
+    readonly count = signal(0);
 }
 
 @Component({
-  selector: 'app-counter',
-  template: `
-    <button
-      (click)="increment.emit(count() + 1)"
-      type="button"
-    >
-      +1
-    </button>
-  `,
-  changeDetection: ChangeDetectionStrategy.OnPush,
+    selector: 'app-counter',
+    template: `
+        <button
+            (click)="increment.emit(count() + 1)"
+            type="button"
+        >
+            +1
+        </button>
+    `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class CounterComponent {
-  readonly count = input.required<number>();
-  readonly increment = output<number>();
+    readonly count = input.required<number>();
+    readonly increment = output<number>();
 }
 ```
 
@@ -3007,7 +3013,7 @@ export class CounterComponent {
 
 ```ts
 export class QuantityComponent {
-  readonly value = model(0);
+    readonly value = model(0);
 }
 ```
 
@@ -3040,14 +3046,14 @@ Data Binding связывает template expression со свойством, а�
 ```html
 <h2>{{ user().name }}</h2>
 <button
-  [disabled]="saving()"
-  (click)="save()"
+    [disabled]="saving()"
+    (click)="save()"
 >
-  Сохранить
+    Сохранить
 </button>
 <div
-  [attr.aria-label]="label()"
-  [class.active]="active()"
+    [attr.aria-label]="label()"
+    [class.active]="active()"
 ></div>
 ```
 
@@ -3055,8 +3061,8 @@ Data Binding связывает template expression со свойством, а�
 
 ```html
 <app-editor
-  [document]="document()"
-  (saved)="handleSaved($event)"
+    [document]="document()"
+    (saved)="handleSaved($event)"
 />
 ```
 
@@ -3093,10 +3099,10 @@ readonly value = model("");
 ```html
 <h2>{{ title }}</h2>
 <button
-  [disabled]="isSaving"
-  (click)="save()"
+    [disabled]="isSaving"
+    (click)="save()"
 >
-  Сохранить
+    Сохранить
 </button>
 ```
 
@@ -3136,11 +3142,11 @@ readonly value = model("");
 
 ```ts
 export class SaveButtonComponent {
-  readonly saved = output<SaveResult>();
+    readonly saved = output<SaveResult>();
 
-  save(): void {
-    this.saved.emit({status: 'success'});
-  }
+    save(): void {
+        this.saved.emit({status: 'success'});
+    }
 }
 ```
 
@@ -3205,11 +3211,13 @@ Angular 19–22 поддерживает классические lifecycle hook
 
 ```ts
 export class SearchComponent {
-  private readonly destroyRef = inject(DestroyRef);
+    private readonly destroyRef = inject(DestroyRef);
 
-  constructor() {
-    this.search.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((query) => this.load(query));
-  }
+    constructor() {
+        this.search.valueChanges
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((query) => this.load(query));
+    }
 }
 ```
 
@@ -3346,15 +3354,17 @@ WebSocket, observer APIs и effects.
 
 ```ts
 export class LiveSearchComponent {
-  private readonly destroyRef = inject(DestroyRef);
+    private readonly destroyRef = inject(DestroyRef);
 
-  ngOnInit(): void {
-    this.form.valueChanges.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((value) => this.search(value));
+    ngOnInit(): void {
+        this.form.valueChanges
+            .pipe(takeUntilDestroyed(this.destroyRef))
+            .subscribe((value) => this.search(value));
 
-    const intervalId = window.setInterval(() => this.tick(), 1000);
+        const intervalId = window.setInterval(() => this.tick(), 1000);
 
-    this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
-  }
+        this.destroyRef.onDestroy(() => window.clearInterval(intervalId));
+    }
 }
 ```
 
@@ -3409,11 +3419,11 @@ Angular определить момент, когда может потребо�
 
 ```ts
 export class ClockComponent {
-  readonly time = signal(new Date());
+    readonly time = signal(new Date());
 
-  constructor() {
-    setInterval(() => this.time.set(new Date()), 1000);
-  }
+    constructor() {
+        setInterval(() => this.time.set(new Date()), 1000);
+    }
 }
 ```
 
@@ -3431,25 +3441,25 @@ export class ClockComponent {
 import {Component, ApplicationRef, NgZone} from '@angular/core';
 
 @Component({
-  selector: 'app-root',
-  template: `
-    <h1>Hello, {{ name }}!</h1>
-  `,
+    selector: 'app-root',
+    template: `
+        <h1>Hello, {{ name }}!</h1>
+    `,
 })
 export class AppComponent {
-  public name: string = null;
+    public name: string = null;
 
-  constructor(
-    private app: ApplicationRef,
-    private zone: NgZone,
-  ) {
-    this.zone.runOutsideAngular(() => {
-      setTimeout(() => {
-        this.name = window.prompt('What is your name?', 'Jake');
-        this.app.tick();
-      }, 5000);
-    });
-  }
+    constructor(
+        private app: ApplicationRef,
+        private zone: NgZone,
+    ) {
+        this.zone.runOutsideAngular(() => {
+            setTimeout(() => {
+                this.name = window.prompt('What is your name?', 'Jake');
+                this.app.tick();
+            }, 5000);
+        });
+    }
 }
 ```
 
@@ -3460,25 +3470,25 @@ import {Component, NgZone} from '@angular/core';
 import {SomeService} from './some.service';
 
 @Component({
-  selector: 'app-root',
-  template: `
-    <h1>Hello, {{ name }}!</h1>
-  `,
-  providers: [SomeService],
+    selector: 'app-root',
+    template: `
+        <h1>Hello, {{ name }}!</h1>
+    `,
+    providers: [SomeService],
 })
 export class AppComponent {
-  public name: string = null;
+    public name: string = null;
 
-  constructor(
-    private zone: NgZone,
-    private service: SomeService,
-  ) {
-    this.zone.runOutsideAngular(() => {
-      this.service.getName().then((name: string) => {
-        this.zone.run(() => (this.name = name));
-      });
-    });
-  }
+    constructor(
+        private zone: NgZone,
+        private service: SomeService,
+    ) {
+        this.zone.runOutsideAngular(() => {
+            this.service.getName().then((name: string) => {
+                this.zone.run(() => (this.name = name));
+            });
+        });
+    }
 }
 ```
 
@@ -3501,23 +3511,23 @@ this.app.tick();
 import {Component, NgZone, ChangeDetectorRef} from '@angular/core';
 
 @Component({
-  selector: 'app-root',
-  template: `
-    <h1>Hello, {{ name }}!</h1>
-  `,
+    selector: 'app-root',
+    template: `
+        <h1>Hello, {{ name }}!</h1>
+    `,
 })
 export class AppComponent {
-  public name: string = null;
+    public name: string = null;
 
-  constructor(
-    private zone: NgZone,
-    private ref: ChangeDetectorRef,
-  ) {
-    this.zone.runOutsideAngular(() => {
-      this.name = window.prompt('What is your name?', 'Jake');
-      this.ref.detectChanges();
-    });
-  }
+    constructor(
+        private zone: NgZone,
+        private ref: ChangeDetectorRef,
+    ) {
+        this.zone.runOutsideAngular(() => {
+            this.name = window.prompt('What is your name?', 'Jake');
+            this.ref.detectChanges();
+        });
+    }
 }
 ```
 
@@ -3547,10 +3557,10 @@ Angular поддерживает режимы `ViewEncapsulation`:
 
 ```ts
 @Component({
-  selector: 'app-player',
-  templateUrl: './player.component.html',
-  styleUrl: './player.component.css',
-  encapsulation: ViewEncapsulation.ShadowDom,
+    selector: 'app-player',
+    templateUrl: './player.component.html',
+    styleUrl: './player.component.css',
+    encapsulation: ViewEncapsulation.ShadowDom,
 })
 export class PlayerComponent {}
 ```
@@ -3637,11 +3647,11 @@ ViewEncapsulation управляет областью действия component
 
 ```css
 :host {
-  display: block;
+    display: block;
 }
 
 :host(.compact) {
-  --card-gap: 8px;
+    --card-gap: 8px;
 }
 ```
 
@@ -3785,9 +3795,9 @@ animate.enter / animate.leave.
 
 ```ts
 trigger('panel', [
-  state('collapsed', style({height: '0'})),
-  state('expanded', style({height: '*'})),
-  transition('collapsed <=> expanded', animate('200ms ease-out')),
+    state('collapsed', style({height: '0'})),
+    state('expanded', style({height: '*'})),
+    transition('collapsed <=> expanded', animate('200ms ease-out')),
 ]);
 ```
 
@@ -3843,8 +3853,8 @@ Provider в компоненте или route создает scoped instance, а
 ```ts
 @Injectable({providedIn: 'root'})
 export class SessionService {
-  private readonly userState = signal<User | null>(null);
-  readonly user = this.userState.asReadonly();
+    private readonly userState = signal<User | null>(null);
+    readonly user = this.userState.asReadonly();
 }
 ```
 
@@ -3869,13 +3879,13 @@ NgModule `providers` остается legacy-вариантом.
 ```ts
 @Injectable()
 export class AppErrorHandler implements ErrorHandler {
-  handleError(error: unknown): void {
-    reportError(error);
-  }
+    handleError(error: unknown): void {
+        reportError(error);
+    }
 }
 
 export const appConfig: ApplicationConfig = {
-  providers: [{provide: ErrorHandler, useClass: AppErrorHandler}],
+    providers: [{provide: ErrorHandler, useClass: AppErrorHandler}],
 };
 ```
 
@@ -3955,13 +3965,13 @@ Angular должен получить уведомление, что view мож
 
 ```ts
 @Component({
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: `
-    {{ user().name }}
-  `,
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: `
+        {{ user().name }}
+    `,
 })
 export class UserCardComponent {
-  readonly user = input.required<User>();
+    readonly user = input.required<User>();
 }
 ```
 
@@ -4121,12 +4131,12 @@ Signal — реактивный контейнер для значения. Angu
 
 ```ts
 export class CounterComponent {
-  readonly count = signal(0);
-  readonly doubled = computed(() => this.count() * 2);
+    readonly count = signal(0);
+    readonly doubled = computed(() => this.count() * 2);
 
-  increment(): void {
-    this.count.update((value) => value + 1);
-  }
+    increment(): void {
+        this.count.update((value) => value + 1);
+    }
 }
 ```
 
@@ -4145,9 +4155,9 @@ Inputs и queries также являются signals:
 
 ```ts
 export class SearchComponent {
-  readonly query = input('');
-  readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
-  readonly normalizedQuery = computed(() => this.query().trim().toLowerCase());
+    readonly query = input('');
+    readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
+    readonly normalizedQuery = computed(() => this.query().trim().toLowerCase());
 }
 ```
 
@@ -4175,26 +4185,26 @@ input() поддерживает required inputs, aliases и transforms. model()
 
 ```ts
 export class QuantityComponent {
-  readonly min = input(1);
-  readonly max = input.required<number>();
-  readonly changed = output<number>();
-  readonly value = model(1);
+    readonly min = input(1);
+    readonly max = input.required<number>();
+    readonly changed = output<number>();
+    readonly value = model(1);
 
-  increment(): void {
-    const nextValue = Math.min(this.value() + 1, this.max());
+    increment(): void {
+        const nextValue = Math.min(this.value() + 1, this.max());
 
-    this.value.set(nextValue);
-    this.changed.emit(nextValue);
-  }
+        this.value.set(nextValue);
+        this.changed.emit(nextValue);
+    }
 }
 ```
 
 ```html
 <app-quantity
-  [min]="1"
-  [max]="10"
-  [(value)]="quantity"
-  (changed)="saveQuantity($event)"
+    [max]="10"
+    [min]="1"
+    [(value)]="quantity"
+    (changed)="saveQuantity($event)"
 />
 ```
 
@@ -4441,9 +4451,9 @@ Subscription — результат `subscribe()`. Через него можн�
 
 ```ts
 const subscription = source$.subscribe({
-  next: (value) => this.handleValue(value),
-  error: (error) => this.handleError(error),
-  complete: () => this.finish(),
+    next: (value) => this.handleValue(value),
+    error: (error) => this.handleError(error),
+    complete: () => this.finish(),
 });
 
 subscription.unsubscribe();
@@ -4924,7 +4934,7 @@ zip объединяет emissions по порядковому номеру: п�
 
 ```ts
 zip(userIds$, permissions$).subscribe(([userId, permissions]) => {
-  // значения синхронизированы по позиции, а не по времени последнего изменения
+    // значения синхронизированы по позиции, а не по времени последнего изменения
 });
 ```
 
@@ -5061,8 +5071,8 @@ readonly loginForm = form(this.loginModel, (schema) => {
 
 ```html
 <input
-  type="email"
-  [formField]="loginForm.email"
+    type="email"
+    [formField]="loginForm.email"
 />
 ```
 
@@ -5235,10 +5245,10 @@ touched - control потерял focus после взаимодействия.
 
 ```ts
 const passwordsMatch: ValidatorFn = (control) => {
-  const password = control.get('password')?.value;
-  const confirmation = control.get('confirmation')?.value;
+    const password = control.get('password')?.value;
+    const confirmation = control.get('confirmation')?.value;
 
-  return password === confirmation ? null : {passwordsMismatch: true};
+    return password === confirmation ? null : {passwordsMismatch: true};
 };
 ```
 
@@ -5431,11 +5441,11 @@ Data-access слой инкапсулирует endpoints, DTO, mapping и trans
 
 ```ts
 export class UsersApi {
-  private readonly http = inject(HttpClient);
+    private readonly http = inject(HttpClient);
 
-  getById(id: string): Observable<User> {
-    return this.http.get<UserDto>(`/api/users/${id}`).pipe(map(mapUserDto));
-  }
+    getById(id: string): Observable<User> {
+        return this.http.get<UserDto>(`/api/users/${id}`).pipe(map(mapUserDto));
+    }
 }
 ```
 
@@ -5460,7 +5470,10 @@ OpenAPI может генерировать DTO/client, но generated layer о�
 
 ```ts
 type RemoteData<T> =
-  {status: 'idle'} | {status: 'loading'} | {status: 'success'; data: T} | {status: 'error'; error: string};
+    | {status: 'idle'}
+    | {status: 'loading'}
+    | {status: 'success'; data: T}
+    | {status: 'error'; error: string};
 ```
 
 Для signal-first чтения подходят `resource()`/`httpResource()`. Для RxJS — stream состояния через `switchMap`, `map`,
@@ -5487,22 +5500,22 @@ Interceptor — middleware для общих правил HTTP: auth headers, lo
 
 ```ts
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  const token = inject(AuthService).accessToken();
-  const isApiRequest = request.url.startsWith(environment.apiUrl);
+    const token = inject(AuthService).accessToken();
+    const isApiRequest = request.url.startsWith(environment.apiUrl);
 
-  if (token === null || !isApiRequest) {
-    return next(request);
-  }
+    if (token === null || !isApiRequest) {
+        return next(request);
+    }
 
-  return next(
-    request.clone({
-      setHeaders: {Authorization: `Bearer ${token}`},
-    }),
-  );
+    return next(
+        request.clone({
+            setHeaders: {Authorization: `Bearer ${token}`},
+        }),
+    );
 };
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))],
+    providers: [provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))],
 };
 ```
 
@@ -5532,10 +5545,10 @@ Retry применяют только для временных и безопа�
 
 ```ts
 request$.pipe(
-  retry({
-    count: 2,
-    delay: (_error, retryCount) => timer(retryCount * 500),
-  }),
+    retry({
+        count: 2,
+        delay: (_error, retryCount) => timer(retryCount * 500),
+    }),
 );
 ```
 
@@ -5558,7 +5571,7 @@ server, service worker mocking или proxy, не production interceptor.
 
 ```ts
 TestBed.configureTestingModule({
-  providers: [provideHttpClient(), provideHttpClientTesting()],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
 });
 
 const httpTesting = TestBed.inject(HttpTestingController);
@@ -5819,26 +5832,32 @@ Angular Router связывает URL с деревом активированн
 
 ```ts
 export const routes: Routes = [
-  {
-    path: '',
-    pathMatch: 'full',
-    redirectTo: 'home',
-  },
-  {
-    path: 'home',
-    loadComponent: async () => (await import('./home/home.component')).HomeComponent,
-  },
-  {
-    path: 'admin',
-    canMatch: [adminGuard],
-    providers: [AdminStore],
-    loadChildren: async () => (await import('./admin/admin.routes')).ADMIN_ROUTES,
-  },
-  {path: '**', component: NotFoundComponent},
+    {
+        path: '',
+        pathMatch: 'full',
+        redirectTo: 'home',
+    },
+    {
+        path: 'home',
+        loadComponent: async () => (await import('./home/home.component')).HomeComponent,
+    },
+    {
+        path: 'admin',
+        canMatch: [adminGuard],
+        providers: [AdminStore],
+        loadChildren: async () => (await import('./admin/admin.routes')).ADMIN_ROUTES,
+    },
+    {path: '**', component: NotFoundComponent},
 ];
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideRouter(routes, withComponentInputBinding(), withPreloading(PreloadAllModules))],
+    providers: [
+        provideRouter(
+            routes,
+            withComponentInputBinding(),
+            withPreloading(PreloadAllModules),
+        ),
+    ],
 };
 ```
 
@@ -5990,16 +6009,17 @@ Auxiliary routes используют named outlets для независимы�
 
 ```ts
 export const authGuard: CanActivateFn = (_route, state) => {
-  const auth = inject(AuthService);
+    const auth = inject(AuthService);
 
-  return auth.isAuthorized()
-    ? true
-    : inject(Router).createUrlTree(['/login'], {
-        queryParams: {returnUrl: state.url},
-      });
+    return auth.isAuthorized()
+        ? true
+        : inject(Router).createUrlTree(['/login'], {
+              queryParams: {returnUrl: state.url},
+          });
 };
 
-export const usersResolver: ResolveFn<ReadonlyArray<User>> = () => inject(UserApi).getUsers();
+export const usersResolver: ResolveFn<ReadonlyArray<User>> = () =>
+    inject(UserApi).getUsers();
 ```
 
 Guard должен вернуть `boolean`, `UrlTree`, `RedirectCommand`, Promise или Observable. Для redirect не нужно вызывать
@@ -6073,7 +6093,7 @@ Resolver полезен, если route нельзя корректно пока
 
 ```ts
 TestBed.configureTestingModule({
-  providers: [provideRouter(routes)],
+    providers: [provideRouter(routes)],
 });
 
 const harness = await RouterTestingHarness.create();
@@ -6132,14 +6152,15 @@ Lazy-loading откладывает загрузку кода feature до мо�
 
 ```ts
 export const routes: Routes = [
-  {
-    path: 'orders',
-    loadComponent: async () => (await import('./orders/orders.component')).OrdersComponent,
-  },
-  {
-    path: 'admin',
-    loadChildren: async () => (await import('./admin/admin.routes')).ADMIN_ROUTES,
-  },
+    {
+        path: 'orders',
+        loadComponent: async () =>
+            (await import('./orders/orders.component')).OrdersComponent,
+    },
+    {
+        path: 'admin',
+        loadChildren: async () => (await import('./admin/admin.routes')).ADMIN_ROUTES,
+    },
 ];
 ```
 
@@ -6166,21 +6187,21 @@ Lazy-loading не означает, что каждый маленький ко�
 
 ```ts
 export const userResolver: ResolveFn<User> = (route) => {
-  const userId = route.paramMap.get('id');
+    const userId = route.paramMap.get('id');
 
-  if (userId === null) {
-    return inject(Router).parseUrl('/users');
-  }
+    if (userId === null) {
+        return inject(Router).parseUrl('/users');
+    }
 
-  return inject(UsersApi).getById(userId);
+    return inject(UsersApi).getById(userId);
 };
 
 export const routes: Routes = [
-  {
-    path: 'users/:id',
-    component: UserPageComponent,
-    resolve: {user: userResolver},
-  },
+    {
+        path: 'users/:id',
+        component: UserPageComponent,
+        resolve: {user: userResolver},
+    },
 ];
 ```
 
@@ -6225,49 +6246,51 @@ import {Router} from '@angular/router';
 import {catchError, Observable, of, tap} from 'rxjs';
 
 interface LoginDto {
-  readonly email: string;
-  readonly password: string;
+    readonly email: string;
+    readonly password: string;
 }
 
 interface User {
-  readonly id: string;
-  readonly email: string;
-  readonly roles: readonly string[];
+    readonly id: string;
+    readonly email: string;
+    readonly roles: readonly string[];
 }
 
 @Injectable({providedIn: 'root'})
 export class AuthService {
-  private readonly http = inject(HttpClient);
-  private readonly router = inject(Router);
+    private readonly http = inject(HttpClient);
+    private readonly router = inject(Router);
 
-  private readonly userState = signal<User | null>(null);
-  readonly user = this.userState.asReadonly();
+    private readonly userState = signal<User | null>(null);
+    readonly user = this.userState.asReadonly();
 
-  readonly isAuthenticated = () => this.userState() !== null;
+    readonly isAuthenticated = () => this.userState() !== null;
 
-  login(dto: LoginDto): Observable<User> {
-    return this.http.post<User>('/api/auth/login', dto).pipe(tap((user) => this.userState.set(user)));
-  }
+    login(dto: LoginDto): Observable<User> {
+        return this.http
+            .post<User>('/api/auth/login', dto)
+            .pipe(tap((user) => this.userState.set(user)));
+    }
 
-  loadCurrentUser(): Observable<User | null> {
-    return this.http.get<User>('/api/auth/me').pipe(
-      tap((user) => this.userState.set(user)),
-      catchError(() => {
-        this.userState.set(null);
-        return of(null);
-      }),
-    );
-  }
+    loadCurrentUser(): Observable<User | null> {
+        return this.http.get<User>('/api/auth/me').pipe(
+            tap((user) => this.userState.set(user)),
+            catchError(() => {
+                this.userState.set(null);
+                return of(null);
+            }),
+        );
+    }
 
-  logout(): void {
-    this.http
-      .post('/api/auth/logout', {})
-      .pipe(catchError(() => of(null)))
-      .subscribe(() => {
-        this.userState.set(null);
-        void this.router.navigate(['/login']);
-      });
-  }
+    logout(): void {
+        this.http
+            .post('/api/auth/logout', {})
+            .pipe(catchError(() => of(null)))
+            .subscribe(() => {
+                this.userState.set(null);
+                void this.router.navigate(['/login']);
+            });
+    }
 }
 ```
 
@@ -6279,46 +6302,47 @@ import {ActivatedRoute, Router} from '@angular/router';
 import {AuthService} from './auth.service';
 
 @Component({
-  selector: 'app-login-page',
-  template: `
-    <form (ngSubmit)="submit()">
-      <input
-        name="email"
-        type="email"
-        autocomplete="email"
-      />
-      <input
-        name="password"
-        type="password"
-        autocomplete="current-password"
-      />
-      <button
-        [disabled]="isLoading()"
-        type="submit"
-      >
-        Login
-      </button>
-    </form>
-  `,
+    selector: 'app-login-page',
+    template: `
+        <form (ngSubmit)="submit()">
+            <input
+                name="email"
+                type="email"
+                autocomplete="email"
+            />
+            <input
+                name="password"
+                type="password"
+                autocomplete="current-password"
+            />
+            <button
+                [disabled]="isLoading()"
+                type="submit"
+            >
+                Login
+            </button>
+        </form>
+    `,
 })
 export class LoginPageComponent {
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
-  private readonly route = inject(ActivatedRoute);
+    private readonly auth = inject(AuthService);
+    private readonly router = inject(Router);
+    private readonly route = inject(ActivatedRoute);
 
-  readonly isLoading = signal(false);
+    readonly isLoading = signal(false);
 
-  submit(): void {
-    this.isLoading.set(true);
+    submit(): void {
+        this.isLoading.set(true);
 
-    this.auth.login({email: 'demo@example.com', password: 'password'}).subscribe({
-      next: () => {
-        const returnUrl = this.route.snapshot.queryParamMap.get('returnUrl') ?? '/';
-        void this.router.navigateByUrl(returnUrl);
-      },
-      error: () => this.isLoading.set(false),
-    });
-  }
+        this.auth.login({email: 'demo@example.com', password: 'password'}).subscribe({
+            next: () => {
+                const returnUrl =
+                    this.route.snapshot.queryParamMap.get('returnUrl') ?? '/';
+                void this.router.navigateByUrl(returnUrl);
+            },
+            error: () => this.isLoading.set(false),
+        });
+    }
 }
 ```
 
@@ -6331,24 +6355,24 @@ import {map} from 'rxjs';
 import {AuthService} from './auth.service';
 
 export const authGuard: CanActivateFn = (_route, state) => {
-  const auth = inject(AuthService);
-  const router = inject(Router);
+    const auth = inject(AuthService);
+    const router = inject(Router);
 
-  if (auth.isAuthenticated()) {
-    return true;
-  }
-
-  return auth.loadCurrentUser().pipe(
-    map((user) => {
-      if (user) {
+    if (auth.isAuthenticated()) {
         return true;
-      }
+    }
 
-      return router.createUrlTree(['/login'], {
-        queryParams: {returnUrl: state.url},
-      });
-    }),
-  );
+    return auth.loadCurrentUser().pipe(
+        map((user) => {
+            if (user) {
+                return true;
+            }
+
+            return router.createUrlTree(['/login'], {
+                queryParams: {returnUrl: state.url},
+            });
+        }),
+    );
 };
 ```
 
@@ -6359,15 +6383,17 @@ import {Routes} from '@angular/router';
 import {authGuard} from './auth.guard';
 
 export const routes: Routes = [
-  {
-    path: 'login',
-    loadComponent: () => import('./login-page.component').then((m) => m.LoginPageComponent),
-  },
-  {
-    path: 'account',
-    canActivate: [authGuard],
-    loadComponent: () => import('./account-page.component').then((m) => m.AccountPageComponent),
-  },
+    {
+        path: 'login',
+        loadComponent: () =>
+            import('./login-page.component').then((m) => m.LoginPageComponent),
+    },
+    {
+        path: 'account',
+        canActivate: [authGuard],
+        loadComponent: () =>
+            import('./account-page.component').then((m) => m.AccountPageComponent),
+    },
 ];
 ```
 
@@ -6378,22 +6404,22 @@ import {Component, inject} from '@angular/core';
 import {AuthService} from './auth.service';
 
 @Component({
-  selector: 'app-header',
-  template: `
-    <button
-      (click)="logout()"
-      type="button"
-    >
-      Logout
-    </button>
-  `,
+    selector: 'app-header',
+    template: `
+        <button
+            (click)="logout()"
+            type="button"
+        >
+            Logout
+        </button>
+    `,
 })
 export class HeaderComponent {
-  private readonly auth = inject(AuthService);
+    private readonly auth = inject(AuthService);
 
-  logout(): void {
-    this.auth.logout();
-  }
+    logout(): void {
+        this.auth.logout();
+    }
 }
 ```
 
@@ -6501,17 +6527,17 @@ type FeatureFlag = 'newCheckout';
 
 @Injectable({providedIn: 'root'})
 export class FeatureFlagsService {
-  private readonly flags = signal<Readonly<Record<FeatureFlag, boolean>>>({
-    newCheckout: false,
-  });
+    private readonly flags = signal<Readonly<Record<FeatureFlag, boolean>>>({
+        newCheckout: false,
+    });
 
-  public isEnabled(flag: FeatureFlag): boolean {
-    return this.flags()[flag];
-  }
+    public isEnabled(flag: FeatureFlag): boolean {
+        return this.flags()[flag];
+    }
 
-  public setFlags(flags: Readonly<Record<FeatureFlag, boolean>>): void {
-    this.flags.set(flags);
-  }
+    public setFlags(flags: Readonly<Record<FeatureFlag, boolean>>): void {
+        this.flags.set(flags);
+    }
 }
 ```
 
@@ -6537,9 +6563,11 @@ export class FeatureFlagsService {
 import {computed, inject} from '@angular/core';
 
 export class CheckoutComponent {
-  private readonly featureFlags = inject(FeatureFlagsService);
+    private readonly featureFlags = inject(FeatureFlagsService);
 
-  protected readonly isNewCheckoutEnabled = computed(() => this.featureFlags.isEnabled('newCheckout'));
+    protected readonly isNewCheckoutEnabled = computed(() =>
+        this.featureFlags.isEnabled('newCheckout'),
+    );
 }
 ```
 
@@ -6547,9 +6575,9 @@ export class CheckoutComponent {
 
 ```html
 @if (isNewCheckoutEnabled()) {
-<app-new-checkout />
+    <app-new-checkout />
 } @else {
-<app-checkout />
+    <app-checkout />
 }
 ```
 
@@ -6575,7 +6603,8 @@ export class CheckoutComponent {
 import {inject} from '@angular/core';
 import {CanMatchFn} from '@angular/router';
 
-export const newCheckoutGuard: CanMatchFn = () => inject(FeatureFlagsService).isEnabled('newCheckout');
+export const newCheckoutGuard: CanMatchFn = () =>
+    inject(FeatureFlagsService).isEnabled('newCheckout');
 ```
 
 Flags config должен быть загружен до первой навигации или guard должен дождаться его асинхронно. Этот guard управляет
@@ -7011,10 +7040,12 @@ import {inject} from '@angular/core';
 import {DomSanitizer} from '@angular/platform-browser';
 
 export class ArticleComponent {
-  private readonly sanitizer = inject(DomSanitizer);
+    private readonly sanitizer = inject(DomSanitizer);
 
-  // Плохо: нельзя доверять HTML, который пришел от пользователя или внешнего API.
-  readonly trustedHtml = this.sanitizer.bypassSecurityTrustHtml(this.articleFromApi.html);
+    // Плохо: нельзя доверять HTML, который пришел от пользователя или внешнего API.
+    readonly trustedHtml = this.sanitizer.bypassSecurityTrustHtml(
+        this.articleFromApi.html,
+    );
 }
 ```
 
@@ -7036,12 +7067,12 @@ this.sanitizer.bypassSecurityTrustHtml(comment);
 
 ```js
 fetch('/api/change-email', {
-  method: 'POST',
-  headers: {
-    'X-XSRF-TOKEN': getCookie('XSRF-TOKEN'),
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({email: 'attacker@example.com'}),
+    method: 'POST',
+    headers: {
+        'X-XSRF-TOKEN': getCookie('XSRF-TOKEN'),
+        'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({email: 'attacker@example.com'}),
 });
 ```
 
@@ -7120,14 +7151,14 @@ Token должен быть случайным, достаточно длинн�
 
 ```ts
 app.get('/api/csrf', (request, response) => {
-  const token = crypto.randomUUID();
+    const token = crypto.randomUUID();
 
-  request.session.csrfToken = token;
-  response.cookie('XSRF-TOKEN', token, {
-    sameSite: 'lax',
-    secure: true,
-  });
-  response.sendStatus(204);
+    request.session.csrfToken = token;
+    response.cookie('XSRF-TOKEN', token, {
+        sameSite: 'lax',
+        secure: true,
+    });
+    response.sendStatus(204);
 });
 ```
 
@@ -7156,14 +7187,14 @@ Angular `HttpClient` умеет читать CSRF-token из cookie и отпр�
 import {provideHttpClient, withXsrfConfiguration} from '@angular/common/http';
 
 export const appConfig = {
-  providers: [
-    provideHttpClient(
-      withXsrfConfiguration({
-        cookieName: 'XSRF-TOKEN',
-        headerName: 'X-XSRF-TOKEN',
-      }),
-    ),
-  ],
+    providers: [
+        provideHttpClient(
+            withXsrfConfiguration({
+                cookieName: 'XSRF-TOKEN',
+                headerName: 'X-XSRF-TOKEN',
+            }),
+        ),
+    ],
 };
 ```
 
@@ -7225,9 +7256,11 @@ Content-Security-Policy: default-src 'self'; script-src 'self'
 
 ```ts
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  const token = inject(AuthService).accessToken();
+    const token = inject(AuthService).accessToken();
 
-  return next(token ? request.clone({setHeaders: {Authorization: `Bearer ${token}`}}) : request);
+    return next(
+        token ? request.clone({setHeaders: {Authorization: `Bearer ${token}`}}) : request,
+    );
 };
 ```
 
@@ -7306,14 +7339,14 @@ GET /api/users/123
 
 ```ts
 app.get('/api/users/:id', requireAuth, async (request, response) => {
-  const requestedUserId = request.params.id;
+    const requestedUserId = request.params.id;
 
-  if (request.user.id !== requestedUserId && !request.user.roles.includes('admin')) {
-    response.sendStatus(403);
-    return;
-  }
+    if (request.user.id !== requestedUserId && !request.user.roles.includes('admin')) {
+        response.sendStatus(403);
+        return;
+    }
 
-  response.json(await usersService.findPublicProfile(requestedUserId));
+    response.json(await usersService.findPublicProfile(requestedUserId));
 });
 ```
 
@@ -7347,8 +7380,8 @@ credentials.
 
 ```ts
 app.enableCors({
-  origin: ['https://app.example.com'],
-  credentials: true,
+    origin: ['https://app.example.com'],
+    credentials: true,
 });
 ```
 
@@ -7385,7 +7418,7 @@ const user = await db.query('SELECT * FROM users WHERE email = $1', [email]);
 
 ```ts
 const user = await prisma.user.findUnique({
-  where: {email},
+    where: {email},
 });
 ```
 
@@ -7781,7 +7814,7 @@ import {ApplicationConfig} from '@angular/core';
 import {provideClientHydration, withEventReplay} from '@angular/platform-browser';
 
 export const appConfig: ApplicationConfig = {
-  providers: [provideClientHydration(withEventReplay())],
+    providers: [provideClientHydration(withEventReplay())],
 };
 ```
 
@@ -7792,7 +7825,7 @@ import {provideServerRendering} from '@angular/ssr';
 import {appConfig} from './app.config';
 
 const serverConfig: ApplicationConfig = {
-  providers: [provideServerRendering()],
+    providers: [provideServerRendering()],
 };
 
 export const config = mergeApplicationConfig(appConfig, serverConfig);
@@ -8446,21 +8479,22 @@ import {TestBed} from '@angular/core/testing';
 import {expect, it} from 'vitest';
 
 @Component({
-  selector: 'app-switch',
-  template: '<button [attr.aria-pressed]="active()" (click)="active.set(!active())">Filter</button>',
+    selector: 'app-switch',
+    template:
+        '<button [attr.aria-pressed]="active()" (click)="active.set(!active())">Filter</button>',
 })
 class FilterSwitch {
-  readonly active = signal(false);
+    readonly active = signal(false);
 }
 
 it('toggles the accessible pressed state', async () => {
-  const fixture = TestBed.createComponent(FilterSwitch);
-  await fixture.whenStable();
-  const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
-  expect(button.getAttribute('aria-pressed')).toBe('false');
-  button.click();
-  await fixture.whenStable();
-  expect(button.getAttribute('aria-pressed')).toBe('true');
+    const fixture = TestBed.createComponent(FilterSwitch);
+    await fixture.whenStable();
+    const button = fixture.nativeElement.querySelector('button') as HTMLButtonElement;
+    expect(button.getAttribute('aria-pressed')).toBe('false');
+    button.click();
+    await fixture.whenStable();
+    expect(button.getAttribute('aria-pressed')).toBe('true');
 });
 ```
 
@@ -8494,7 +8528,10 @@ input и взаимодействие с HTTP или storage через конт
 
 ```ts
 import {HttpClient, provideHttpClient} from '@angular/common/http';
-import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {
+    HttpTestingController,
+    provideHttpClientTesting,
+} from '@angular/common/http/testing';
 import {Injectable, inject} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {firstValueFrom, map} from 'rxjs';
@@ -8502,23 +8539,25 @@ import {expect, it} from 'vitest';
 
 @Injectable()
 class UserNameService {
-  private readonly http = inject(HttpClient);
+    private readonly http = inject(HttpClient);
 
-  name() {
-    return this.http.get<{fullName: string}>('/api/user').pipe(map((dto) => dto.fullName));
-  }
+    name() {
+        return this.http
+            .get<{fullName: string}>('/api/user')
+            .pipe(map((dto) => dto.fullName));
+    }
 }
 
 it('maps the backend response', async () => {
-  TestBed.configureTestingModule({
-    providers: [UserNameService, provideHttpClient(), provideHttpClientTesting()],
-  });
-  const http = TestBed.inject(HttpTestingController);
-  const name = firstValueFrom(TestBed.inject(UserNameService).name());
-  const request = http.expectOne({method: 'GET', url: '/api/user'});
-  request.flush({fullName: 'Alex'});
-  expect(await name).toBe('Alex');
-  http.verify();
+    TestBed.configureTestingModule({
+        providers: [UserNameService, provideHttpClient(), provideHttpClientTesting()],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const name = firstValueFrom(TestBed.inject(UserNameService).name());
+    const request = http.expectOne({method: 'GET', url: '/api/user'});
+    request.flush({fullName: 'Alex'});
+    expect(await name).toBe('Alex');
+    http.verify();
 });
 ```
 
@@ -8647,27 +8686,27 @@ import {expect, it} from 'vitest';
 
 @Injectable()
 class UserApi {
-  name() {
-    return 'Real service';
-  }
+    name() {
+        return 'Real service';
+    }
 }
 
 @Component({
-  selector: 'app-user',
-  providers: [UserApi],
-  template: '<p>{{ api.name() }}</p>',
+    selector: 'app-user',
+    providers: [UserApi],
+    template: '<p>{{ api.name() }}</p>',
 })
 class UserCard {
-  readonly api = inject(UserApi);
+    readonly api = inject(UserApi);
 }
 
 it('overrides the component-local provider', async () => {
-  TestBed.overrideComponent(UserCard, {
-    set: {providers: [{provide: UserApi, useValue: {name: () => 'Alex'}}]},
-  });
-  const fixture = TestBed.createComponent(UserCard);
-  await fixture.whenStable();
-  expect(fixture.nativeElement.textContent).toContain('Alex');
+    TestBed.overrideComponent(UserCard, {
+        set: {providers: [{provide: UserApi, useValue: {name: () => 'Alex'}}]},
+    });
+    const fixture = TestBed.createComponent(UserCard);
+    await fixture.whenStable();
+    expect(fixture.nativeElement.textContent).toContain('Alex');
 });
 ```
 
@@ -8697,18 +8736,18 @@ selector, inputs и outputs.
 
 ```ts
 it('renders the input and emits selection', () => {
-  const fixture = TestBed.createComponent(UserCardComponent);
-  const selected: string[] = [];
+    const fixture = TestBed.createComponent(UserCardComponent);
+    const selected: string[] = [];
 
-  fixture.componentRef.setInput('name', 'Alex');
-  fixture.componentInstance.selected.subscribe((id) => selected.push(id));
-  fixture.detectChanges();
+    fixture.componentRef.setInput('name', 'Alex');
+    fixture.componentInstance.selected.subscribe((id) => selected.push(id));
+    fixture.detectChanges();
 
-  expect(fixture.nativeElement.textContent).toContain('Alex');
+    expect(fixture.nativeElement.textContent).toContain('Alex');
 
-  fixture.nativeElement.querySelector('button').click();
+    fixture.nativeElement.querySelector('button').click();
 
-  expect(selected).toEqual(['user-1']);
+    expect(selected).toEqual(['user-1']);
 });
 ```
 
@@ -9047,39 +9086,39 @@ ngIf здесь использован как legacy structural syntax, кото
 
 ```ts
 @Directive({
-  selector: '[appItem]',
+    selector: '[appItem]',
 })
 export class ItemDirective {}
 
 @Component({
-  selector: 'app-panel',
-  template: `
-    <p>Найдено: {{ items?.length ?? 0 }}</p>
-    <ng-content />
-  `,
+    selector: 'app-panel',
+    template: `
+        <p>Найдено: {{ items?.length ?? 0 }}</p>
+        <ng-content />
+    `,
 })
 export class PanelComponent {
-  protected items: QueryList<ItemDirective> | null = null;
+    protected items: QueryList<ItemDirective> | null = null;
 
-  @ContentChildren(ItemDirective)
-  set projectedItems(items: QueryList<ItemDirective>) {
-    this.items = items;
-  }
+    @ContentChildren(ItemDirective)
+    set projectedItems(items: QueryList<ItemDirective>) {
+        this.items = items;
+    }
 }
 ```
 
 ```html
 <app-panel>
-  <span appItem>А</span>
-  <span
-    *ngIf="false"
-    appItem
-  >
-    Б
-  </span>
-  <ng-template>
-    <span appItem>В</span>
-  </ng-template>
+    <span appItem>А</span>
+    <span
+        *ngIf="false"
+        appItem
+    >
+        Б
+    </span>
+    <ng-template>
+        <span appItem>В</span>
+    </ng-template>
 </app-panel>
 ```
 
@@ -9167,25 +9206,31 @@ src/app/
 
 ```ts
 export const routes: Routes = [
-  {
-    path: 'employees',
-    loadChildren: async () => (await import('./employees/employees.routes')).EMPLOYEES_ROUTES,
-  },
-  {
-    path: 'administration',
-    loadChildren: async () => (await import('./administration/administration.routes')).ADMINISTRATION_ROUTES,
-  },
+    {
+        path: 'employees',
+        loadChildren: async () =>
+            (await import('./employees/employees.routes')).EMPLOYEES_ROUTES,
+    },
+    {
+        path: 'administration',
+        loadChildren: async () =>
+            (await import('./administration/administration.routes'))
+                .ADMINISTRATION_ROUTES,
+    },
 ];
 
 export const EMPLOYEES_ROUTES: Routes = [
-  {
-    path: '',
-    loadComponent: async () => (await import('./list/employees-list.component')).EmployeesListComponent,
-  },
-  {
-    path: ':id',
-    loadComponent: async () => (await import('./details/employee-details.component')).EmployeeDetailsComponent,
-  },
+    {
+        path: '',
+        loadComponent: async () =>
+            (await import('./list/employees-list.component')).EmployeesListComponent,
+    },
+    {
+        path: ':id',
+        loadComponent: async () =>
+            (await import('./details/employee-details.component'))
+                .EmployeeDetailsComponent,
+    },
 ];
 ```
 
@@ -9220,11 +9265,11 @@ core — application-wide infrastructure и bootstrap concerns:
 
 ```ts
 export const appConfig: ApplicationConfig = {
-  providers: [
-    provideHttpClient(withInterceptors([authInterceptor, telemetryInterceptor])),
-    {provide: ErrorHandler, useClass: AppErrorHandler},
-    provideRuntimeConfig(),
-  ],
+    providers: [
+        provideHttpClient(withInterceptors([authInterceptor, telemetryInterceptor])),
+        {provide: ErrorHandler, useClass: AppErrorHandler},
+        provideRuntimeConfig(),
+    ],
 };
 ```
 
@@ -9367,24 +9412,32 @@ libs/
 
 ```ts
 @Component({
-  providers: [FeatureStore],
-  templateUrl: './feature.component.html',
+    providers: [FeatureStore],
+    templateUrl: './feature.component.html',
 })
 export class FeatureComponent {
-  protected readonly store = inject(FeatureStore);
+    protected readonly store = inject(FeatureStore);
 }
 ```
 
 ```ts
 export const PARENT_ROUTES: Routes = [
-  {
-    path: '',
-    providers: [ParentFeatureStore],
-    children: [
-      {path: '', loadComponent: () => import('./list/list.component').then((m) => m.ListComponent)},
-      {path: ':id', loadComponent: () => import('./details/details.component').then((m) => m.DetailsComponent)},
-    ],
-  },
+    {
+        path: '',
+        providers: [ParentFeatureStore],
+        children: [
+            {
+                path: '',
+                loadComponent: () =>
+                    import('./list/list.component').then((m) => m.ListComponent),
+            },
+            {
+                path: ':id',
+                loadComponent: () =>
+                    import('./details/details.component').then((m) => m.DetailsComponent),
+            },
+        ],
+    },
 ];
 ```
 
@@ -9691,20 +9744,22 @@ repositories находятся в data-access libraries соответству�
 
 ```ts
 export const REVIEW_ROUTES: Routes = [
-  {
-    path: '',
-    providers: [SelectedReviewStore],
-    children: [
-      {
-        path: 'proposals',
-        loadChildren: async () => (await import('./proposals.routes')).PROPOSALS_ROUTES,
-      },
-      {
-        path: 'statistics',
-        loadChildren: async () => (await import('./statistics.routes')).STATISTICS_ROUTES,
-      },
-    ],
-  },
+    {
+        path: '',
+        providers: [SelectedReviewStore],
+        children: [
+            {
+                path: 'proposals',
+                loadChildren: async () =>
+                    (await import('./proposals.routes')).PROPOSALS_ROUTES,
+            },
+            {
+                path: 'statistics',
+                loadChildren: async () =>
+                    (await import('./statistics.routes')).STATISTICS_ROUTES,
+            },
+        ],
+    },
 ];
 ```
 
@@ -9878,7 +9933,7 @@ factory:
 
 ```ts
 export const provideUiConfig = (config: UiConfig): EnvironmentProviders =>
-  makeEnvironmentProviders([{provide: UI_CONFIG, useValue: config}]);
+    makeEnvironmentProviders([{provide: UI_CONFIG, useValue: config}]);
 ```
 
 Defaults должны быть явными, config — readonly, а локальный input может переопределять глобальное значение. Не следует
@@ -10006,7 +10061,7 @@ globalThis.__MY_LIBRARY_READY__ = true;
 
 ```ts
 export function sum(a: number, b: number): number {
-  return a + b;
+    return a + b;
 }
 
 export const DEFAULT_SIZE = 16;
@@ -10034,8 +10089,8 @@ export const DEFAULT_SIZE = 16;
 
 ```json
 {
-  "name": "my-library",
-  "sideEffects": false
+    "name": "my-library",
+    "sideEffects": false
 }
 ```
 
@@ -10138,11 +10193,11 @@ CSS import.
 import './polyfill';
 
 interface Array<T> {
-  first(): T | undefined;
+    first(): T | undefined;
 }
 
 Array.prototype.first = function <T>(this: T[]): T | undefined {
-  return this[0];
+    return this[0];
 };
 ```
 
@@ -10168,8 +10223,8 @@ Array.prototype.first = function <T>(this: T[]): T | undefined {
 
 ```json
 {
-  "name": "my-library",
-  "sideEffects": ["./src/polyfills.ts", "./src/register-custom-elements.ts", "**/*.css"]
+    "name": "my-library",
+    "sideEffects": ["./src/polyfills.ts", "./src/register-custom-elements.ts", "**/*.css"]
 }
 ```
 
@@ -10197,7 +10252,7 @@ CSS import нужен не ради JavaScript export, а ради самого 
 
 ```json
 {
-  "sideEffects": ["**/*.css", "**/*.scss"]
+    "sideEffects": ["**/*.css", "**/*.scss"]
 }
 ```
 
@@ -10222,19 +10277,19 @@ Pure package экспортирует функции или значения и 
 
 ```ts filename="src/math.ts"
 export function add(a: number, b: number): number {
-  return a + b;
+    return a + b;
 }
 
 export function multiply(a: number, b: number): number {
-  return a * b;
+    return a * b;
 }
 ```
 
 ```json
 {
-  "name": "date-utils",
-  "type": "module",
-  "sideEffects": false
+    "name": "date-utils",
+    "type": "module",
+    "sideEffects": false
 }
 ```
 
@@ -10267,8 +10322,8 @@ export {Input} from './input';
 
 ```json
 {
-  "name": "ui-kit",
-  "sideEffects": ["**/*.css"]
+    "name": "ui-kit",
+    "sideEffects": ["**/*.css"]
 }
 ```
 
@@ -10324,13 +10379,13 @@ globalThis.__MY_LIBRARY_READY__ = true;
 
 ```ts
 export function provideFeature(options: FeatureOptions): Provider[] {
-  return [
-    {
-      provide: FEATURE_OPTIONS,
-      useValue: options,
-    },
-    FeatureService,
-  ];
+    return [
+        {
+            provide: FEATURE_OPTIONS,
+            useValue: options,
+        },
+        FeatureService,
+    ];
 }
 ```
 
@@ -10364,13 +10419,13 @@ export {AnalyticsService};
 
 ```ts
 export function provideAnalytics(config: AnalyticsConfig): Provider[] {
-  return [
-    {
-      provide: ANALYTICS_CONFIG,
-      useValue: config,
-    },
-    AnalyticsService,
-  ];
+    return [
+        {
+            provide: ANALYTICS_CONFIG,
+            useValue: config,
+        },
+        AnalyticsService,
+    ];
 }
 ```
 
@@ -11106,7 +11161,7 @@ setInput. Чтобы связать внешний ресурс с экземп�
 
 ```ts
 function observeLifetime(ref: ComponentRef<unknown>, release: () => void): void {
-  ref.onDestroy(release);
+    ref.onDestroy(release);
 }
 ```
 
@@ -11137,15 +11192,15 @@ function observeLifetime(ref: ComponentRef<unknown>, release: () => void): void 
 import {Component, Type, ViewContainerRef, viewChild} from '@angular/core';
 
 @Component({
-  selector: 'app-dynamic-slot',
-  template: '<ng-template #slot />',
+    selector: 'app-dynamic-slot',
+    template: '<ng-template #slot />',
 })
 class DynamicSlot {
-  readonly slot = viewChild.required('slot', {read: ViewContainerRef});
+    readonly slot = viewChild.required('slot', {read: ViewContainerRef});
 
-  mount<T>(type: Type<T>) {
-    return this.slot().createComponent(type);
-  }
+    mount<T>(type: Type<T>) {
+        return this.slot().createComponent(type);
+    }
 }
 ```
 
@@ -11179,17 +11234,17 @@ NgComponentOutlet; для статически известного лениво
 
 ```ts
 @Component({
-  selector: 'app-movie-widget',
-  template: '{{movieId()}}',
+    selector: 'app-movie-widget',
+    template: '{{movieId()}}',
 })
 class MovieWidget {
-  readonly movieId = input.required<string>({alias: 'movie-id'});
+    readonly movieId = input.required<string>({alias: 'movie-id'});
 }
 
 function mountMovie(container: ViewContainerRef, id: string) {
-  const ref = container.createComponent(MovieWidget);
-  ref.setInput('movie-id', id);
-  return ref;
+    const ref = container.createComponent(MovieWidget);
+    ref.setInput('movie-id', id);
+    return ref;
 }
 ```
 
@@ -11224,18 +11279,18 @@ detection (в том числе OnPush) и подготавливает изме
 
 ```ts
 @Component({
-  selector: 'app-ticket-count',
-  changeDetection: ChangeDetectionStrategy.OnPush,
-  template: '{{quantity()}}',
+    selector: 'app-ticket-count',
+    changeDetection: ChangeDetectionStrategy.OnPush,
+    template: '{{quantity()}}',
 })
 class TicketCount {
-  readonly quantity = input(0, {transform: numberAttribute});
+    readonly quantity = input(0, {transform: numberAttribute});
 }
 
 function mountCount(container: ViewContainerRef) {
-  const ref = container.createComponent(TicketCount);
-  ref.setInput('quantity', '3');
-  return ref;
+    const ref = container.createComponent(TicketCount);
+    ref.setInput('quantity', '3');
+    return ref;
 }
 ```
 
@@ -11269,12 +11324,12 @@ input. См. [ComponentRef.setInput](https://angular.dev/api/core/ComponentRef#s
 ```ts
 @Component({selector: 'app-seat-picker', template: ''})
 class SeatPicker {
-  readonly chosen = output<string>({alias: 'selected'});
+    readonly chosen = output<string>({alias: 'selected'});
 }
 
 function listenToSeat(ref: ComponentRef<SeatPicker>, choose: (seat: string) => void) {
-  const subscription = ref.instance.chosen.subscribe(choose);
-  return () => subscription.unsubscribe();
+    const subscription = ref.instance.chosen.subscribe(choose);
+    return () => subscription.unsubscribe();
 }
 ```
 
@@ -11309,27 +11364,27 @@ view, subscriptions и ссылки на данные, что приводит �
 
 ```ts
 class RemoteSlot {
-  private generation = 0;
-  private ref?: ComponentRef<unknown>;
+    private generation = 0;
+    private ref?: ComponentRef<unknown>;
 
-  constructor(
-    private readonly container: ViewContainerRef,
-    private readonly destroyRef: DestroyRef,
-  ) {}
+    constructor(
+        private readonly container: ViewContainerRef,
+        private readonly destroyRef: DestroyRef,
+    ) {}
 
-  async load(type: Promise<Type<unknown>>) {
-    const generation = ++this.generation;
-    const widget = await type;
+    async load(type: Promise<Type<unknown>>) {
+        const generation = ++this.generation;
+        const widget = await type;
 
-    if (this.destroyRef.destroyed || generation !== this.generation) return;
+        if (this.destroyRef.destroyed || generation !== this.generation) return;
 
-    this.ref?.destroy();
-    const ref = this.container.createComponent(widget);
-    this.ref = ref;
-    ref.onDestroy(() => {
-      if (this.ref === ref) this.ref = undefined;
-    });
-  }
+        this.ref?.destroy();
+        const ref = this.container.createComponent(widget);
+        this.ref = ref;
+        ref.onDestroy(() => {
+            if (this.ref === ref) this.ref = undefined;
+        });
+    }
 }
 ```
 
@@ -11363,8 +11418,8 @@ view из контейнера, позволяя позже вставить е�
 
 ```ts
 function discardDetachedView(container: ViewContainerRef, index: number): void {
-  const view = container.detach(index);
-  view?.destroy();
+    const view = container.detach(index);
+    view?.destroy();
 }
 ```
 
@@ -11404,16 +11459,16 @@ strictTemplates диагностирует прямое чтение required qu
 
 ```ts
 @Component({
-  selector: 'app-conditional-slot',
-  template: '@if (visible()) { <ng-template #slot /> }',
+    selector: 'app-conditional-slot',
+    template: '@if (visible()) { <ng-template #slot /> }',
 })
 class ConditionalSlot {
-  readonly visible = signal(false);
-  readonly slot = viewChild('slot', {read: ViewContainerRef});
+    readonly visible = signal(false);
+    readonly slot = viewChild('slot', {read: ViewContainerRef});
 
-  mount<T>(type: Type<T>) {
-    return this.slot()?.createComponent(type);
-  }
+    mount<T>(type: Type<T>) {
+        return this.slot()?.createComponent(type);
+    }
 }
 ```
 
@@ -11444,8 +11499,11 @@ Getter переносит момент получения контейнера �
 виджет настраивается еще в constructor или точка размещения может исчезать, например при переключении вкладки.
 
 ```ts
-function mountIfPresent<T>(getContainer: () => ViewContainerRef | undefined, type: Type<T>) {
-  return getContainer()?.createComponent(type);
+function mountIfPresent<T>(
+    getContainer: () => ViewContainerRef | undefined,
+    type: Type<T>,
+) {
+    return getContainer()?.createComponent(type);
 }
 ```
 
@@ -13115,21 +13173,21 @@ export interface My {}
 
 // my-impl.ts
 export class MyImp implements My {
-  public field: string;
+    public field: string;
 
-  public myMethod(): void {
-    // ...
-  }
+    public myMethod(): void {
+        // ...
+    }
 
-  private myProtectedMethod(): Date {
-    return new Date();
-  }
+    private myProtectedMethod(): Date {
+        return new Date();
+    }
 
-  private myPrivateMethod(): MyClassImpl {
-    // ...
+    private myPrivateMethod(): MyClassImpl {
+        // ...
 
-    return this;
-  }
+        return this;
+    }
 }
 ```
 
@@ -13232,7 +13290,7 @@ workspace configuration.
 
 ```ts
 TestBed.configureTestingModule({
-  providers: [{provide: UserApi, useValue: userApiStub}],
+    providers: [{provide: UserApi, useValue: userApiStub}],
 });
 
 const fixture = TestBed.createComponent(UserCardComponent);
@@ -13269,17 +13327,17 @@ fallback, риски stale data и то, что Service Worker не заменя
 
 ```json
 {
-  "dataGroups": [
-    {
-      "name": "api",
-      "urls": ["/api/**"],
-      "cacheConfig": {
-        "strategy": "freshness",
-        "maxAge": "5m",
-        "timeout": "3s"
-      }
-    }
-  ]
+    "dataGroups": [
+        {
+            "name": "api",
+            "urls": ["/api/**"],
+            "cacheConfig": {
+                "strategy": "freshness",
+                "maxAge": "5m",
+                "timeout": "3s"
+            }
+        }
+    ]
 }
 ```
 

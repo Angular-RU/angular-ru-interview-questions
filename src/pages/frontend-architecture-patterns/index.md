@@ -76,50 +76,50 @@ presentational component получает `input()` и отдает событи
 
 ```tsx filename="OrdersPage.tsx"
 function OrdersPage() {
-  const {orders, cancelOrder} = useOrders();
+    const {orders, cancelOrder} = useOrders();
 
-  return (
-    <OrdersList
-      orders={orders}
-      onCancel={cancelOrder}
-    />
-  );
+    return (
+        <OrdersList
+            orders={orders}
+            onCancel={cancelOrder}
+        />
+    );
 }
 ```
 
 ```ts filename="orders-list.component.ts"
 @Component({
-  selector: 'app-orders-list',
-  template: `
-    @for (order of orders(); track order.id) {
-      <button
-        (click)="cancel.emit(order.id)"
-        type="button"
-      >
-        {{ order.number }}
-      </button>
-    }
-  `,
+    selector: 'app-orders-list',
+    template: `
+        @for (order of orders(); track order.id) {
+            <button
+                (click)="cancel.emit(order.id)"
+                type="button"
+            >
+                {{ order.number }}
+            </button>
+        }
+    `,
 })
 export class OrdersListComponent {
-  readonly orders = input.required<ReadonlyArray<Order>>();
-  readonly cancel = output<string>();
+    readonly orders = input.required<ReadonlyArray<Order>>();
+    readonly cancel = output<string>();
 }
 ```
 
 ```ts filename="orders-page.component.ts"
 @Component({
-  imports: [OrdersListComponent],
-  template: `
-    <app-orders-list
-      [orders]="orders()"
-      (cancel)="ordersFacade.cancel($event)"
-    />
-  `,
+    imports: [OrdersListComponent],
+    template: `
+        <app-orders-list
+            [orders]="orders()"
+            (cancel)="ordersFacade.cancel($event)"
+        />
+    `,
 })
 export class OrdersPageComponent {
-  protected readonly ordersFacade = inject(OrdersFacade);
-  protected readonly orders = this.ordersFacade.orders;
+    protected readonly ordersFacade = inject(OrdersFacade);
+    protected readonly orders = this.ordersFacade.orders;
 }
 ```
 
@@ -173,18 +173,18 @@ facade может использовать state manager, но не обязан
 ```ts filename="orders.facade.ts"
 @Injectable({providedIn: 'root'})
 export class OrdersFacade {
-  private readonly api = inject(OrdersApi);
-  private readonly state = signal<OrdersState>({orders: [], status: 'idle'});
+    private readonly api = inject(OrdersApi);
+    private readonly state = signal<OrdersState>({orders: [], status: 'idle'});
 
-  readonly orders = computed(() => this.state().orders);
-  readonly isLoading = computed(() => this.state().status === 'loading');
+    readonly orders = computed(() => this.state().orders);
+    readonly isLoading = computed(() => this.state().status === 'loading');
 
-  async load(): Promise<void> {
-    this.state.update((state) => ({...state, status: 'loading'}));
+    async load(): Promise<void> {
+        this.state.update((state) => ({...state, status: 'loading'}));
 
-    const orders = await this.api.getAll();
-    this.state.set({orders, status: 'ready'});
-  }
+        const orders = await this.api.getAll();
+        this.state.set({orders, status: 'ready'});
+    }
 }
 ```
 
@@ -210,21 +210,21 @@ model описывает данные, удобные и безопасные д
 
 ```ts
 type OrderDto = {
-  created_at: string;
-  id: string;
-  total_cents: number;
+    created_at: string;
+    id: string;
+    total_cents: number;
 };
 
 type Order = {
-  createdAt: Date;
-  id: string;
-  total: number;
+    createdAt: Date;
+    id: string;
+    total: number;
 };
 
 const toOrder = (dto: OrderDto): Order => ({
-  createdAt: new Date(dto.created_at),
-  id: dto.id,
-  total: dto.total_cents / 100,
+    createdAt: new Date(dto.created_at),
+    id: dto.id,
+    total: dto.total_cents / 100,
 });
 ```
 
@@ -257,17 +257,17 @@ React использует `children` и compound components. Angular испол
 
 ```tsx title="React"
 <Dialog>
-  <Dialog.Title>Удалить заказ?</Dialog.Title>
-  <Dialog.Actions>
-    <button type="button">Удалить</button>
-  </Dialog.Actions>
-</Dialog>
+    <Dialog.Title>Удалить заказ?</Dialog.Title>
+    <Dialog.Actions>
+        <button type="button">Удалить</button>
+    </Dialog.Actions>
+</Dialog>;
 ```
 
 ```html title="Angular"
 <app-dialog>
-  <h2 dialog-title>Удалить заказ?</h2>
-  <div dialog-actions><button type="button">Удалить</button></div>
+    <h2 dialog-title>Удалить заказ?</h2>
+    <div dialog-actions><button type="button">Удалить</button></div>
 </app-dialog>
 ```
 
@@ -297,31 +297,31 @@ Custom hook повторно использует stateful логику React: �
 // Angular: component-scoped state
 @Injectable()
 export class SearchState {
-  readonly query = signal('');
-  readonly normalizedQuery = computed(() => this.query().trim().toLowerCase());
+    readonly query = signal('');
+    readonly normalizedQuery = computed(() => this.query().trim().toLowerCase());
 }
 
 @Component({
-  providers: [SearchState],
-  template: `
-    <input
-      [value]="state.query()"
-      (input)="setQuery($event)"
-    />
-  `,
+    providers: [SearchState],
+    template: `
+        <input
+            [value]="state.query()"
+            (input)="setQuery($event)"
+        />
+    `,
 })
 export class SearchComponent {
-  protected readonly state = inject(SearchState);
+    protected readonly state = inject(SearchState);
 
-  protected setQuery(event: Event): void {
-    const target = event.target;
+    protected setQuery(event: Event): void {
+        const target = event.target;
 
-    if (!(target instanceof HTMLInputElement)) {
-      return;
+        if (!(target instanceof HTMLInputElement)) {
+            return;
+        }
+
+        this.state.query.set(target.value);
     }
-
-    this.state.query.set(target.value);
-  }
 }
 ```
 
@@ -467,8 +467,8 @@ Angular и React можно объединить через host, Web Components
 ```html
 <esi:include src="https://header.example.com/header" />
 <iframe
-  src="https://legacy.example.com/widget"
-  title="Legacy widget"
+    src="https://legacy.example.com/widget"
+    title="Legacy widget"
 ></iframe>
 ```
 
@@ -563,12 +563,12 @@ reducers.
 type CounterAction = {readonly type: 'increment'} | {readonly type: 'decrement'};
 
 function counterReducer(state: number, action: CounterAction): number {
-  switch (action.type) {
-    case 'increment':
-      return state + 1;
-    case 'decrement':
-      return state - 1;
-  }
+    switch (action.type) {
+        case 'increment':
+            return state + 1;
+        case 'decrement':
+            return state - 1;
+    }
 }
 ```
 
@@ -579,12 +579,12 @@ service с readonly signal и явными methods.
 ```ts title="Angular"
 @Injectable({providedIn: 'root'})
 export class CounterStore {
-  private readonly countState = signal(0);
-  readonly count = this.countState.asReadonly();
+    private readonly countState = signal(0);
+    readonly count = this.countState.asReadonly();
 
-  increment(): void {
-    this.countState.update((count) => count + 1);
-  }
+    increment(): void {
+        this.countState.update((count) => count + 1);
+    }
 }
 ```
 
@@ -611,30 +611,30 @@ provider. В Angular эту задачу решают DI hierarchy и service. P
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function ThemeProvider({children}: PropsWithChildren) {
-  const [theme, setTheme] = useState<Theme>('light');
-  const toggle = () => setTheme((value) => (value === 'light' ? 'dark' : 'light'));
+    const [theme, setTheme] = useState<Theme>('light');
+    const toggle = () => setTheme((value) => (value === 'light' ? 'dark' : 'light'));
 
-  return <ThemeContext value={{theme, toggle}}>{children}</ThemeContext>;
+    return <ThemeContext value={{theme, toggle}}>{children}</ThemeContext>;
 }
 ```
 
 ```ts title="Angular"
 @Injectable()
 export class ThemeState {
-  private readonly themeState = signal<'light' | 'dark'>('light');
-  readonly theme = this.themeState.asReadonly();
+    private readonly themeState = signal<'light' | 'dark'>('light');
+    readonly theme = this.themeState.asReadonly();
 
-  toggle(): void {
-    this.themeState.update((theme) => (theme === 'light' ? 'dark' : 'light'));
-  }
+    toggle(): void {
+        this.themeState.update((theme) => (theme === 'light' ? 'dark' : 'light'));
+    }
 }
 
 export const appRoutes: Routes = [
-  {
-    path: '',
-    providers: [ThemeState],
-    loadComponent: async () => (await import('./shell')).Shell,
-  },
+    {
+        path: '',
+        providers: [ThemeState],
+        loadComponent: async () => (await import('./shell')).Shell,
+    },
 ];
 ```
 
@@ -660,15 +660,15 @@ guards, actors и визуализации; для небольшого flow д�
 
 ```ts
 type FetchState<T> =
-  | {readonly status: 'idle'}
-  | {readonly status: 'loading'}
-  | {readonly status: 'success'; readonly data: T}
-  | {readonly status: 'error'; readonly message: string};
+    | {readonly status: 'idle'}
+    | {readonly status: 'loading'}
+    | {readonly status: 'success'; readonly data: T}
+    | {readonly status: 'error'; readonly message: string};
 
 type FetchEvent<T> =
-  | {readonly type: 'fetch'}
-  | {readonly type: 'resolve'; readonly data: T}
-  | {readonly type: 'reject'; readonly message: string};
+    | {readonly type: 'fetch'}
+    | {readonly type: 'resolve'; readonly data: T}
+    | {readonly type: 'reject'; readonly message: string};
 ```
 
 Такая модель одинаково используется в React reducer и Angular signal store и не позволяет одновременно получить
@@ -695,9 +695,9 @@ Observer подписывает потребителей на изменения
 
 ```ts title="Angular"
 const searchResults$ = queryControl.valueChanges.pipe(
-  debounceTime(250),
-  distinctUntilChanged(),
-  switchMap((query) => searchApi.search(query)),
+    debounceTime(250),
+    distinctUntilChanged(),
+    switchMap((query) => searchApi.search(query)),
 );
 ```
 
@@ -727,13 +727,13 @@ Factory централизует выбор реализации по type ил�
 type FieldKind = 'email' | 'password' | 'select';
 
 const fieldByKind = {
-  email: EmailField,
-  password: PasswordField,
-  select: SelectField,
+    email: EmailField,
+    password: PasswordField,
+    select: SelectField,
 } satisfies Record<FieldKind, Type<unknown>>;
 
 function getFieldComponent(kind: FieldKind): Type<unknown> {
-  return fieldByKind[kind];
+    return fieldByKind[kind];
 }
 ```
 
@@ -757,11 +757,11 @@ API client, но зависимости проще передавать чере
 ```ts title="Angular"
 @Injectable({providedIn: 'root'})
 export class ApiClient {
-  private readonly http = inject(HttpClient);
+    private readonly http = inject(HttpClient);
 
-  getUsers(): Observable<ReadonlyArray<User>> {
-    return this.http.get<ReadonlyArray<User>>('/api/users');
-  }
+    getUsers(): Observable<ReadonlyArray<User>> {
+        return this.http.get<ReadonlyArray<User>>('/api/users');
+    }
 }
 ```
 
@@ -790,13 +790,13 @@ let result = 0;
 const history: string[] = [];
 
 export function add(value: number): number {
-  result += value;
-  history.push(`add ${value}`);
-  return result;
+    result += value;
+    history.push(`add ${value}`);
+    return result;
 }
 
 export function getHistory(): ReadonlyArray<string> {
-  return [...history];
+    return [...history];
 }
 ```
 
@@ -824,13 +824,13 @@ MVC отделяет Model, View и Controller. MVVM добавляет ViewMode
 
 ```ts
 type UserViewModel = {
-  readonly displayName: string;
-  readonly canEdit: boolean;
+    readonly displayName: string;
+    readonly canEdit: boolean;
 };
 
 const toUserViewModel = (user: User, permissions: Permissions): UserViewModel => ({
-  displayName: user.name.toUpperCase(),
-  canEdit: permissions.includes('user:edit'),
+    displayName: user.name.toUpperCase(),
+    canEdit: permissions.includes('user:edit'),
 });
 ```
 
@@ -933,13 +933,13 @@ scope зависимостей и запрашивает экспорт. Так�
 
 ```js title="webpack.config.js (фрагмент)"
 new ModuleFederationPlugin({
-  name: 'catalog',
-  filename: 'remoteEntry.js',
-  exposes: {'./ProductCard': './src/product-card'},
-  shared: {
-    react: {singleton: true},
-    'react-dom': {singleton: true},
-  },
+    name: 'catalog',
+    filename: 'remoteEntry.js',
+    exposes: {'./ProductCard': './src/product-card'},
+    shared: {
+        react: {singleton: true},
+        'react-dom': {singleton: true},
+    },
 });
 ```
 
@@ -1014,14 +1014,21 @@ install/activate и может перехватывать fetch в своем sc
 
 ```js title="sw.js (фрагмент)"
 self.addEventListener('fetch', (event) => {
-  const request = event.request;
-  const url = new URL(request.url);
+    const request = event.request;
+    const url = new URL(request.url);
 
-  if (request.method !== 'GET' || url.href !== new URL('/logo.svg', self.location.origin).href) {
-    return;
-  }
+    if (
+        request.method !== 'GET' ||
+        url.href !== new URL('/logo.svg', self.location.origin).href
+    ) {
+        return;
+    }
 
-  event.respondWith(caches.open('assets-v1').then(async (cache) => (await cache.match(request)) ?? fetch(request)));
+    event.respondWith(
+        caches
+            .open('assets-v1')
+            .then(async (cache) => (await cache.match(request)) ?? fetch(request)),
+    );
 });
 ```
 
@@ -1102,9 +1109,9 @@ Rendering strategy выбирают на уровне маршрута и тре
 import {RenderMode, type ServerRoute} from '@angular/ssr';
 
 export const serverRoutes: ServerRoute[] = [
-  {path: 'dashboard', renderMode: RenderMode.Client},
-  {path: 'products/:id', renderMode: RenderMode.Server},
-  {path: 'about', renderMode: RenderMode.Prerender},
+    {path: 'dashboard', renderMode: RenderMode.Client},
+    {path: 'products/:id', renderMode: RenderMode.Server},
+    {path: 'about', renderMode: RenderMode.Prerender},
 ];
 ```
 
@@ -1206,9 +1213,9 @@ Edge rendering выполняет подготовку ответа на узл�
 
 ```js title="Edge handler (фрагмент)"
 export function handler(request) {
-  const language = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'ru';
+    const language = new URL(request.url).searchParams.get('lang') === 'en' ? 'en' : 'ru';
 
-  return Response.json({language}, {headers: {'Cache-Control': 'public, max-age=60'}});
+    return Response.json({language}, {headers: {'Cache-Control': 'public, max-age=60'}});
 }
 ```
 
@@ -1242,14 +1249,14 @@ BFF агрегирует backend services и возвращает DTO, опти�
 
 ```ts
 app.get('/api/dashboard', async (request, response) => {
-  const userId = request.auth.userId;
-  const [user, orders, suggestions] = await Promise.all([
-    userService.getUser(userId),
-    orderService.getOrders(userId),
-    recommendationService.getForUser(userId),
-  ]);
+    const userId = request.auth.userId;
+    const [user, orders, suggestions] = await Promise.all([
+        userService.getUser(userId),
+        orderService.getOrders(userId),
+        recommendationService.getForUser(userId),
+    ]);
 
-  response.json({user, recentOrders: orders.slice(0, 5), suggestions});
+    response.json({user, recentOrders: orders.slice(0, 5), suggestions});
 });
 ```
 
@@ -1277,12 +1284,12 @@ GraphQL Gateway дает typed schema и позволяет client выбрат�
 
 ```graphql
 query GetUser($id: ID!) {
-  user(id: $id) {
-    name
-    posts {
-      title
+    user(id: $id) {
+        name
+        posts {
+            title
+        }
     }
-  }
 }
 ```
 
@@ -1317,20 +1324,20 @@ dialog до момента использования.
 const Dashboard = lazy(() => import('./dashboard'));
 
 function App() {
-  return (
-    <Suspense fallback={<Spinner />}>
-      <Dashboard />
-    </Suspense>
-  );
+    return (
+        <Suspense fallback={<Spinner />}>
+            <Dashboard />
+        </Suspense>
+    );
 }
 ```
 
 ```ts title="Angular"
 export const routes: Routes = [
-  {
-    path: 'dashboard',
-    loadComponent: async () => (await import('./dashboard/dashboard')).Dashboard,
-  },
+    {
+        path: 'dashboard',
+        loadComponent: async () => (await import('./dashboard/dashboard')).Dashboard,
+    },
 ];
 ```
 
@@ -1356,23 +1363,23 @@ Code splitting создает chunks, lazy loading определяет моме
 
 ```html
 <img
-  src="product.webp"
-  loading="lazy"
-  width="640"
-  height="480"
-  alt="Товар"
+    alt="Товар"
+    height="480"
+    loading="lazy"
+    src="product.webp"
+    width="640"
 />
 <script
-  src="analytics.js"
-  defer
+    defer
+    src="analytics.js"
 ></script>
 ```
 
 ```html title="Angular"
 @defer (on viewport; prefetch on idle) {
-<app-recommendations />
+    <app-recommendations />
 } @placeholder {
-<app-recommendations-skeleton />
+    <app-recommendations-skeleton />
 }
 ```
 
@@ -1399,8 +1406,8 @@ Memoization полезна для измеримо дорогого pure calcula
 
 ```tsx title="React"
 const filtered = useMemo(
-  () => products.filter((product) => categories.includes(product.category)),
-  [products, categories],
+    () => products.filter((product) => categories.includes(product.category)),
+    [products, categories],
 );
 ```
 
@@ -1432,21 +1439,21 @@ React Virtuoso; Angular — CDK virtual scrolling. Fixed item height проще 
 
 ```tsx title="React"
 <FixedSizeList
-  height={600}
-  itemCount={items.length}
-  itemSize={50}
-  width="100%"
+    height={600}
+    itemCount={items.length}
+    itemSize={50}
+    width="100%"
 >
-  {({index, style}) => <div style={style}>{items[index].name}</div>}
-</FixedSizeList>
+    {({index, style}) => <div style={style}>{items[index].name}</div>}
+</FixedSizeList>;
 ```
 
 ```html title="Angular"
 <cdk-virtual-scroll-viewport
-  class="viewport"
-  itemSize="50"
+    itemSize="50"
+    class="viewport"
 >
-  <div *cdkVirtualFor="let item of items; trackBy: trackById">{{ item.name }}</div>
+    <div *cdkVirtualFor="let item of items; trackBy: trackById">{{ item.name }}</div>
 </cdk-virtual-scroll-viewport>
 ```
 
@@ -1472,19 +1479,19 @@ resource с низким priority, а `preload` сообщает о critical res
 
 ```html
 <link
-  rel="preconnect"
-  href="https://api.example.com"
+    href="https://api.example.com"
+    rel="preconnect"
 />
 <link
-  rel="prefetch"
-  href="/chunks/dashboard.js"
+    href="/chunks/dashboard.js"
+    rel="prefetch"
 />
 <link
-  rel="preload"
-  href="/fonts/inter.woff2"
-  as="font"
-  type="font/woff2"
-  crossorigin
+    as="font"
+    crossorigin
+    href="/fonts/inter.woff2"
+    rel="preload"
+    type="font/woff2"
 />
 ```
 
@@ -1513,9 +1520,9 @@ Astro — islands; Angular — incremental hydration с hydrate triggers у `@de
 
 ```html title="Angular"
 @defer (hydrate on viewport) {
-<app-comments />
+    <app-comments />
 } @placeholder {
-<app-comments-skeleton />
+    <app-comments-skeleton />
 }
 ```
 
@@ -1630,9 +1637,9 @@ framework runtime и state schema. Ошибка загрузки remote блок
 
 ```js title="React"
 new ModuleFederationPlugin({
-  name: 'sharedState',
-  exposes: {'./store': './src/store'},
-  shared: ['react', 'redux'],
+    name: 'sharedState',
+    exposes: {'./store': './src/store'},
+    shared: ['react', 'redux'],
 });
 ```
 
@@ -1689,12 +1696,12 @@ zoneless Angular после действия нужно дождаться sched
 
 ```ts title="Angular"
 it('shows the updated title', async () => {
-  const fixture = TestBed.createComponent(ProfileCard);
-  fixture.componentInstance.title.set('Architect');
+    const fixture = TestBed.createComponent(ProfileCard);
+    fixture.componentInstance.title.set('Architect');
 
-  await fixture.whenStable();
+    await fixture.whenStable();
 
-  expect(fixture.nativeElement.querySelector('h2')?.textContent).toContain('Architect');
+    expect(fixture.nativeElement.querySelector('h2')?.textContent).toContain('Architect');
 });
 ```
 
@@ -1722,16 +1729,16 @@ it('shows the updated title', async () => {
 
 ```ts
 class FakeUsersRepository implements UsersRepository {
-  private readonly users = new Map<string, User>();
+    private readonly users = new Map<string, User>();
 
-  save(user: User): Promise<void> {
-    this.users.set(user.id, user);
-    return Promise.resolve();
-  }
+    save(user: User): Promise<void> {
+        this.users.set(user.id, user);
+        return Promise.resolve();
+    }
 
-  findById(id: string): Promise<User | undefined> {
-    return Promise.resolve(this.users.get(id));
-  }
+    findById(id: string): Promise<User | undefined> {
+        return Promise.resolve(this.users.get(id));
+    }
 }
 ```
 
@@ -1757,17 +1764,17 @@ Page Object скрывает selectors и повторяемые действи�
 
 ```ts
 class LoginPage {
-  constructor(private readonly page: Page) {}
+    constructor(private readonly page: Page) {}
 
-  async open(): Promise<void> {
-    await this.page.goto('/login');
-  }
+    async open(): Promise<void> {
+        await this.page.goto('/login');
+    }
 
-  async login(username: string, password: string): Promise<void> {
-    await this.page.getByLabel('Username').fill(username);
-    await this.page.getByLabel('Password').fill(password);
-    await this.page.getByRole('button', {name: 'Sign in'}).click();
-  }
+    async login(username: string, password: string): Promise<void> {
+        await this.page.getByLabel('Username').fill(username);
+        await this.page.getByLabel('Password').fill(password);
+        await this.page.getByRole('button', {name: 'Sign in'}).click();
+    }
 }
 ```
 
@@ -1800,8 +1807,8 @@ class: abstraction нужна на настоящей границе или пр
 export const USERS_REPOSITORY = new InjectionToken<UsersRepository>('UsersRepository');
 
 export const usersRepositoryProvider = {
-  provide: USERS_REPOSITORY,
-  useClass: HttpUsersRepository,
+    provide: USERS_REPOSITORY,
+    useClass: HttpUsersRepository,
 } satisfies Provider;
 ```
 
@@ -1826,13 +1833,19 @@ Data-access получает DTO, domain pure function сортирует и ф�
 а component отображает готовый view model.
 
 ```ts title="Angular"
-const selectAvailableProducts = (products: ReadonlyArray<Product>): ReadonlyArray<Product> =>
-  products.filter((product) => product.stock > 0).toSorted((left, right) => right.price - left.price);
+const selectAvailableProducts = (
+    products: ReadonlyArray<Product>,
+): ReadonlyArray<Product> =>
+    products
+        .filter((product) => product.stock > 0)
+        .toSorted((left, right) => right.price - left.price);
 
 @Injectable()
 export class ProductsFacade {
-  private readonly productsState = signal<ReadonlyArray<Product>>([]);
-  readonly availableProducts = computed(() => selectAvailableProducts(this.productsState()));
+    private readonly productsState = signal<ReadonlyArray<Product>>([]);
+    readonly availableProducts = computed(() =>
+        selectAvailableProducts(this.productsState()),
+    );
 }
 ```
 
@@ -1859,7 +1872,8 @@ protocol.
 
 ```ts title="Angular"
 const loadUser = () => http.get<UserDto>('/api/user').pipe(map(toUser));
-const loadProducts = () => http.get<ReadonlyArray<ProductDto>>('/api/products').pipe(map(toProducts));
+const loadProducts = () =>
+    http.get<ReadonlyArray<ProductDto>>('/api/products').pipe(map(toProducts));
 ```
 
 Эти функции похожи технически, но имеют разные contracts и invalidation rules. Query client или shared HTTP adapter
@@ -1884,22 +1898,22 @@ submission без reload. Server остается источником пров�
 
 ```html
 <form
-  action="/api/contact"
-  method="post"
+    action="/api/contact"
+    method="post"
 >
-  <label>
-    Email
-    <input
-      name="email"
-      type="email"
-      required
-    />
-  </label>
-  <textarea
-    name="message"
-    required
-  ></textarea>
-  <button type="submit">Отправить</button>
+    <label>
+        Email
+        <input
+            name="email"
+            required
+            type="email"
+        />
+    </label>
+    <textarea
+        name="message"
+        required
+    ></textarea>
+    <button type="submit">Отправить</button>
 </form>
 ```
 
@@ -1926,13 +1940,13 @@ Budget задает проверяемые пределы для initial JavaScr
 
 ```json
 {
-  "budgets": [
-    {
-      "type": "initial",
-      "maximumWarning": "350kb",
-      "maximumError": "500kb"
-    }
-  ]
+    "budgets": [
+        {
+            "type": "initial",
+            "maximumWarning": "350kb",
+            "maximumError": "500kb"
+        }
+    ]
 }
 ```
 
@@ -1960,16 +1974,16 @@ component. Одного `role="dialog"` недостаточно: modal долж
 
 ```html
 <dialog
-  #dialog
-  aria-labelledby="dialog-title"
+    #dialog
+    aria-labelledby="dialog-title"
 >
-  <h2 id="dialog-title">Удалить заказ?</h2>
-  <button
-    type="button"
-    (click)="dialog.close()"
-  >
-    Отмена
-  </button>
+    <h2 id="dialog-title">Удалить заказ?</h2>
+    <button
+        type="button"
+        (click)="dialog.close()"
+    >
+        Отмена
+    </button>
 </dialog>
 ```
 

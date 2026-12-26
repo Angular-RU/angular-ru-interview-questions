@@ -327,16 +327,17 @@ sequenceDiagram
 
 ```ts
 type State = 'reserving' | 'shipping' | 'releasing' | 'completed' | 'cancelled';
-type Event = 'reserved' | 'reservationRejected' | 'shipped' | 'shippingRejected' | 'released';
+type Event =
+    'reserved' | 'reservationRejected' | 'shipped' | 'shippingRejected' | 'released';
 
 function transition(state: State, event: Event): State {
-  if (state === 'reserving' && event === 'reserved') return 'shipping';
-  if (state === 'reserving' && event === 'reservationRejected') return 'cancelled';
-  if (state === 'shipping' && event === 'shipped') return 'completed';
-  if (state === 'shipping' && event === 'shippingRejected') return 'releasing';
-  if (state === 'releasing' && event === 'released') return 'cancelled';
+    if (state === 'reserving' && event === 'reserved') return 'shipping';
+    if (state === 'reserving' && event === 'reservationRejected') return 'cancelled';
+    if (state === 'shipping' && event === 'shipped') return 'completed';
+    if (state === 'shipping' && event === 'shippingRejected') return 'releasing';
+    if (state === 'releasing' && event === 'released') return 'cancelled';
 
-  return state;
+    return state;
 }
 ```
 
@@ -486,17 +487,17 @@ multiplexing. Поэтому выбор проверяют на реальном
 let cursor = 0;
 
 function selectBackend(backends) {
-  const ready = backends.filter((backend) => backend.ready);
+    const ready = backends.filter((backend) => backend.ready);
 
-  if (ready.length === 0) return null;
+    if (ready.length === 0) return null;
 
-  return ready[cursor++ % ready.length].id;
+    return ready[cursor++ % ready.length].id;
 }
 
 const servers = [
-  {id: 'a', ready: true},
-  {id: 'b', ready: false},
-  {id: 'c', ready: true},
+    {id: 'a', ready: true},
+    {id: 'b', ready: false},
+    {id: 'c', ready: true},
 ];
 
 console.log(selectBackend(servers)); // a
@@ -538,15 +539,18 @@ CRUD-таблицы.
 type CartEvent = {type: 'Added'; quantity: number} | {type: 'Removed'; quantity: number};
 
 function replay(events: readonly CartEvent[]): number {
-  return events.reduce(
-    (quantity, event) => (event.type === 'Added' ? quantity + event.quantity : quantity - event.quantity),
-    0,
-  );
+    return events.reduce(
+        (quantity, event) =>
+            event.type === 'Added'
+                ? quantity + event.quantity
+                : quantity - event.quantity,
+        0,
+    );
 }
 
 const history: CartEvent[] = [
-  {type: 'Added', quantity: 3},
-  {type: 'Removed', quantity: 1},
+    {type: 'Added', quantity: 3},
+    {type: 'Removed', quantity: 1},
 ];
 
 console.log(replay(history)); // 2

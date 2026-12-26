@@ -1,10 +1,16 @@
 import taiga from '@taiga-ui/prettier-config';
 
+const plugins = [...taiga.plugins, 'prettier-plugin-astro'];
+
 export default {
     ...taiga,
-    plugins: [...taiga.plugins, 'prettier-plugin-astro'],
+    plugins,
     overrides: [
         ...taiga.overrides,
+        {
+            files: '*.md',
+            options: {plugins: [...plugins, './scripts/prettier-embedded.mjs']},
+        },
         {
             // Generated Angular and React tsconfigs contain comments (JSONC).
             files: 'tsconfig*.json',

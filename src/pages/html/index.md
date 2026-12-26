@@ -30,9 +30,9 @@ HTML, HyperText Markup Language, — язык разметки, который �
 
 ```html
 <article>
-  <h2>Корзина</h2>
-  <p>В корзине 3 товара</p>
-  <button type="button">Оформить заказ</button>
+    <h2>Корзина</h2>
+    <p>В корзине 3 товара</p>
+    <button type="button">Оформить заказ</button>
 </article>
 ```
 
@@ -86,11 +86,11 @@ HTML attribute — часть start tag, которая уточняет сво�
 
 ```html
 <a
-  class="link"
-  href="/profile"
-  lang="en"
+    href="/profile"
+    lang="en"
+    class="link"
 >
-  Profile
+    Profile
 </a>
 ```
 
@@ -159,12 +159,12 @@ Semantic HTML означает, что элемент выбирают преж�
 
 ```html
 <nav aria-label="Основная навигация">
-  <a href="/catalog">Каталог</a>
+    <a href="/catalog">Каталог</a>
 </nav>
 
 <main>
-  <h1>Каталог</h1>
-  <button type="button">Добавить товар</button>
+    <h1>Каталог</h1>
+    <button type="button">Добавить товар</button>
 </main>
 ```
 
@@ -236,15 +236,15 @@ ARIA также не должна быть первым способом исп�
 <h1>Настройки аккаунта</h1>
 
 <section>
-  <h2>Безопасность</h2>
+    <h2>Безопасность</h2>
 
-  <section>
-    <h3>Двухфакторная аутентификация</h3>
-  </section>
+    <section>
+        <h3>Двухфакторная аутентификация</h3>
+    </section>
 </section>
 
 <section>
-  <h2>Уведомления</h2>
+    <h2>Уведомления</h2>
 </section>
 ```
 
@@ -289,7 +289,7 @@ landmarks, которая отражает структуру контента �
 ```html
 <!doctype html>
 <html lang="ru">
-  <!-- ... -->
+    <!-- ... -->
 </html>
 ```
 
@@ -340,9 +340,9 @@ autonomous custom element должно содержать дефис, чтобы
 
 ```js
 class UserBadge extends HTMLElement {
-  connectedCallback() {
-    this.textContent ||= 'Guest';
-  }
+    connectedCallback() {
+        this.textContent ||= 'Guest';
+    }
 }
 
 customElements.define('user-badge', UserBadge);
@@ -418,8 +418,8 @@ content и end tag, если он предусмотрен. Void elements вро
 
 ```html
 <p class="lead">
-  Hello
-  <strong>world</strong>
+    Hello
+    <strong>world</strong>
 </p>
 ```
 
@@ -429,8 +429,8 @@ content и end tag, если он предусмотрен. Void elements вро
 
 ```html
 <img
-  src="avatar.png"
-  alt="User avatar"
+    alt="User avatar"
+    src="avatar.png"
 />
 <input name="email" />
 <br />
@@ -472,11 +472,11 @@ User agent stylesheet обычно задает, например:
 
 ```css
 p {
-  display: block;
+    display: block;
 }
 
 span {
-  display: inline;
+    display: inline;
 }
 ```
 
@@ -487,11 +487,11 @@ Block-level box обычно участвует в block formatting context и �
 
 ```css
 span.badge {
-  display: inline-block;
+    display: inline-block;
 }
 
 nav.horizontal {
-  display: flex;
+    display: flex;
 }
 ```
 
@@ -582,8 +582,8 @@ system `Button` внутри рендерит `div`, исправлять access
 
 ```html
 <main>
-  <h1>Заказы</h1>
-  <!-- основной контент страницы -->
+    <h1>Заказы</h1>
+    <!-- основной контент страницы -->
 </main>
 ```
 
@@ -950,15 +950,15 @@ fallback для старых браузеров.
 
 ```html
 <form
-  action="/search"
-  method="get"
+    action="/search"
+    method="get"
 >
-  <label for="query">Поиск</label>
-  <input
-    id="query"
-    name="q"
-  />
-  <button type="submit">Найти</button>
+    <label for="query">Поиск</label>
+    <input
+        id="query"
+        name="q"
+    />
+    <button type="submit">Найти</button>
 </form>
 ```
 
@@ -990,7 +990,7 @@ capability.
 
 ```js
 if ('share' in navigator) {
-  showNativeShareButton();
+    showNativeShareButton();
 }
 ```
 
@@ -1247,9 +1247,9 @@ download archive или server-side обработку.
 
 ```js
 if ('showOpenFilePicker' in window) {
-  // enhanced flow
+    // enhanced flow
 } else {
-  // fallback
+    // fallback
 }
 ```
 
@@ -1402,11 +1402,11 @@ Resource hints решают разные части latency, поэтому их
 
 ```html
 <link
-  rel="preload"
-  href="/fonts/inter.woff2"
-  as="font"
-  type="font/woff2"
-  crossorigin
+    as="font"
+    crossorigin
+    href="/fonts/inter.woff2"
+    rel="preload"
+    type="font/woff2"
 />
 ```
 
@@ -1420,8 +1420,8 @@ Browser начинает fetch раньше обычного discovery. `as` в�
 
 ```html
 <link
-  rel="prefetch"
-  href="/next-page.js"
+    href="/next-page.js"
+    rel="prefetch"
 />
 ```
 
@@ -1432,9 +1432,9 @@ Browser начинает fetch раньше обычного discovery. `as` в�
 
 ```html
 <link
-  rel="preconnect"
-  href="https://cdn.example.com"
-  crossorigin
+    crossorigin
+    href="https://cdn.example.com"
+    rel="preconnect"
 />
 ```
 
@@ -1474,16 +1474,16 @@ semantics и формирование запроса.
 
 ```html
 <form
-  action="/search"
-  method="get"
+    action="/search"
+    method="get"
 >
-  <label for="query">Поиск</label>
-  <input
-    id="query"
-    name="q"
-    required
-  />
-  <button type="submit">Найти</button>
+    <label for="query">Поиск</label>
+    <input
+        id="query"
+        name="q"
+        required
+    />
+    <button type="submit">Найти</button>
 </form>
 ```
 
@@ -1504,9 +1504,9 @@ JavaScript может перехватить flow:
 
 ```js
 form.addEventListener('submit', (event) => {
-  event.preventDefault();
-  const data = new FormData(form);
-  // отправить через fetch или обработать локально
+    event.preventDefault();
+    const data = new FormData(form);
+    // отправить через fetch или обработать локально
 });
 ```
 
@@ -1542,11 +1542,11 @@ JavaScript может расширить или перехватить этот 
 
 ```html
 <form
-  action="/orders"
-  method="post"
+    action="/orders"
+    method="post"
 >
-  <input name="comment" />
-  <button type="submit">Создать</button>
+    <input name="comment" />
+    <button type="submit">Создать</button>
 </form>
 ```
 
@@ -1564,15 +1564,15 @@ POST.
 
 ```html
 <form
-  action="/avatar"
-  method="post"
-  enctype="multipart/form-data"
+    action="/avatar"
+    enctype="multipart/form-data"
+    method="post"
 >
-  <input
-    type="file"
-    name="avatar"
-  />
-  <button type="submit">Загрузить</button>
+    <input
+        name="avatar"
+        type="file"
+    />
+    <button type="submit">Загрузить</button>
 </form>
 ```
 
@@ -1581,11 +1581,11 @@ POST.
 ```html
 <button type="submit">Сохранить</button>
 <button
-  type="submit"
-  formaction="/preview"
-  formmethod="post"
+    formaction="/preview"
+    formmethod="post"
+    type="submit"
 >
-  Preview
+    Preview
 </button>
 ```
 
@@ -1624,11 +1624,11 @@ GET используют для чтения и поиска, которые н�
 
 ```html
 <form
-  action="/catalog"
-  method="get"
+    action="/catalog"
+    method="get"
 >
-  <input name="query" />
-  <button type="submit">Искать</button>
+    <input name="query" />
+    <button type="submit">Искать</button>
 </form>
 ```
 
@@ -1649,10 +1649,10 @@ POST обычно выбирают для создания сущности, к�
 
 ```html
 <form
-  action="/orders"
-  method="post"
+    action="/orders"
+    method="post"
 >
-  ...
+    ...
 </form>
 ```
 
@@ -1693,19 +1693,19 @@ mobile keyboard, value model и часть native validation. Но browser behav
 
 ```html
 <input
-  type="email"
-  name="email"
-  autocomplete="email"
+    autocomplete="email"
+    name="email"
+    type="email"
 />
 <input
-  type="date"
-  name="birthday"
+    name="birthday"
+    type="date"
 />
 <input
-  type="number"
-  name="count"
-  min="1"
-  max="10"
+    max="10"
+    min="1"
+    name="count"
+    type="number"
 />
 ```
 
@@ -1724,9 +1724,9 @@ mobile keyboard, value model и часть native validation. Но browser behav
 
 ```html
 <input
-  name="otp"
-  inputmode="numeric"
-  autocomplete="one-time-code"
+    autocomplete="one-time-code"
+    inputmode="numeric"
+    name="otp"
 />
 ```
 
@@ -1764,9 +1764,9 @@ Form field должен иметь понятное **accessible name**, и дл
 ```html
 <label for="email">Email</label>
 <input
-  id="email"
-  name="email"
-  type="email"
+    id="email"
+    name="email"
+    type="email"
 />
 ```
 
@@ -1777,11 +1777,11 @@ Form field должен иметь понятное **accessible name**, и дл
 
 ```html
 <label>
-  Email
-  <input
-    name="email"
-    type="email"
-  />
+    Email
+    <input
+        name="email"
+        type="email"
+    />
 </label>
 ```
 
@@ -1793,8 +1793,8 @@ Label — не место для длинной инструкции. Допол
 ```html
 <label for="password">Пароль</label>
 <input
-  id="password"
-  aria-describedby="password-hint"
+    id="password"
+    aria-describedby="password-hint"
 />
 <p id="password-hint">Минимум 12 символов</p>
 ```
@@ -1843,9 +1843,9 @@ UI вида
 ```html
 <label for="phone">Телефон</label>
 <input
-  id="phone"
-  name="phone"
-  placeholder="+372 5555 5555"
+    id="phone"
+    name="phone"
+    placeholder="+372 5555 5555"
 />
 ```
 
@@ -1883,9 +1883,9 @@ Floating label pattern допустим, если подпись действи�
 ```html
 <label for="email">Email</label>
 <input
-  id="email"
-  name="email"
-  value="user@example.com"
+    id="email"
+    name="email"
+    value="user@example.com"
 />
 ```
 
@@ -1937,10 +1937,10 @@ HTML controls умеют участвовать во встроенной constr
 
 ```html
 <input
-  type="email"
-  name="email"
-  required
-  maxlength="120"
+    maxlength="120"
+    name="email"
+    required
+    type="email"
 />
 ```
 
@@ -1995,13 +1995,13 @@ hint.
 
 ```html
 <input
-  name="email"
-  autocomplete="email"
+    autocomplete="email"
+    name="email"
 />
 <input
-  type="password"
-  name="password"
-  autocomplete="current-password"
+    autocomplete="current-password"
+    name="password"
+    type="password"
 />
 ```
 
@@ -2009,13 +2009,13 @@ hint.
 
 ```html
 <input
-  name="username"
-  autocomplete="username"
+    autocomplete="username"
+    name="username"
 />
 <input
-  type="password"
-  name="password"
-  autocomplete="new-password"
+    autocomplete="new-password"
+    name="password"
+    type="password"
 />
 ```
 
@@ -2059,10 +2059,10 @@ state можно обозначить `aria-invalid="true"`. После submit �
 ```html
 <label for="email">Email</label>
 <input
-  id="email"
-  name="email"
-  aria-invalid="true"
-  aria-describedby="email-error"
+    id="email"
+    aria-describedby="email-error"
+    aria-invalid="true"
+    name="email"
 />
 <p id="email-error">Введите адрес в формате name@example.com</p>
 ```
@@ -2106,9 +2106,9 @@ HTML semantics: disabled значение считается недоступн�
 
 ```html
 <input
-  name="plan"
-  value="pro"
-  disabled
+    disabled
+    name="plan"
+    value="pro"
 />
 ```
 
@@ -2125,13 +2125,13 @@ HTML semantics: disabled значение считается недоступн�
 
 ```html
 <input
-  value="PRO"
-  readonly
+    readonly
+    value="PRO"
 />
 <input
-  type="hidden"
-  name="planId"
-  value="42"
+    name="planId"
+    type="hidden"
+    value="42"
 />
 ```
 
@@ -2164,14 +2164,14 @@ model**.
 
 ```html
 <input
-  name="id"
-  value="A-42"
-  readonly
+    name="id"
+    readonly
+    value="A-42"
 />
 <input
-  name="internal"
-  value="secret"
-  disabled
+    disabled
+    name="internal"
+    value="secret"
 />
 ```
 
@@ -2221,24 +2221,24 @@ Readonly поле может быть лучше, если данные поле
 
 ```html
 <fieldset>
-  <legend>Способ доставки</legend>
+    <legend>Способ доставки</legend>
 
-  <label>
-    <input
-      type="radio"
-      name="delivery"
-      value="courier"
-    />
-    Курьер
-  </label>
-  <label>
-    <input
-      type="radio"
-      name="delivery"
-      value="pickup"
-    />
-    Самовывоз
-  </label>
+    <label>
+        <input
+            name="delivery"
+            type="radio"
+            value="courier"
+        />
+        Курьер
+    </label>
+    <label>
+        <input
+            name="delivery"
+            type="radio"
+            value="pickup"
+        />
+        Самовывоз
+    </label>
 </fieldset>
 ```
 
@@ -2253,8 +2253,8 @@ reader может объявлять group name вместе с варианта
 
 ```html
 <fieldset disabled>
-  <legend>Дополнительные настройки</legend>
-  ...
+    <legend>Дополнительные настройки</legend>
+    ...
 </fieldset>
 ```
 
@@ -2288,24 +2288,24 @@ Radio buttons одного выбора получают одинаковый `n
 
 ```html
 <fieldset>
-  <legend>Тема</legend>
+    <legend>Тема</legend>
 
-  <input
-    id="theme-light"
-    type="radio"
-    name="theme"
-    value="light"
-    checked
-  />
-  <label for="theme-light">Светлая</label>
+    <input
+        id="theme-light"
+        checked
+        name="theme"
+        type="radio"
+        value="light"
+    />
+    <label for="theme-light">Светлая</label>
 
-  <input
-    id="theme-dark"
-    type="radio"
-    name="theme"
-    value="dark"
-  />
-  <label for="theme-dark">Темная</label>
+    <input
+        id="theme-dark"
+        name="theme"
+        type="radio"
+        value="dark"
+    />
+    <label for="theme-dark">Темная</label>
 </fieldset>
 ```
 
@@ -2410,7 +2410,7 @@ Visible focus — отдельное требование. CSS вида
 
 ```css
 :focus {
-  outline: none;
+    outline: none;
 }
 ```
 
@@ -2544,17 +2544,17 @@ WAI-ARIA позволяет уточнять accessibility semantics через 
 
 ```html
 <button
-  type="button"
-  aria-expanded="false"
-  aria-controls="filters"
+    aria-controls="filters"
+    aria-expanded="false"
+    type="button"
 >
-  Фильтры
+    Фильтры
 </button>
 <div
-  id="filters"
-  hidden
+    id="filters"
+    hidden
 >
-  ...
+    ...
 </div>
 ```
 
@@ -2662,19 +2662,19 @@ semantics без необходимости.
 <header>...</header>
 <nav aria-label="Основная навигация">...</nav>
 <main>
-  <h1>Профиль</h1>
-  <form
-    action="/profile"
-    method="post"
-  >
-    <label for="name">Имя</label>
-    <input
-      id="name"
-      name="name"
-      required
-    />
-    <button type="submit">Сохранить</button>
-  </form>
+    <h1>Профиль</h1>
+    <form
+        action="/profile"
+        method="post"
+    >
+        <label for="name">Имя</label>
+        <input
+            id="name"
+            name="name"
+            required
+        />
+        <button type="submit">Сохранить</button>
+    </form>
 </main>
 ```
 
@@ -2828,8 +2828,8 @@ machine-checkable и human-evaluated проверок.
 
 ```html
 <img
-  src="chart.png"
-  alt="image"
+    alt="image"
+    src="chart.png"
 />
 ```
 
@@ -2886,10 +2886,10 @@ Icon-only вариант:
 
 ```html
 <button
-  type="button"
-  aria-label="Закрыть"
+    aria-label="Закрыть"
+    type="button"
 >
-  <svg aria-hidden="true">...</svg>
+    <svg aria-hidden="true">...</svg>
 </button>
 ```
 
@@ -2900,10 +2900,10 @@ Icon-only вариант:
 ```html
 <h2 id="dialog-title">Удалить проект?</h2>
 <div
-  role="dialog"
-  aria-labelledby="dialog-title"
+    aria-labelledby="dialog-title"
+    role="dialog"
 >
-  ...
+    ...
 </div>
 ```
 
@@ -2962,8 +2962,8 @@ Screen reader услышит «Отправить», а sighted user увиди�
 ```html
 <label for="password">Пароль</label>
 <input
-  id="password"
-  aria-describedby="password-hint"
+    id="password"
+    aria-describedby="password-hint"
 />
 <p id="password-hint">Минимум 12 символов</p>
 ```
@@ -2998,8 +2998,8 @@ focus может оказаться.
 
 ```html
 <button type="button">
-  <svg aria-hidden="true">...</svg>
-  Скачать
+    <svg aria-hidden="true">...</svg>
+    Скачать
 </button>
 ```
 
@@ -3014,7 +3014,7 @@ focus может оказаться.
 
 ```html
 <div aria-hidden="true">
-  <button>Удалить</button>
+    <button>Удалить</button>
 </div>
 ```
 
@@ -3103,10 +3103,10 @@ labeling и focus strategy все равно проектирует прилож
 
 ```html
 <dialog aria-labelledby="confirm-title">
-  <h2 id="confirm-title">Удалить проект?</h2>
-  <p>Действие нельзя отменить.</p>
-  <button type="button">Отмена</button>
-  <button type="button">Удалить</button>
+    <h2 id="confirm-title">Удалить проект?</h2>
+    <p>Действие нельзя отменить.</p>
+    <button type="button">Отмена</button>
+    <button type="button">Удалить</button>
 </dialog>
 ```
 
@@ -3173,29 +3173,29 @@ navigation. Реализацию сверяют с WAI-ARIA APG.
 
 ```html
 <div
-  role="tablist"
-  aria-label="Настройки"
+    aria-label="Настройки"
+    role="tablist"
 >
-  <button
-    role="tab"
-    aria-selected="true"
-    aria-controls="panel-general"
-  >
-    Общие
-  </button>
-  <button
-    role="tab"
-    aria-selected="false"
-    aria-controls="panel-security"
-  >
-    Безопасность
-  </button>
+    <button
+        aria-controls="panel-general"
+        aria-selected="true"
+        role="tab"
+    >
+        Общие
+    </button>
+    <button
+        aria-controls="panel-security"
+        aria-selected="false"
+        role="tab"
+    >
+        Безопасность
+    </button>
 </div>
 <div
-  id="panel-general"
-  role="tabpanel"
+    id="panel-general"
+    role="tabpanel"
 >
-  ...
+    ...
 </div>
 ```
 
@@ -3228,15 +3228,15 @@ Icon button часто выглядит минималистично, но seman
 
 ```html
 <button
-  type="button"
-  aria-label="Закрыть"
+    aria-label="Закрыть"
+    type="button"
 >
-  <svg
-    aria-hidden="true"
-    viewBox="0 0 24 24"
-  >
-    ...
-  </svg>
+    <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+    >
+        ...
+    </svg>
 </button>
 ```
 
@@ -3247,8 +3247,8 @@ touch/keyboard users.
 
 ```html
 <button type="button">
-  <svg aria-hidden="true">...</svg>
-  Скачать
+    <svg aria-hidden="true">...</svg>
+    Скачать
 </button>
 ```
 
@@ -3347,9 +3347,9 @@ browser — spellcheck, hyphenation и другую language-specific обраб
 
 ```html
 <p>
-  Документ называется
-  <span lang="en">Web Content Accessibility Guidelines</span>
-  .
+    Документ называется
+    <span lang="en">Web Content Accessibility Guidelines</span>
+    .
 </p>
 ```
 
@@ -3397,8 +3397,8 @@ Semantic element выбирают по **назначению**, а не по de
 ```html
 <nav aria-label="Основная навигация">...</nav>
 <main>
-  <h1>Отчеты</h1>
-  <button type="button">Создать отчет</button>
+    <h1>Отчеты</h1>
+    <button type="button">Создать отчет</button>
 </main>
 ```
 
@@ -3454,8 +3454,8 @@ media queries видят не ту ширину, которую ожидает �
 
 ```html
 <meta
-  name="viewport"
-  content="width=device-width, initial-scale=1"
+    content="width=device-width, initial-scale=1"
+    name="viewport"
 />
 ```
 
@@ -3468,9 +3468,9 @@ media queries видят не ту ширину, которую ожидает �
 
 ```css
 @media (width <= 48rem) {
-  .layout {
-    grid-template-columns: 1fr;
-  }
+    .layout {
+        grid-template-columns: 1fr;
+    }
 }
 ```
 
@@ -3517,9 +3517,9 @@ Favicon — не одна обязательная картинка опреде
 
 ```html
 <link
-  rel="icon"
-  href="/favicon.svg"
-  type="image/svg+xml"
+    href="/favicon.svg"
+    rel="icon"
+    type="image/svg+xml"
 />
 ```
 
@@ -3527,14 +3527,14 @@ Favicon — не одна обязательная картинка опреде
 
 ```html
 <link
-  rel="icon"
-  href="/favicon-32.png"
-  sizes="32x32"
-  type="image/png"
+    href="/favicon-32.png"
+    rel="icon"
+    sizes="32x32"
+    type="image/png"
 />
 <link
-  rel="apple-touch-icon"
-  href="/apple-touch-icon.png"
+    href="/apple-touch-icon.png"
+    rel="apple-touch-icon"
 />
 ```
 
@@ -3583,8 +3583,8 @@ platform icons и требования конкретных search/social consum
 
 ```html
 <link
-  rel="canonical"
-  href="https://example.com/products/42"
+    href="https://example.com/products/42"
+    rel="canonical"
 />
 ```
 
@@ -3640,8 +3640,8 @@ snippet также не гарантирован.
 ```html
 <title>Angular signals: руководство и примеры | Example</title>
 <meta
-  name="description"
-  content="Разбираем Angular signals, computed и effect на практических примерах."
+    content="Разбираем Angular signals, computed и effect на практических примерах."
+    name="description"
 />
 ```
 
@@ -3662,8 +3662,8 @@ Browser показывает его во вкладке/history, а search engin
 
 ```html
 <meta
-  name="description"
-  content="Практическое руководство по Angular signals с примерами state, computed values и effects."
+    content="Практическое руководство по Angular signals с примерами state, computed values и effects."
+    name="description"
 />
 ```
 
@@ -3903,24 +3903,24 @@ Open Graph Protocol позволяет странице сообщить social 
 
 ```html
 <meta
-  property="og:title"
-  content="Angular signals: практическое руководство"
+    content="Angular signals: практическое руководство"
+    property="og:title"
 />
 <meta
-  property="og:type"
-  content="article"
+    content="article"
+    property="og:type"
 />
 <meta
-  property="og:url"
-  content="https://example.com/angular/signals"
+    content="https://example.com/angular/signals"
+    property="og:url"
 />
 <meta
-  property="og:image"
-  content="https://example.com/assets/signals-cover.png"
+    content="https://example.com/assets/signals-cover.png"
+    property="og:image"
 />
 <meta
-  property="og:description"
-  content="Signals, computed и effect на практических примерах."
+    content="Signals, computed и effect на практических примерах."
+    property="og:description"
 />
 ```
 
@@ -3938,12 +3938,12 @@ Open Graph и обычная SEO metadata пересекаются, но не и
 ```html
 <title>...</title>
 <meta
-  name="description"
-  content="..."
+    content="..."
+    name="description"
 />
 <meta
-  property="og:title"
-  content="..."
+    content="..."
+    property="og:title"
 />
 ```
 
@@ -3995,9 +3995,9 @@ SSR или prerender сокращает этот путь:
 
 ```html
 <main>
-  <h1>Angular signals</h1>
-  <p>...</p>
-  <a href="/angular/effects">Effects</a>
+    <h1>Angular signals</h1>
+    <p>...</p>
+    <a href="/angular/effects">Effects</a>
 </main>
 ```
 
@@ -4129,10 +4129,10 @@ SVG подходит для logos, icons, charts и простой график�
 
 ```html
 <svg
-  viewBox="0 0 24 24"
-  aria-hidden="true"
+    aria-hidden="true"
+    viewBox="0 0 24 24"
 >
-  <path d="..." />
+    <path d="..." />
 </svg>
 ```
 
@@ -4186,12 +4186,12 @@ desktop/retina, хотя визуально ему достаточно гора
 
 ```html
 <img
-  src="photo-800.jpg"
-  srcset="photo-480.jpg 480w, photo-800.jpg 800w, photo-1600.jpg 1600w"
-  sizes="(max-width: 40rem) 100vw, 50vw"
-  width="1600"
-  height="900"
-  alt="Команда за рабочим столом"
+    alt="Команда за рабочим столом"
+    height="900"
+    sizes="(max-width: 40rem) 100vw, 50vw"
+    src="photo-800.jpg"
+    srcset="photo-480.jpg 480w, photo-800.jpg 800w, photo-1600.jpg 1600w"
+    width="1600"
 />
 ```
 
@@ -4208,11 +4208,11 @@ desktop/retina, хотя визуально ему достаточно гора
 
 ```html
 <img
-  src="avatar.png"
-  srcset="avatar.png 1x, avatar@2x.png 2x"
-  width="48"
-  height="48"
-  alt="Максим"
+    alt="Максим"
+    height="48"
+    src="avatar.png"
+    srcset="avatar.png 1x, avatar@2x.png 2x"
+    width="48"
 />
 ```
 
@@ -4250,11 +4250,11 @@ resource выбирает browser — это declarative negotiation, а не JS
 
 ```html
 <img
-  src="gallery-12.jpg"
-  loading="lazy"
-  width="800"
-  height="600"
-  alt="Зал музея"
+    alt="Зал музея"
+    height="600"
+    loading="lazy"
+    src="gallery-12.jpg"
+    width="800"
 />
 ```
 
@@ -4271,9 +4271,9 @@ resource выбирает browser — это declarative negotiation, а не JS
 
 ```html
 <img
-  src="hero.jpg"
-  loading="lazy"
-  alt="..."
+    alt="..."
+    loading="lazy"
+    src="hero.jpg"
 />
 ```
 
@@ -4284,11 +4284,11 @@ Critical image обычно грузят eagerly, а при необходимо
 
 ```html
 <img
-  src="card.jpg"
-  loading="lazy"
-  width="640"
-  height="360"
-  alt="..."
+    alt="..."
+    height="360"
+    loading="lazy"
+    src="card.jpg"
+    width="640"
 />
 ```
 
@@ -4323,8 +4323,8 @@ Meaningful image:
 
 ```html
 <img
-  src="chart.png"
-  alt="Продажи выросли с 12 до 18 млн рублей за второй квартал"
+    alt="Продажи выросли с 12 до 18 млн рублей за второй квартал"
+    src="chart.png"
 />
 ```
 
@@ -4334,8 +4334,8 @@ Decorative image:
 
 ```html
 <img
-  src="separator.svg"
-  alt=""
+    alt=""
+    src="separator.svg"
 />
 ```
 
@@ -4346,11 +4346,11 @@ attribute user agent/AT может пытаться восстановить alt
 
 ```html
 <a href="/download">
-  <img
-    src="download.svg"
-    alt=""
-  />
-  Скачать отчет
+    <img
+        alt=""
+        src="download.svg"
+    />
+    Скачать отчет
 </a>
 ```
 
@@ -4360,10 +4360,10 @@ attribute user agent/AT может пытаться восстановить alt
 
 ```html
 <a href="/home">
-  <img
-    src="logo.svg"
-    alt="Компания Example — на главную"
-  />
+    <img
+        alt="Компания Example — на главную"
+        src="logo.svg"
+    />
 </a>
 ```
 
@@ -4400,20 +4400,20 @@ attribute user agent/AT может пытаться восстановить alt
 
 ```html
 <picture>
-  <source
-    srcset="hero.avif"
-    type="image/avif"
-  />
-  <source
-    srcset="hero.webp"
-    type="image/webp"
-  />
-  <img
-    src="hero.jpg"
-    width="1600"
-    height="900"
-    alt="Город ночью"
-  />
+    <source
+        srcset="hero.avif"
+        type="image/avif"
+    />
+    <source
+        srcset="hero.webp"
+        type="image/webp"
+    />
+    <img
+        alt="Город ночью"
+        height="900"
+        src="hero.jpg"
+        width="1600"
+    />
 </picture>
 ```
 
@@ -4424,14 +4424,14 @@ Browser выбирает первый подходящий source, которы�
 
 ```html
 <picture>
-  <source
-    media="(max-width: 40rem)"
-    srcset="portrait-crop.jpg"
-  />
-  <img
-    src="wide.jpg"
-    alt="Спикер на сцене"
-  />
+    <source
+        media="(max-width: 40rem)"
+        srcset="portrait-crop.jpg"
+    />
+    <img
+        alt="Спикер на сцене"
+        src="wide.jpg"
+    />
 </picture>
 ```
 
@@ -4441,10 +4441,10 @@ Browser выбирает первый подходящий source, которы�
 
 ```html
 <img
-  srcset="photo-480.jpg 480w, photo-960.jpg 960w"
-  sizes="100vw"
-  src="photo-960.jpg"
-  alt="..."
+    alt="..."
+    sizes="100vw"
+    src="photo-960.jpg"
+    srcset="photo-480.jpg 480w, photo-960.jpg 960w"
 />
 ```
 
@@ -4475,16 +4475,16 @@ SVG — это не просто «картинка без пикселей». �
 
 ```html
 <svg
-  viewBox="0 0 24 24"
-  width="24"
-  height="24"
-  aria-hidden="true"
+    aria-hidden="true"
+    height="24"
+    viewBox="0 0 24 24"
+    width="24"
 >
-  <circle
-    cx="12"
-    cy="12"
-    r="10"
-  />
+    <circle
+        cx="12"
+        cy="12"
+        r="10"
+    />
 </svg>
 ```
 
@@ -4505,8 +4505,8 @@ SVG можно доставлять по-разному:
 
 ```html
 <img
-  src="logo.svg"
-  alt="Example"
+    alt="Example"
+    src="logo.svg"
 />
 ```
 
@@ -4548,21 +4548,21 @@ SVG задает geometry:
 
 ```html
 <svg
-  class="icon"
-  viewBox="0 0 24 24"
-  aria-hidden="true"
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    class="icon"
 >
-  <path
-    d="..."
-    fill="currentColor"
-  />
+    <path
+        d="..."
+        fill="currentColor"
+    />
 </svg>
 ```
 
 ```css
 .icon {
-  inline-size: 1.5rem;
-  block-size: 1.5rem;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
 }
 ```
 
@@ -4603,21 +4603,21 @@ attributes или CSS. Обычно сохраняют aspect ratio, а для i
 
 ```html
 <svg
-  class="icon"
-  viewBox="0 0 24 24"
-  aria-hidden="true"
+    aria-hidden="true"
+    viewBox="0 0 24 24"
+    class="icon"
 >
-  <path
-    fill="currentColor"
-    d="..."
-  />
+    <path
+        d="..."
+        fill="currentColor"
+    />
 </svg>
 ```
 
 ```css
 .icon {
-  width: 1.5rem;
-  height: 1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
 }
 ```
 
@@ -4638,16 +4638,16 @@ attributes или CSS. Обычно сохраняют aspect ratio, а для i
 
 ```css
 .icon--s {
-  width: 1rem;
-  height: 1rem;
+    width: 1rem;
+    height: 1rem;
 }
 .icon--m {
-  width: 1.5rem;
-  height: 1.5rem;
+    width: 1.5rem;
+    height: 1.5rem;
 }
 .icon--l {
-  width: 2rem;
-  height: 2rem;
+    width: 2rem;
+    height: 2rem;
 }
 ```
 
@@ -4676,15 +4676,15 @@ size**.
 
 ```html
 <svg
-  viewBox="0 0 24 24"
-  width="48"
-  height="48"
+    height="48"
+    viewBox="0 0 24 24"
+    width="48"
 >
-  <circle
-    cx="12"
-    cy="12"
-    r="10"
-  />
+    <circle
+        cx="12"
+        cy="12"
+        r="10"
+    />
 </svg>
 ```
 
@@ -4740,11 +4740,11 @@ browser вписывает в этот viewport. Поэтому `viewBox="0 0 24
 
 ```html
 <svg
-  viewBox="0 0 24 24"
-  width="48"
-  height="48"
+    height="48"
+    viewBox="0 0 24 24"
+    width="48"
 >
-  ...
+    ...
 </svg>
 ```
 
@@ -4758,8 +4758,8 @@ browser вписывает в этот viewport. Поэтому `viewBox="0 0 24
 
 ```css
 svg {
-  width: 2rem;
-  height: 2rem;
+    width: 2rem;
+    height: 2rem;
 }
 ```
 
@@ -4796,27 +4796,27 @@ CSS `color` текущего element, поэтому icon автоматичес
 
 ```html
 <button class="action">
-  <svg
-    class="icon"
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    <path
-      fill="currentColor"
-      d="..."
-    />
-  </svg>
-  Сохранить
+    <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+        class="icon"
+    >
+        <path
+            d="..."
+            fill="currentColor"
+        />
+    </svg>
+    Сохранить
 </button>
 ```
 
 ```css
 .action {
-  color: var(--text-action);
+    color: var(--text-action);
 }
 
 .action:hover {
-  color: var(--text-action-hover);
+    color: var(--text-action-hover);
 }
 ```
 
@@ -4826,10 +4826,10 @@ SVG path наследует current `color` через `currentColor`.
 
 ```html
 <path
-  d="..."
-  fill="none"
-  stroke="currentColor"
-  stroke-width="2"
+    d="..."
+    fill="none"
+    stroke="currentColor"
+    stroke-width="2"
 />
 ```
 
@@ -4870,13 +4870,13 @@ design-system pipeline, учитывая cache, theming, accessibility и bundle
 
 ```html
 <svg
-  viewBox="0 0 24 24"
-  aria-hidden="true"
+    aria-hidden="true"
+    viewBox="0 0 24 24"
 >
-  <path
-    fill="currentColor"
-    d="..."
-  />
+    <path
+        d="..."
+        fill="currentColor"
+    />
 </svg>
 ```
 
@@ -4895,7 +4895,7 @@ design-system pipeline, учитывая cache, theming, accessibility и bundle
 
 ```html
 <svg aria-hidden="true">
-  <use href="#icon-search" />
+    <use href="#icon-search" />
 </svg>
 ```
 
@@ -4915,8 +4915,8 @@ Trade-offs:
 
 ```html
 <img
-  src="/icons/search.svg"
-  alt=""
+    alt=""
+    src="/icons/search.svg"
 />
 ```
 
@@ -5037,13 +5037,13 @@ component не зависит от длины и порядка English strings*
 
 ```html
 <button type="button">
-  <svg
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    ...
-  </svg>
-  Поиск
+    <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+    >
+        ...
+    </svg>
+    Поиск
 </button>
 ```
 
@@ -5053,15 +5053,15 @@ Button уже имеет accessible name «Поиск», поэтому отде
 
 ```html
 <button
-  type="button"
-  aria-label="Закрыть"
+    aria-label="Закрыть"
+    type="button"
 >
-  <svg
-    viewBox="0 0 24 24"
-    aria-hidden="true"
-  >
-    ...
-  </svg>
+    <svg
+        aria-hidden="true"
+        viewBox="0 0 24 24"
+    >
+        ...
+    </svg>
 </button>
 ```
 
@@ -5071,13 +5071,13 @@ Interaction owner — button, значит name принадлежит **button*
 
 ```html
 <svg
-  role="img"
-  aria-labelledby="chart-title chart-desc"
-  viewBox="0 0 400 200"
+    aria-labelledby="chart-title chart-desc"
+    role="img"
+    viewBox="0 0 400 200"
 >
-  <title id="chart-title">Динамика выручки</title>
-  <desc id="chart-desc">Рост на 24% за квартал</desc>
-  ...
+    <title id="chart-title">Динамика выручки</title>
+    <desc id="chart-desc">Рост на 24% за квартал</desc>
+    ...
 </svg>
 ```
 
@@ -5192,8 +5192,8 @@ Accessible name отвечает на вопрос **«как этот объе�
 ```html
 <label for="email">Email</label>
 <input
-  id="email"
-  type="email"
+    id="email"
+    type="email"
 />
 ```
 
@@ -5202,10 +5202,10 @@ Accessible name отвечает на вопрос **«как этот объе�
 ```html
 <h2 id="dialog-title">Удалить проект?</h2>
 <div
-  role="dialog"
-  aria-labelledby="dialog-title"
+    aria-labelledby="dialog-title"
+    role="dialog"
 >
-  ...
+    ...
 </div>
 ```
 
@@ -5213,10 +5213,10 @@ Accessible name отвечает на вопрос **«как этот объе�
 
 ```html
 <button
-  type="button"
-  aria-label="Закрыть"
+    aria-label="Закрыть"
+    type="button"
 >
-  <svg aria-hidden="true">...</svg>
+    <svg aria-hidden="true">...</svg>
 </button>
 ```
 
@@ -5266,8 +5266,8 @@ Live region нужна, когда DOM изменился **вне текуще�
 
 ```html
 <p
-  id="save-status"
-  role="status"
+    id="save-status"
+    role="status"
 ></p>
 ```
 
@@ -5332,16 +5332,16 @@ JSON-LD размещают в отдельном script block:
 
 ```html
 <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "Article",
-    "headline": "Frontend interview questions",
-    "datePublished": "2026-08-19",
-    "author": {
-      "@type": "Organization",
-      "name": "Angular-RU"
+    {
+        "@context": "https://schema.org",
+        "@type": "Article",
+        "headline": "Frontend interview questions",
+        "datePublished": "2026-08-19",
+        "author": {
+            "@type": "Organization",
+            "name": "Angular-RU"
+        }
     }
-  }
 </script>
 ```
 

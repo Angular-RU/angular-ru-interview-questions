@@ -107,8 +107,8 @@ console.log(user.name); // Bob
 
 ```js
 function increment(count) {
-  count += 1;
-  return count;
+    count += 1;
+    return count;
 }
 
 const count = 10;
@@ -148,7 +148,7 @@ console.log(next); // 11
 
 ```js
 function swap(a, b) {
-  [a, b] = [b, a];
+    [a, b] = [b, a];
 }
 
 const a = {id: 1};
@@ -225,7 +225,7 @@ const state = {profile: {city: 'Rome'}};
 const snapshot = state;
 
 function updateCity(profile) {
-  profile.city = 'Paris';
+    profile.city = 'Paris';
 }
 
 updateCity(state.profile);
@@ -260,8 +260,8 @@ console.log(snapshot.profile.city); // Paris
 
 ```js
 function replaceUser(user) {
-  user = {name: 'Bob'};
-  return user;
+    user = {name: 'Bob'};
+    return user;
 }
 
 let user = {name: 'Alice'};
@@ -344,9 +344,9 @@ DOM nodes и некоторые class semantics он не копирует.
 ```js
 let assigned = 0;
 const target = {
-  set value(v) {
-    assigned = v;
-  },
+    set value(v) {
+        assigned = v;
+    },
 };
 
 Object.assign(target, {value: 42});
@@ -388,10 +388,10 @@ JSON описывает только числа, строки, логическ�
 
 ```js
 const data = {
-  absent: undefined,
-  list: [undefined, NaN, Infinity],
-  date: new Date('2026-01-01T00:00:00Z'),
-  map: new Map([['a', 1]]),
+    absent: undefined,
+    list: [undefined, NaN, Infinity],
+    date: new Date('2026-01-01T00:00:00Z'),
+    map: new Map([['a', 1]]),
 };
 const copy = JSON.parse(JSON.stringify(data));
 
@@ -436,12 +436,12 @@ JSON.parse() и JSON.stringify() выполняют синхронную раб�
 
 ```js
 function parseMeasured(payload) {
-  const start = performance.now();
-  const result = JSON.parse(payload);
-  const parseDuration = performance.now() - start;
+    const start = performance.now();
+    const result = JSON.parse(payload);
+    const parseDuration = performance.now() - start;
 
-  console.log(parseDuration); // измеренное время разбора в миллисекундах
-  return result;
+    console.log(parseDuration); // измеренное время разбора в миллисекундах
+    return result;
 }
 ```
 
@@ -477,9 +477,9 @@ Web Worker позволяет выполнить разбор и тяжелое 
 
 ```js
 function test() {
-  const name = 'Max';
+    const name = 'Max';
 
-  console.log(name); // доступна
+    console.log(name); // доступна
 }
 
 console.log(name); // ошибка: name не видна снаружи
@@ -495,7 +495,7 @@ console.log(name); // ошибка: name не видна снаружи
 const appName = 'My App';
 
 function log() {
-  console.log(appName);
+    console.log(appName);
 }
 ```
 
@@ -505,13 +505,13 @@ var виден внутри всей функции:
 
 ```js
 function test() {
-  var x = 1;
+    var x = 1;
 
-  if (true) {
-    var y = 2;
-  }
+    if (true) {
+        var y = 2;
+    }
 
-  console.log(y); // 2
+    console.log(y); // 2
 }
 ```
 
@@ -521,8 +521,8 @@ let и const видны только внутри блока {}:
 
 ```js
 if (true) {
-  const x = 1;
-  let y = 2;
+    const x = 1;
+    let y = 2;
 }
 
 console.log(x); // ошибка
@@ -610,7 +610,7 @@ call
 
 ```js
 function greet(city, age) {
-  console.log(`${this.name}, ${city}, ${age}`);
+    console.log(`${this.name}, ${city}, ${age}`);
 }
 
 const user = {name: 'Max'};
@@ -623,7 +623,7 @@ greet.call(user, 'Moscow', 32);
 
 ```js
 function greet(city, age) {
-  console.log(`${this.name}, ${city}, ${age}`);
+    console.log(`${this.name}, ${city}, ${age}`);
 }
 
 const user = {name: 'Max'};
@@ -638,7 +638,7 @@ bind тоже работает с this, но не вызывает функци�
 
 ```js
 function greet(city) {
-  console.log(`${this.name} from ${city}`);
+    console.log(`${this.name} from ${city}`);
 }
 
 const user = {name: 'Max'};
@@ -711,8 +711,8 @@ Object.fromEntries() преобразует iterable пар [key, value] в об
 
 ```ts
 const entries = [
-  ['name', 'Max'],
-  ['role', 'frontend'],
+    ['name', 'Max'],
+    ['role', 'frontend'],
 ];
 
 const user = Object.fromEntries(entries);
@@ -723,12 +723,14 @@ const user = Object.fromEntries(entries);
 
 ```ts
 const params = {
-  search: 'angular',
-  page: 1,
-  empty: undefined,
+    search: 'angular',
+    page: 1,
+    empty: undefined,
 };
 
-const cleaned = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== undefined));
+const cleaned = Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined),
+);
 
 // { search: "angular", page: 1 }
 ```
@@ -752,14 +754,14 @@ Reduce передает callback накопленный результат, те
 
 ```js
 const orders = [
-  {currency: 'EUR', amount: 10},
-  {currency: 'USD', amount: 5},
-  {currency: 'EUR', amount: 20},
+    {currency: 'EUR', amount: 10},
+    {currency: 'USD', amount: 5},
+    {currency: 'EUR', amount: 20},
 ];
 
 const totals = orders.reduce((result, {currency, amount}) => {
-  result.set(currency, (result.get(currency) ?? 0) + amount);
-  return result;
+    result.set(currency, (result.get(currency) ?? 0) + amount);
+    return result;
 }, new Map());
 
 console.log([...totals]); // [['EUR', 30], ['USD', 5]]
@@ -870,9 +872,9 @@ Object.groupBy() группирует элементы iterable по ключу,
 
 ```ts
 const operations = [
-  {date: '2017-07-31', amount: 5422},
-  {date: '2018-03-31', amount: 5654},
-  {date: '2017-08-31', amount: 5451},
+    {date: '2017-07-31', amount: 5422},
+    {date: '2018-03-31', amount: 5654},
+    {date: '2017-08-31', amount: 5451},
 ];
 
 const byYear = Object.groupBy(operations, ({date}) => date.slice(0, 4));
@@ -909,9 +911,9 @@ const active = {label: 'active'};
 const archived = {label: 'archived'};
 
 const users = [
-  {name: 'Max', status: active},
-  {name: 'Anna', status: archived},
-  {name: 'Kate', status: active},
+    {name: 'Max', status: active},
+    {name: 'Anna', status: archived},
+    {name: 'Kate', status: active},
 ];
 
 const grouped = Map.groupBy(users, ({status}) => status);
@@ -940,8 +942,8 @@ Object.hasOwn(object, key) проверяет, есть ли свойство н
 
 ```ts
 const user = Object.create({role: 'admin'}) as {
-  name?: string;
-  role: string;
+    name?: string;
+    role: string;
 };
 
 user.name = 'Max';
@@ -1053,8 +1055,8 @@ console.log(nested.flat()); // [1, [2], 3]
 console.log(nested.flat(2)); // [1, 2, 3]
 
 const items = [
-  {id: 1, tags: ['a', 'b']},
-  {id: 2, tags: ['c']},
+    {id: 1, tags: ['a', 'b']},
+    {id: 2, tags: ['c']},
 ];
 console.log(items.flatMap(({id, tags}) => tags.map((tag) => ({id, tag}))));
 // [{id: 1, tag: 'a'}, {id: 1, tag: 'b'}, {id: 2, tag: 'c'}]
@@ -1088,9 +1090,9 @@ flatMap() короче выражает преобразование, при к�
 
 ```js
 const rows = [
-  {id: 'A', values: [10, 20]},
-  {id: 'B', values: []},
-  {id: 'C', values: [30]},
+    {id: 'A', values: [10, 20]},
+    {id: 'B', values: []},
+    {id: 'C', values: [30]},
 ];
 
 const cells = rows.flatMap(({id, values}) => values.map((value) => id + ':' + value));
@@ -1131,9 +1133,9 @@ console.log(numbers.toSorted((a, b) => a - b)); // [2, 10, 30]
 console.log(numbers); // [10, 2, 30]
 
 const tickets = [
-  {id: 'a', rank: 2},
-  {id: 'b', rank: 1},
-  {id: 'c', rank: 2},
+    {id: 'a', rank: 2},
+    {id: 'b', rank: 1},
+    {id: 'c', rank: 2},
 ];
 const sorted = tickets.toSorted((a, b) => a.rank - b.rank);
 console.log(sorted.map((x) => x.id)); // ['b', 'a', 'c']
@@ -1248,17 +1250,17 @@ With заменяет значение в уже существующей поз
 
 ```js
 const rows = [
-  {id: 1, done: false},
-  {id: 2, done: false},
+    {id: 1, done: false},
+    {id: 2, done: false},
 ];
 const updated = rows.with(-1, {...rows.at(-1), done: true});
 console.log(rows[1].done, updated[1].done); // false true
 console.log(updated[0] === rows[0]); // true
 
 try {
-  rows.with(2, {id: 3, done: true});
+    rows.with(2, {id: 3, done: true});
 } catch (error) {
-  console.log(error.name); // RangeError
+    console.log(error.name); // RangeError
 }
 ```
 
@@ -1502,8 +1504,8 @@ fulfillment, возвращенный promise ожидается, а синхр�
 ```js
 const order = [];
 const result = Promise.try(() => {
-  order.push('callback');
-  return 42;
+    order.push('callback');
+    return 42;
 });
 result.then((value) => order.push(value));
 order.push('outside');
@@ -1547,7 +1549,10 @@ second.resolve('B');
 first.resolve('A');
 console.log(await combined); // ['A', 'B']
 
-const results = await Promise.allSettled([Promise.resolve('profile'), Promise.reject('offline')]);
+const results = await Promise.allSettled([
+    Promise.resolve('profile'),
+    Promise.reject('offline'),
+]);
 console.log(results);
 // [{status: 'fulfilled', value: 'profile'}, {status: 'rejected', reason: 'offline'}]
 ```
@@ -1585,9 +1590,9 @@ const effects = [];
 const sideEffect = pending.promise.then(() => effects.push('saved'));
 
 try {
-  await Promise.all([Promise.reject(new Error('validation')), sideEffect]);
+    await Promise.all([Promise.reject(new Error('validation')), sideEffect]);
 } catch (error) {
-  console.log(error.message, effects); // validation []
+    console.log(error.message, effects); // validation []
 }
 pending.resolve();
 await sideEffect;
@@ -1627,9 +1632,9 @@ const result = Promise.race([work.promise, deadline.promise]);
 
 deadline.reject(new Error('timeout'));
 try {
-  await result;
+    await result;
 } catch (error) {
-  console.log(error.message); // timeout
+    console.log(error.message); // timeout
 }
 work.resolve('late result');
 console.log(await work.promise); // late result
@@ -1739,20 +1744,20 @@ Promise.withResolvers () создает promise и отдельно возвра
 
 ```js
 async function waitForEvent(target, signal) {
-  signal.throwIfAborted();
-  const {promise, resolve, reject} = Promise.withResolvers();
-  const onEvent = (event) => resolve(event);
-  const onAbort = () => reject(signal.reason);
+    signal.throwIfAborted();
+    const {promise, resolve, reject} = Promise.withResolvers();
+    const onEvent = (event) => resolve(event);
+    const onAbort = () => reject(signal.reason);
 
-  target.addEventListener('done', onEvent, {once: true});
-  signal.addEventListener('abort', onAbort, {once: true});
+    target.addEventListener('done', onEvent, {once: true});
+    signal.addEventListener('abort', onAbort, {once: true});
 
-  try {
-    return await promise;
-  } finally {
-    target.removeEventListener('done', onEvent);
-    signal.removeEventListener('abort', onAbort);
-  }
+    try {
+        return await promise;
+    } finally {
+        target.removeEventListener('done', onEvent);
+        signal.removeEventListener('abort', onAbort);
+    }
 }
 
 const target = new EventTarget();
@@ -1941,14 +1946,14 @@ IDNA не защищает от визуально похожих доменов
 
 ```ts
 function searchUrl(query: string, page: number) {
-  const url = new URL('/api/search', 'https://example.com');
-  url.searchParams.set('query', query);
-  url.searchParams.set('page', String(page));
-  return url;
+    const url = new URL('/api/search', 'https://example.com');
+    url.searchParams.set('query', query);
+    url.searchParams.set('page', String(page));
+    return url;
 }
 
 function itemUrl(id: string) {
-  return new URL('/items/' + encodeURIComponent(id), 'https://example.com');
+    return new URL('/items/' + encodeURIComponent(id), 'https://example.com');
 }
 
 searchUrl('a&b#c', 2).href; // "https://example.com/api/search?query=a%26b%23c&page=2"
@@ -1993,9 +1998,9 @@ controller.abort(); // AbortError
 console.log(signal.aborted); // true
 
 try {
-  signal.throwIfAborted();
+    signal.throwIfAborted();
 } catch (error) {
-  console.log(error.name); // AbortError
+    console.log(error.name); // AbortError
 }
 ```
 
@@ -2027,12 +2032,12 @@ AbortSignal.any объединяет несколько источников о�
 
 ```js
 async function loadJson(url, userSignal, timeoutMs = 5_000) {
-  const signal = AbortSignal.any([userSignal, AbortSignal.timeout(timeoutMs)]);
-  const response = await fetch(url, {signal});
-  if (!response.ok) {
-    throw new Error('HTTP ' + response.status);
-  }
-  return await response.json();
+    const signal = AbortSignal.any([userSignal, AbortSignal.timeout(timeoutMs)]);
+    const response = await fetch(url, {signal});
+    if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+    }
+    return await response.json();
 }
 ```
 
@@ -2067,31 +2072,31 @@ DOMException TimeoutError, обычный abort без причины — AbortE
 
 ```js
 function latestSearch(load, render) {
-  let active;
-  async function search(query) {
-    active?.abort();
-    const controller = new AbortController();
-    active = controller;
+    let active;
+    async function search(query) {
+        active?.abort();
+        const controller = new AbortController();
+        active = controller;
 
-    try {
-      const result = await load(query, controller.signal);
-      if (active === controller && !controller.signal.aborted) {
-        render(result);
-      }
-    } catch (error) {
-      if (!controller.signal.aborted) throw error;
-    } finally {
-      if (active === controller) active = undefined;
+        try {
+            const result = await load(query, controller.signal);
+            if (active === controller && !controller.signal.aborted) {
+                render(result);
+            }
+        } catch (error) {
+            if (!controller.signal.aborted) throw error;
+        } finally {
+            if (active === controller) active = undefined;
+        }
     }
-  }
 
-  return {
-    search,
-    cancel() {
-      active?.abort();
-      active = undefined;
-    },
-  };
+    return {
+        search,
+        cancel() {
+            active?.abort();
+            active = undefined;
+        },
+    };
 }
 ```
 
@@ -2184,16 +2189,16 @@ DevTools Network показывает обе части и timing.
 
 ```js
 async function readProduct(url) {
-  const request = new Request(url, {
-    headers: {Accept: 'application/json'},
-  });
-  const response = await fetch(request);
+    const request = new Request(url, {
+        headers: {Accept: 'application/json'},
+    });
+    const response = await fetch(request);
 
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
 
-  return response.json();
+    return response.json();
 }
 ```
 
@@ -2264,13 +2269,13 @@ Fetch не отклоняет Promise только из-за статуса 404 
 
 ```js
 async function readJsonOrEmpty(url) {
-  const response = await fetch(url);
+    const response = await fetch(url);
 
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
 
-  return response.status === 204 ? null : response.json();
+    return response.status === 204 ? null : response.json();
 }
 ```
 
@@ -2306,24 +2311,24 @@ Content-Type описывает фактический формат содерж
 
 ```js
 async function saveProduct(url, etag, product) {
-  const response = await fetch(url, {
-    method: 'PUT',
-    headers: {
-      'Content-Type': 'application/json',
-      'If-Match': etag,
-    },
-    body: JSON.stringify(product),
-  });
+    const response = await fetch(url, {
+        method: 'PUT',
+        headers: {
+            'Content-Type': 'application/json',
+            'If-Match': etag,
+        },
+        body: JSON.stringify(product),
+    });
 
-  if (response.status === 412) {
-    return 'conflict';
-  }
+    if (response.status === 412) {
+        return 'conflict';
+    }
 
-  if (!response.ok) {
-    throw new Error(`HTTP ${response.status}`);
-  }
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
 
-  return 'saved';
+    return 'saved';
 }
 ```
 
@@ -2359,9 +2364,9 @@ Body содержит данные операции, например JSON, form
 
 ```js
 const request = new Request('https://api.example.test/users', {
-  method: 'POST',
-  headers: {'Content-Type': 'application/json'},
-  body: JSON.stringify({name: 'Max', role: 'frontend'}),
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({name: 'Max', role: 'frontend'}),
 });
 
 console.log(await request.text());
@@ -2396,10 +2401,10 @@ JSON body — текстовое представление данных, опр
 
 ```js
 const payload = {
-  date: new Date('2026-01-02T03:04:05Z'),
-  optional: undefined,
-  items: [undefined, NaN],
-  mapping: new Map([['a', 1]]),
+    date: new Date('2026-01-02T03:04:05Z'),
+    optional: undefined,
+    items: [undefined, NaN],
+    mapping: new Map([['a', 1]]),
 };
 const encoded = JSON.stringify(payload);
 console.log(JSON.parse(encoded));
@@ -2478,8 +2483,8 @@ const form = new FormData();
 form.append('name', 'Max');
 
 const request = new Request('https://api.example.test/users', {
-  method: 'POST',
-  body: form,
+    method: 'POST',
+    body: form,
 });
 
 console.log(request.headers.get('Content-Type'));
@@ -2783,9 +2788,9 @@ const controller = new AbortController();
 const timeoutId = setTimeout(() => controller.abort(), 5000);
 
 try {
-  await fetch('/api/search', {signal: controller.signal});
+    await fetch('/api/search', {signal: controller.signal});
 } finally {
-  clearTimeout(timeoutId);
+    clearTimeout(timeoutId);
 }
 ```
 
@@ -2989,24 +2994,24 @@ Hydration — это процесс, при котором JavaScript подкл
 
 ```html
 <button
-  id="counter"
-  data-count="0"
+    id="counter"
+    data-count="0"
 >
-  0
+    0
 </button>
 
 <script type="module">
-  const button = document.querySelector('#counter');
+    const button = document.querySelector('#counter');
 
-  if (button instanceof HTMLButtonElement) {
-    let count = Number(button.dataset.count ?? 0);
+    if (button instanceof HTMLButtonElement) {
+        let count = Number(button.dataset.count ?? 0);
 
-    button.addEventListener('click', () => {
-      count += 1;
-      button.dataset.count = String(count);
-      button.textContent = String(count);
-    });
-  }
+        button.addEventListener('click', () => {
+            count += 1;
+            button.dataset.count = String(count);
+            button.textContent = String(count);
+        });
+    }
 </script>
 ```
 
@@ -3195,15 +3200,15 @@ JavaScript в браузере выполняется в основном в о�
 console.log('1');
 
 setTimeout(() => {
-  console.log('2');
+    console.log('2');
 }, 0);
 
 Promise.resolve().then(() => {
-  console.log('3');
+    console.log('3');
 });
 
 queueMicrotask(() => {
-  console.log('4');
+    console.log('4');
 });
 
 console.log('5');
@@ -3247,11 +3252,11 @@ console.log('5');
 
 ```ts
 class Counter {
-  count = 0;
+    count = 0;
 
-  increment = (): void => {
-    this.count += 1;
-  };
+    increment = (): void => {
+        this.count += 1;
+    };
 }
 ```
 
@@ -3277,9 +3282,9 @@ Promise представляет будущий результат одной а
 
 ```ts
 fetch('/api/users')
-  .then((response) => response.json())
-  .catch((error: unknown) => handleError(error))
-  .finally(() => hideLoader());
+    .then((response) => response.json())
+    .catch((error: unknown) => handleError(error))
+    .finally(() => hideLoader());
 ```
 
 Обработчики `then`, `catch` и `finally` выполняются как microtasks. `async/await` — более читаемый синтаксис поверх
@@ -3334,13 +3339,13 @@ Promise.
 
 ```ts
 interface UserRepository {
-  findById(id: string): Promise<User | null>;
+    findById(id: string): Promise<User | null>;
 }
 
 class HttpUserRepository implements UserRepository {
-  async findById(id: string): Promise<User | null> {
-    return loadUser(id);
-  }
+    async findById(id: string): Promise<User | null> {
+        return loadUser(id);
+    }
 }
 ```
 
@@ -3367,10 +3372,10 @@ class HttpUserRepository implements UserRepository {
 
 ```ts
 class User {
-  constructor(
-    readonly id: string,
-    readonly name: string,
-  ) {}
+    constructor(
+        readonly id: string,
+        readonly name: string,
+    ) {}
 }
 ```
 
@@ -3496,8 +3501,8 @@ Map полезен, когда ключи не только строки, ког
 
 ```ts
 const user = {
-  id: '42',
-  name: 'Ann',
+    id: '42',
+    name: 'Ann',
 };
 ```
 
@@ -3597,8 +3602,8 @@ JavaScript `number` использует IEEE 754 double precision floating poin
 ```ts
 const totalCents = 10 + 20;
 const formatted = new Intl.NumberFormat('ru-RU', {
-  style: 'currency',
-  currency: 'RUB',
+    style: 'currency',
+    currency: 'RUB',
 }).format(totalCents / 100);
 ```
 
@@ -3622,8 +3627,8 @@ Intl дает стандартные formatter APIs для дат, чисел, �
 
 ```ts
 const price = new Intl.NumberFormat('ru-RU', {
-  style: 'currency',
-  currency: 'RUB',
+    style: 'currency',
+    currency: 'RUB',
 }).format(1250);
 ```
 
@@ -3875,9 +3880,9 @@ DOM nodes. Замыкание может удерживать большой о�
 
 ```js
 window.__leaks.push({
-  node,
-  payload,
-  handleClick,
+    node,
+    payload,
+    handleClick,
 });
 ```
 
@@ -4318,7 +4323,7 @@ Performance budget — измеримый контракт команды на �
 
 ```js
 function withinBudget(initialChunkBytes, limitBytes) {
-  return initialChunkBytes.reduce((sum, bytes) => sum + bytes, 0) <= limitBytes;
+    return initialChunkBytes.reduce((sum, bytes) => sum + bytes, 0) <= limitBytes;
 }
 ```
 
@@ -4359,9 +4364,9 @@ layout. CLS полезен везде, где внезапные сдвиги м
 
 ```js
 function percentile75(samples) {
-  if (!samples.length) throw new Error('Empty sample');
-  const sorted = [...samples].sort((a, b) => a - b);
-  return sorted[Math.ceil(sorted.length * 0.75) - 1];
+    if (!samples.length) throw new Error('Empty sample');
+    const sorted = [...samples].sort((a, b) => a - b);
+    return sorted[Math.ceil(sorted.length * 0.75) - 1];
 }
 ```
 
@@ -4691,9 +4696,9 @@ layout, paint и memory usage. Нужно корректно поддержат�
 
 ```js
 function visibleRange(count, scrollTop, viewport, rowHeight, overscan = 2) {
-  const start = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
-  const end = Math.min(count, Math.ceil((scrollTop + viewport) / rowHeight) + overscan);
-  return {start, end};
+    const start = Math.max(0, Math.floor(scrollTop / rowHeight) - overscan);
+    const end = Math.min(count, Math.ceil((scrollTop + viewport) / rowHeight) + overscan);
+    return {start, end};
 }
 ```
 
@@ -4815,11 +4820,11 @@ Performance budget фиксирует допустимые границы до �
 
 ```json
 {
-  "budgets": {
-    "initialJsKb": 180,
-    "lcpMsP75": 2500,
-    "clsP75": 0.1
-  }
+    "budgets": {
+        "initialJsKb": 180,
+        "lcpMsP75": 2500,
+        "clsP75": 0.1
+    }
 }
 ```
 
@@ -4849,13 +4854,13 @@ listeners и удобно для динамических списков; в Ang
 
 ```js
 list.addEventListener('click', (event) => {
-  const button = event.target.closest('button[data-id]');
+    const button = event.target.closest('button[data-id]');
 
-  if (!button || !list.contains(button)) {
-    return;
-  }
+    if (!button || !list.contains(button)) {
+        return;
+    }
 
-  selectItem(button.dataset.id);
+    selectItem(button.dataset.id);
 });
 ```
 
@@ -5910,11 +5915,11 @@ timers, events, network callbacks. Promise callbacks попадают в microta
 
 ```js
 function add(first, second) {
-  if (second !== undefined) {
-    return first + second;
-  }
+    if (second !== undefined) {
+        return first + second;
+    }
 
-  return (next) => first + next;
+    return (next) => first + next;
 }
 ```
 
@@ -5983,7 +5988,7 @@ IIFE создает собственную function scope, поэтому пер
 
 ```js
 (function () {
-  const secret = 42;
+    const secret = 42;
 })();
 ```
 
@@ -6044,11 +6049,11 @@ setTimeout.
 console.log('one');
 
 setTimeout(() => {
-  console.log('two');
+    console.log('two');
 }, 0);
 
 Promise.resolve().then(() => {
-  console.log('three');
+    console.log('three');
 });
 
 console.log('four');
@@ -6117,9 +6122,9 @@ Automatic Semicolon Insertion вставит semicolon после `return`, ес
 
 ```js
 function getUser() {
-  return {
-    name: 'Max',
-  };
+    return {
+        name: 'Max',
+    };
 }
 ```
 
@@ -6139,7 +6144,7 @@ function getUser() {
 
 ```js
 function duplicate(items) {
-  return [...items, ...items];
+    return [...items, ...items];
 }
 ```
 
@@ -6161,18 +6166,18 @@ function duplicate(items) {
 
 ```js
 for (let value = 1; value <= 100; value += 1) {
-  const isFizz = value % 3 === 0;
-  const isBuzz = value % 5 === 0;
+    const isFizz = value % 3 === 0;
+    const isBuzz = value % 5 === 0;
 
-  if (isFizz && isBuzz) {
-    console.log('fizzbuzz');
-  } else if (isFizz) {
-    console.log('fizz');
-  } else if (isBuzz) {
-    console.log('buzz');
-  } else {
-    console.log(value);
-  }
+    if (isFizz && isBuzz) {
+        console.log('fizzbuzz');
+    } else if (isFizz) {
+        console.log('fizz');
+    } else if (isBuzz) {
+        console.log('buzz');
+    } else {
+        console.log(value);
+    }
 }
 ```
 
@@ -6215,9 +6220,9 @@ IIFE выполняется сразу и создает отдельную scop
 
 ```js
 (function () {
-  const localValue = 'hidden';
+    const localValue = 'hidden';
 
-  window.appName = 'Demo';
+    window.appName = 'Demo';
 })();
 ```
 
@@ -6246,17 +6251,17 @@ IIFE выполняется сразу и создает отдельную scop
 
 ```js
 function chunk(items, size) {
-  if (size <= 0) {
-    throw new Error('Size must be positive');
-  }
+    if (size <= 0) {
+        throw new Error('Size must be positive');
+    }
 
-  const result = [];
+    const result = [];
 
-  for (let index = 0; index < items.length; index += size) {
-    result.push(items.slice(index, index + size));
-  }
+    for (let index = 0; index < items.length; index += size) {
+        result.push(items.slice(index, index + size));
+    }
 
-  return result;
+    return result;
 }
 
 chunk([1, 2, 3, 4, 5], 2); // [[1, 2], [3, 4], [5]]
@@ -6282,22 +6287,22 @@ chunk([1, 2, 3, 4, 5], 2); // [[1, 2], [3, 4], [5]]
 
 ```js
 async function retry(operation, options) {
-  const {attempts, delayMs} = options;
-  let attempt = 0;
+    const {attempts, delayMs} = options;
+    let attempt = 0;
 
-  while (attempt < attempts) {
-    try {
-      return await operation();
-    } catch (error) {
-      attempt += 1;
+    while (attempt < attempts) {
+        try {
+            return await operation();
+        } catch (error) {
+            attempt += 1;
 
-      if (attempt >= attempts) {
-        throw error;
-      }
+            if (attempt >= attempts) {
+                throw error;
+            }
 
-      await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
+            await new Promise((resolve) => setTimeout(resolve, delayMs * attempt));
+        }
     }
-  }
 }
 ```
 
@@ -6328,29 +6333,29 @@ async function retry(operation, options) {
 
 ```js
 class EventEmitter {
-  #listeners = new Map();
+    #listeners = new Map();
 
-  on(eventName, listener) {
-    const listeners = this.#listeners.get(eventName) ?? new Set();
-    listeners.add(listener);
-    this.#listeners.set(eventName, listeners);
+    on(eventName, listener) {
+        const listeners = this.#listeners.get(eventName) ?? new Set();
+        listeners.add(listener);
+        this.#listeners.set(eventName, listeners);
 
-    return () => {
-      listeners.delete(listener);
-    };
-  }
-
-  emit(eventName, payload) {
-    const listeners = this.#listeners.get(eventName);
-
-    if (!listeners) {
-      return;
+        return () => {
+            listeners.delete(listener);
+        };
     }
 
-    for (const listener of [...listeners]) {
-      listener(payload);
+    emit(eventName, payload) {
+        const listeners = this.#listeners.get(eventName);
+
+        if (!listeners) {
+            return;
+        }
+
+        for (const listener of [...listeners]) {
+            listener(payload);
+        }
     }
-  }
 }
 ```
 
@@ -6375,20 +6380,23 @@ class EventEmitter {
 
 ```js
 function getByPath(source, path, fallback) {
-  const parts = path.split('.');
-  let current = source;
+    const parts = path.split('.');
+    let current = source;
 
-  for (const part of parts) {
-    const canReadProperty = current !== null && typeof current === 'object' && Object.hasOwn(current, part);
+    for (const part of parts) {
+        const canReadProperty =
+            current !== null &&
+            typeof current === 'object' &&
+            Object.hasOwn(current, part);
 
-    if (!canReadProperty) {
-      return fallback;
+        if (!canReadProperty) {
+            return fallback;
+        }
+
+        current = current[part];
     }
 
-    current = current[part];
-  }
-
-  return current;
+    return current;
 }
 
 getByPath({user: {name: 'Ada'}}, 'user.name', ''); // 'Ada'
@@ -6417,28 +6425,28 @@ getByPath({user: {name: 'Ada'}}, 'user.name', ''); // 'Ada'
 
 ```js
 function promiseAll(values) {
-  return new Promise((resolve, reject) => {
-    const results = [];
-    let completed = 0;
+    return new Promise((resolve, reject) => {
+        const results = [];
+        let completed = 0;
 
-    if (values.length === 0) {
-      resolve([]);
-      return;
-    }
+        if (values.length === 0) {
+            resolve([]);
+            return;
+        }
 
-    values.forEach((value, index) => {
-      Promise.resolve(value)
-        .then((result) => {
-          results[index] = result;
-          completed += 1;
+        values.forEach((value, index) => {
+            Promise.resolve(value)
+                .then((result) => {
+                    results[index] = result;
+                    completed += 1;
 
-          if (completed === values.length) {
-            resolve(results);
-          }
-        })
-        .catch(reject);
+                    if (completed === values.length) {
+                        resolve(results);
+                    }
+                })
+                .catch(reject);
+        });
     });
-  });
 }
 ```
 

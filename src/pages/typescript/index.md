@@ -260,18 +260,18 @@ UserFacade зависит от узкого контракта, а HTTP-реал
 
 ```ts
 export interface UserRepository {
-  findById(id: string): Observable<User>;
+    findById(id: string): Observable<User>;
 }
 
 export const USER_REPOSITORY = new InjectionToken<UserRepository>('USER_REPOSITORY');
 
 @Injectable({providedIn: 'root'})
 export class UserFacade {
-  private readonly repository = inject(USER_REPOSITORY);
+    private readonly repository = inject(USER_REPOSITORY);
 
-  load(id: string): Observable<User> {
-    return this.repository.findById(id);
-  }
+    load(id: string): Observable<User> {
+        return this.repository.findById(id);
+    }
 }
 ```
 
@@ -352,33 +352,33 @@ export class UserFacade {
 
 ```ts
 interface NotificationChannel {
-  send(message: string): void;
+    send(message: string): void;
 }
 
 abstract class BaseNotificationChannel implements NotificationChannel {
-  constructor(private readonly prefix: string) {}
+    constructor(private readonly prefix: string) {}
 
-  protected format(message: string): string {
-    return `${this.prefix}: ${message}`;
-  }
+    protected format(message: string): string {
+        return `${this.prefix}: ${message}`;
+    }
 
-  abstract send(message: string): void;
+    abstract send(message: string): void;
 }
 
 class EmailChannel extends BaseNotificationChannel {
-  send(message: string): void {
-    sendEmail(this.format(message));
-  }
+    send(message: string): void {
+        sendEmail(this.format(message));
+    }
 }
 
 class PushChannel extends BaseNotificationChannel {
-  send(message: string): void {
-    sendPush(this.format(message));
-  }
+    send(message: string): void {
+        sendPush(this.format(message));
+    }
 }
 
 function notify(channel: NotificationChannel, message: string): void {
-  channel.send(message);
+    channel.send(message);
 }
 ```
 
@@ -963,13 +963,13 @@ Attribute или field - свойство сущности: id, email, status, c
 
 ```ts
 interface BookingDto {
-  id: string;
-  status: 'pending' | 'paid' | 'cancelled';
-  paidAt: string | null;
+    id: string;
+    status: 'pending' | 'paid' | 'cancelled';
+    paidAt: string | null;
 }
 
 type BookingPatch = {
-  status?: BookingDto['status'];
+    status?: BookingDto['status'];
 };
 ```
 
@@ -1494,8 +1494,8 @@ O(f(n)) задает верхнюю границу роста, а Θ(f(n)) - т�
 const usersById = new Map(users.map((user) => [user.id, user]));
 
 const ordersWithUsers = orders.map((order) => ({
-  ...order,
-  user: usersById.get(order.userId),
+    ...order,
+    user: usersById.get(order.userId),
 }));
 ```
 
@@ -1659,26 +1659,26 @@ DFS удобно идет вглубь ветки, BFS обходит урове
 
 ```ts
 function collectInvalidControls(control: AbstractControl): AbstractControl[] {
-  const invalidControls: AbstractControl[] = [];
-  const stack: AbstractControl[] = [control];
+    const invalidControls: AbstractControl[] = [];
+    const stack: AbstractControl[] = [control];
 
-  while (stack.length > 0) {
-    const current = stack.pop();
+    while (stack.length > 0) {
+        const current = stack.pop();
 
-    if (current === undefined) {
-      continue;
+        if (current === undefined) {
+            continue;
+        }
+
+        if (current.invalid) {
+            invalidControls.push(current);
+        }
+
+        if ('controls' in current) {
+            stack.push(...Object.values(current.controls));
+        }
     }
 
-    if (current.invalid) {
-      invalidControls.push(current);
-    }
-
-    if ('controls' in current) {
-      stack.push(...Object.values(current.controls));
-    }
-  }
-
-  return invalidControls;
+    return invalidControls;
 }
 ```
 
@@ -1812,9 +1812,9 @@ Stable sort сохраняет относительный порядок эле�
 
 ```ts
 const sorted = users.toSorted((first, second) => {
-  const byRole = first.role.localeCompare(second.role);
+    const byRole = first.role.localeCompare(second.role);
 
-  return byRole === 0 ? first.name.localeCompare(second.name) : byRole;
+    return byRole === 0 ? first.name.localeCompare(second.name) : byRole;
 });
 ```
 
@@ -1889,8 +1889,8 @@ Adjacency matrix хранит таблицу `n * n`, где быстро про
 
 ```ts
 const dependencies = new Map<string, readonly string[]>([
-  ['checkout', ['shared-ui', 'payments']],
-  ['payments', ['shared-ui']],
+    ['checkout', ['shared-ui', 'payments']],
+    ['payments', ['shared-ui']],
 ]);
 ```
 
@@ -1921,14 +1921,14 @@ API и быть очень глубокими, рекурсивный обход
 const stack: TreeNode[] = [root];
 
 while (stack.length > 0) {
-  const node = stack.pop();
+    const node = stack.pop();
 
-  if (node === undefined) {
-    continue;
-  }
+    if (node === undefined) {
+        continue;
+    }
 
-  processNode(node);
-  stack.push(...node.children);
+    processNode(node);
+    stack.push(...node.children);
 }
 ```
 
@@ -1956,8 +1956,8 @@ Bitwise operations работают с битовым представление
 
 ```ts
 const enum Permission {
-  Read = 1 << 0,
-  Write = 1 << 1,
+    Read = 1 << 0,
+    Write = 1 << 1,
 }
 
 const canWrite = (permissions: number): boolean => (permissions & Permission.Write) !== 0;
@@ -2009,12 +2009,12 @@ Big O помогает оценить, как растет стоимость о
 
 ```ts
 const usersByRole = users.reduce((groups, user) => {
-  const roleUsers = groups.get(user.role) ?? [];
+    const roleUsers = groups.get(user.role) ?? [];
 
-  roleUsers.push(user);
-  groups.set(user.role, roleUsers);
+    roleUsers.push(user);
+    groups.set(user.role, roleUsers);
 
-  return groups;
+    return groups;
 }, new Map<string, User[]>());
 ```
 
@@ -2069,20 +2069,20 @@ Binary search ищет значение в отсортированном мас
 
 ```ts
 function findFirstGreaterOrEqual(values: readonly number[], target: number): number {
-  let left = 0;
-  let right = values.length;
+    let left = 0;
+    let right = values.length;
 
-  while (left < right) {
-    const middle = Math.floor((left + right) / 2);
+    while (left < right) {
+        const middle = Math.floor((left + right) / 2);
 
-    if (values[middle] < target) {
-      left = middle + 1;
-    } else {
-      right = middle;
+        if (values[middle] < target) {
+            left = middle + 1;
+        } else {
+            right = middle;
+        }
     }
-  }
 
-  return left;
+    return left;
 }
 ```
 
@@ -2186,16 +2186,16 @@ Dynamic programming разбивает задачу на пересекающи�
 const priceBySku = new Map<string, number>();
 
 function getPrice(sku: string): number {
-  const cachedPrice = priceBySku.get(sku);
+    const cachedPrice = priceBySku.get(sku);
 
-  if (cachedPrice !== undefined) {
-    return cachedPrice;
-  }
+    if (cachedPrice !== undefined) {
+        return cachedPrice;
+    }
 
-  const price = calculatePrice(sku);
-  priceBySku.set(sku, price);
+    const price = calculatePrice(sku);
+    priceBySku.set(sku, price);
 
-  return price;
+    return price;
 }
 ```
 
@@ -2274,42 +2274,42 @@ position чаще нужен throttle или `requestAnimationFrame`.
 
 ```ts
 class LruCache<TKey, TValue> {
-  private readonly values = new Map<TKey, TValue>();
+    private readonly values = new Map<TKey, TValue>();
 
-  constructor(private readonly capacity: number) {}
+    constructor(private readonly capacity: number) {}
 
-  get(key: TKey): TValue | undefined {
-    if (!this.values.has(key)) {
-      return undefined;
+    get(key: TKey): TValue | undefined {
+        if (!this.values.has(key)) {
+            return undefined;
+        }
+
+        const value = this.values.get(key);
+
+        if (value === undefined) {
+            return undefined;
+        }
+
+        this.values.delete(key);
+        this.values.set(key, value);
+
+        return value;
     }
 
-    const value = this.values.get(key);
+    set(key: TKey, value: TValue): void {
+        if (this.values.has(key)) {
+            this.values.delete(key);
+        }
 
-    if (value === undefined) {
-      return undefined;
+        this.values.set(key, value);
+
+        if (this.values.size > this.capacity) {
+            const oldestKey = this.values.keys().next().value;
+
+            if (oldestKey !== undefined) {
+                this.values.delete(oldestKey);
+            }
+        }
     }
-
-    this.values.delete(key);
-    this.values.set(key, value);
-
-    return value;
-  }
-
-  set(key: TKey, value: TValue): void {
-    if (this.values.has(key)) {
-      this.values.delete(key);
-    }
-
-    this.values.set(key, value);
-
-    if (this.values.size > this.capacity) {
-      const oldestKey = this.values.keys().next().value;
-
-      if (oldestKey !== undefined) {
-        this.values.delete(oldestKey);
-      }
-    }
-  }
 }
 ```
 
@@ -2336,9 +2336,9 @@ class LruCache<TKey, TValue> {
 type UserId = string;
 
 interface User {
-  readonly id: UserId;
-  readonly name: string;
-  readonly role: 'admin' | 'user';
+    readonly id: UserId;
+    readonly name: string;
+    readonly role: 'admin' | 'user';
 }
 ```
 
@@ -2363,7 +2363,10 @@ Union type означает, что значение может принадле
 
 ```ts
 type RequestState<T> =
-  {status: 'idle'} | {status: 'loading'} | {status: 'success'; data: T} | {status: 'error'; error: string};
+    | {status: 'idle'}
+    | {status: 'loading'}
+    | {status: 'success'; data: T}
+    | {status: 'error'; error: string};
 ```
 
 Перед использованием специфичных свойств union нужно сузить тип через `typeof`, `instanceof`, оператор `in`, проверку
@@ -2409,30 +2412,30 @@ Discriminated union часто лучше набора независимых bo
 
 ```ts
 export function logClass(target: Function) {
-  // Сохранение ссылки на оригинальный конструктор
-  const original = target;
+    // Сохранение ссылки на оригинальный конструктор
+    const original = target;
 
-  // Функция генерирует экземпляры класса
-  function construct(constructor, args) {
-    const c: any = function () {
-      return constructor.apply(this, args);
+    // Функция генерирует экземпляры класса
+    function construct(constructor, args) {
+        const c: any = function () {
+            return constructor.apply(this, args);
+        };
+        c.prototype = constructor.prototype;
+        return new c();
+    }
+
+    // Определение поведения нового конструктора
+    const f: any = function (...args) {
+        console.log(`New: ${original['name']} is created`);
+        //New: Employee создан
+        return construct(original, args);
     };
-    c.prototype = constructor.prototype;
-    return new c();
-  }
 
-  // Определение поведения нового конструктора
-  const f: any = function (...args) {
-    console.log(`New: ${original['name']} is created`);
-    //New: Employee создан
-    return construct(original, args);
-  };
+    // Копирование прототипа, чтобы оператор intanceof работал
+    f.prototype = original.prototype;
 
-  // Копирование прототипа, чтобы оператор intanceof работал
-  f.prototype = original.prototype;
-
-  // Возвращает новый конструктор, переписывающий оригинальный
-  return f;
+    // Возвращает новый конструктор, переписывающий оригинальный
+    return f;
 }
 
 @logClass
@@ -2455,36 +2458,36 @@ console.log(emp instanceof Employee);
 
 ```ts
 function logParameter(target: Object, propertyName: string) {
-  // Значение свойства
-  let _val = this[propertyName];
+    // Значение свойства
+    let _val = this[propertyName];
 
-  // Геттер свойства
-  const getter = () => {
-    console.log(`Get: ${propertyName} => ${_val}`);
-    return _val;
-  };
+    // Геттер свойства
+    const getter = () => {
+        console.log(`Get: ${propertyName} => ${_val}`);
+        return _val;
+    };
 
-  // Сеттер свойства
-  const setter = (newVal) => {
-    console.log(`Set: ${propertyName} => ${newVal}`);
-    _val = newVal;
-  };
+    // Сеттер свойства
+    const setter = (newVal) => {
+        console.log(`Set: ${propertyName} => ${newVal}`);
+        _val = newVal;
+    };
 
-  // Удаление свойства
-  if (delete this[propertyName]) {
-    // Создает новое свойство с геттером и сеттером
-    Object.defineProperty(target, propertyName, {
-      get: getter,
-      set: setter,
-      enumerable: true,
-      configurable: true,
-    });
-  }
+    // Удаление свойства
+    if (delete this[propertyName]) {
+        // Создает новое свойство с геттером и сеттером
+        Object.defineProperty(target, propertyName, {
+            get: getter,
+            set: setter,
+            enumerable: true,
+            configurable: true,
+        });
+    }
 }
 
 class Employee {
-  @logParameter
-  name: string;
+    @logParameter
+    name: string;
 }
 
 const emp = new Employee();
@@ -2507,41 +2510,41 @@ console.log(emp.name);
 
   ```ts
   export function logMethod(
-    target: Object,
-    propertyName: string,
-    propertyDescriptor: PropertyDescriptor,
+      target: Object,
+      propertyName: string,
+      propertyDescriptor: PropertyDescriptor,
   ): PropertyDescriptor {
-    const method = propertyDescriptor.value;
+      const method = propertyDescriptor.value;
 
-    propertyDescriptor.value = function (...args: any[]) {
-      // Конвертация списка аргументов greet в строку
-      const params = args.map((a) => JSON.stringify(a)).join();
+      propertyDescriptor.value = function (...args: any[]) {
+          // Конвертация списка аргументов greet в строку
+          const params = args.map((a) => JSON.stringify(a)).join();
 
-      // Вызов greet() и получение вернувшегося значения
-      const result = method.apply(this, args);
+          // Вызов greet() и получение вернувшегося значения
+          const result = method.apply(this, args);
 
-      // Конвертация результата в строку
-      const r = JSON.stringify(result);
+          // Конвертация результата в строку
+          const r = JSON.stringify(result);
 
-      // Отображение в консоли деталей вызова
-      console.log(`Call: ${propertyName}(${params}) => ${r}`);
+          // Отображение в консоли деталей вызова
+          console.log(`Call: ${propertyName}(${params}) => ${r}`);
 
-      // Возвращение результата вызова
-      return result;
-    };
-    return propertyDescriptor;
+          // Возвращение результата вызова
+          return result;
+      };
+      return propertyDescriptor;
   }
 
   class Employee {
-    constructor(
-      private firstName: string,
-      private lastName: string,
-    ) {}
+      constructor(
+          private firstName: string,
+          private lastName: string,
+      ) {}
 
-    @logMethod
-    greet(message: string): string {
-      return `${this.firstName} ${this.lastName} says: ${message}`;
-    }
+      @logMethod
+      greet(message: string): string {
+          return `${this.firstName} ${this.lastName} says: ${message}`;
+      }
   }
 
   const emp = new Employee('Mohan Ram', 'Ratnakumar');
@@ -2560,21 +2563,21 @@ console.log(emp.name);
 
 ```ts
 function logParameter(target: Object, propertyName: string, index: number) {
-  // Генерация метаданных для соответствующего метода
-  // для сохранения позиции декорированных параметров
-  const metadataKey = `log_${propertyName}_parameters`;
+    // Генерация метаданных для соответствующего метода
+    // для сохранения позиции декорированных параметров
+    const metadataKey = `log_${propertyName}_parameters`;
 
-  if (Array.isArray(target[metadataKey])) {
-    target[metadataKey].push(index);
-  } else {
-    target[metadataKey] = [index];
-  }
+    if (Array.isArray(target[metadataKey])) {
+        target[metadataKey].push(index);
+    } else {
+        target[metadataKey] = [index];
+    }
 }
 
 class Employee {
-  greet(@logParameter message: string): void {
-    console.log(`hello ${message}`);
-  }
+    greet(@logParameter message: string): void {
+        console.log(`hello ${message}`);
+    }
 }
 const emp = new Employee();
 emp.greet('world');
@@ -2627,7 +2630,7 @@ TypeScript добавляет статический анализ, автодо�
 function format(value: number): string;
 function format(value: Date): string;
 function format(value: number | Date): string {
-  return value instanceof Date ? value.toISOString() : value.toFixed(2);
+    return value instanceof Date ? value.toISOString() : value.toFixed(2);
 }
 ```
 
@@ -2654,15 +2657,15 @@ function format(value: number | Date): string {
 
 ```ts
 class Point {
-  readonly x: number;
-  readonly y: number;
+    readonly x: number;
+    readonly y: number;
 
-  constructor();
-  constructor(x: number, y: number);
-  constructor(x = 0, y = 0) {
-    this.x = x;
-    this.y = y;
-  }
+    constructor();
+    constructor(x: number, y: number);
+    constructor(x = 0, y = 0) {
+        this.x = x;
+        this.y = y;
+    }
 }
 ```
 
@@ -2715,11 +2718,11 @@ interface описывает форму объекта, поддерживает
 
 ```ts
 interface Identifiable {
-  readonly id: string;
+    readonly id: string;
 }
 
 type Timestamped = {
-  readonly createdAt: Date;
+    readonly createdAt: Date;
 };
 
 type Entity = Identifiable & Timestamped;
@@ -2746,7 +2749,10 @@ Intersection `A & B` требует одновременно выполнить 
 
 ```ts
 type LoadState<T> =
-  {status: 'idle'} | {status: 'loading'} | {status: 'success'; data: T} | {status: 'error'; error: string};
+    | {status: 'idle'}
+    | {status: 'loading'}
+    | {status: 'success'; data: T}
+    | {status: 'error'; error: string};
 ```
 
 API DTO отделяют от доменной модели и преобразуют на data-access границе. Inputs типизируют максимально узко:
@@ -2778,8 +2784,8 @@ readonly user = input.required<Pick<User, "id" | "name">>();
 
 ```ts
 interface TreeNode<T> {
-  readonly value: T;
-  readonly children: ReadonlyArray<TreeNode<T>>;
+    readonly value: T;
+    readonly children: ReadonlyArray<TreeNode<T>>;
 }
 ```
 
@@ -2788,8 +2794,8 @@ interface TreeNode<T> {
 
 ```ts
 type FormNode =
-  | {readonly kind: 'group'; readonly controls: ReadonlyArray<FormNode>}
-  | {readonly kind: 'field'; readonly name: string; readonly value: string};
+    | {readonly kind: 'group'; readonly controls: ReadonlyArray<FormNode>}
+    | {readonly kind: 'field'; readonly name: string; readonly value: string};
 ```
 
 Discriminant `kind` делает обход безопаснее: TypeScript сузит тип в `switch` и подскажет доступные поля.
@@ -2814,8 +2820,8 @@ Angular inputs, signals, store state и derived data.
 
 ```ts
 interface TableState {
-  readonly rows: ReadonlyArray<Row>;
-  readonly selectedIds: ReadonlySet<string>;
+    readonly rows: ReadonlyArray<Row>;
+    readonly selectedIds: ReadonlySet<string>;
 }
 ```
 
@@ -2823,7 +2829,9 @@ Readonly-тип не делает данные глубоко immutable в runti
 Обновление состояния лучше выражать созданием новой структуры:
 
 ```ts
-const nextRows = state.rows.toSorted((first, second) => first.name.localeCompare(second.name));
+const nextRows = state.rows.toSorted((first, second) =>
+    first.name.localeCompare(second.name),
+);
 ```
 
 </td></tr></table>
@@ -2844,7 +2852,7 @@ Generic позволяет сохранить связь между входны
 
 ```ts
 function getProperty<T extends object, K extends keyof T>(value: T, key: K): T[K] {
-  return value[key];
+    return value[key];
 }
 ```
 
@@ -2871,7 +2879,7 @@ Mapped type преобразует свойства существующего �
 
 ```ts
 type ReadonlyState<T> = {
-  readonly [K in keyof T]: T[K];
+    readonly [K in keyof T]: T[K];
 };
 ```
 
@@ -2908,8 +2916,8 @@ satisfies проверяет совместимость значения с ти
 
 ```ts
 const routes = {
-  home: '/',
-  profile: '/profile',
+    home: '/',
+    profile: '/profile',
 } satisfies Record<string, `/${string}`>;
 ```
 
@@ -2941,11 +2949,11 @@ any отключает проверку типов и распространяе
 
 ```ts
 function isUser(value: unknown): value is User {
-  if (typeof value !== 'object' || value === null) {
-    return false;
-  }
+    if (typeof value !== 'object' || value === null) {
+        return false;
+    }
 
-  return 'id' in value && 'name' in value;
+    return 'id' in value && 'name' in value;
 }
 ```
 
@@ -2978,9 +2986,9 @@ type DependencyGraph = ReadonlyMap<ProjectName, ReadonlyArray<ProjectName>>;
 
 ```ts
 interface DependencyEdge {
-  readonly from: ProjectName;
-  readonly to: ProjectName;
-  readonly type: 'static' | 'dynamic';
+    readonly from: ProjectName;
+    readonly to: ProjectName;
+    readonly type: 'static' | 'dynamic';
 }
 ```
 
@@ -3007,9 +3015,9 @@ Generic-структура оправдана, когда один алгори�
 
 ```ts
 interface Queue<T> {
-  enqueue(value: T): void;
-  dequeue(): T | undefined;
-  readonly size: number;
+    enqueue(value: T): void;
+    dequeue(): T | undefined;
+    readonly size: number;
 }
 ```
 
@@ -3038,8 +3046,10 @@ T & Constraint создает новый intersection type, который тр�
 функции. `T & Constraint` создает новый intersection type, который требует свойства обеих частей у итогового значения.
 
 ```ts
-function byId<T extends {readonly id: string}>(items: ReadonlyArray<T>): ReadonlyMap<string, T> {
-  return new Map(items.map((item) => [item.id, item]));
+function byId<T extends {readonly id: string}>(
+    items: ReadonlyArray<T>,
+): ReadonlyMap<string, T> {
+    return new Map(items.map((item) => [item.id, item]));
 }
 ```
 
@@ -3064,12 +3074,12 @@ Constraint говорит: "принимаю любой тип, но у него
 
 ```ts
 interface UserApi {
-  loadUser(id: string): Promise<User>;
-  saveUser(user: User): Promise<void>;
+    loadUser(id: string): Promise<User>;
+    saveUser(user: User): Promise<void>;
 }
 
 const userApiStub = {
-  loadUser: async () => ({id: '1', name: 'Ada'}),
+    loadUser: async () => ({id: '1', name: 'Ada'}),
 } satisfies Pick<UserApi, 'loadUser'>;
 ```
 
@@ -3096,8 +3106,8 @@ const userApiStub = {
 
 ```ts
 declare module '*.module.css' {
-  const classes: Readonly<Record<string, string>>;
-  export default classes;
+    const classes: Readonly<Record<string, string>>;
+    export default classes;
 }
 ```
 
@@ -3124,9 +3134,9 @@ Generic существует только на этапе компиляции �
 
 ```ts
 async function loadJson<T>(url: string): Promise<T> {
-  const response = await fetch(url);
+    const response = await fetch(url);
 
-  return response.json() as Promise<T>;
+    return response.json() as Promise<T>;
 }
 ```
 

@@ -87,17 +87,17 @@ props и может хранить локальное состояние чер�
 
 ```tsx
 type TripCardProps = {
-  title: string;
-  country: string;
+    title: string;
+    country: string;
 };
 
 function TripCard({title, country}: TripCardProps) {
-  return (
-    <article>
-      <h3>{title}</h3>
-      <p>{country}</p>
-    </article>
-  );
+    return (
+        <article>
+            <h3>{title}</h3>
+            <p>{country}</p>
+        </article>
+    );
 }
 ```
 
@@ -132,12 +132,12 @@ JSX - представление дерева элементов, которое
 
 ```tsx
 function TripSummary({count}: {count: number}) {
-  return (
-    <>
-      <h2 className="title">Поездки</h2>
-      {count > 0 && <span>{count}</span>}
-    </>
-  );
+    return (
+        <>
+            <h2 className="title">Поездки</h2>
+            {count > 0 && <span>{count}</span>}
+        </>
+    );
 }
 ```
 
@@ -170,11 +170,11 @@ Props представляют входные данные конкретног�
 
 ```tsx
 function TripLabel({title, note = 'Без описания'}: {title: string; note?: string}) {
-  return (
-    <p>
-      {title}: {note}
-    </p>
-  );
+    return (
+        <p>
+            {title}: {note}
+        </p>
+    );
 }
 ```
 
@@ -207,18 +207,18 @@ EventEmitter.
 
 ```tsx
 function AddTripButton({onAddTrip}: {onAddTrip: (title: string) => void}) {
-  return <button onClick={() => onAddTrip('Москва')}>Добавить</button>;
+    return <button onClick={() => onAddTrip('Москва')}>Добавить</button>;
 }
 
 function TripCounter() {
-  const [titles, setTitles] = useState<string[]>([]);
+    const [titles, setTitles] = useState<string[]>([]);
 
-  return (
-    <>
-      <AddTripButton onAddTrip={(title) => setTitles((previous) => [...previous, title])} />
-      <output>{titles.length}</output>
-    </>
-  );
+    return (
+        <>
+            <AddTripButton onAddTrip={(title) => setTitles((previous) => [...previous, title])} />
+            <output>{titles.length}</output>
+        </>
+    );
 }
 ```
 
@@ -250,17 +250,17 @@ render-ами.
 type Trip = {id: string; title: string; country: string; archived: boolean};
 
 function TripList({trips}: {trips: Trip[]}) {
-  const active = trips.filter((trip) => !trip.archived);
+    const active = trips.filter((trip) => !trip.archived);
 
-  return active.length ? (
-    <ul>
-      {active.map((trip) => (
-        <li key={trip.id}>{trip.title}</li>
-      ))}
-    </ul>
-  ) : (
-    <p>Нет активных поездок</p>
-  );
+    return active.length ? (
+        <ul>
+            {active.map((trip) => (
+                <li key={trip.id}>{trip.title}</li>
+            ))}
+        </ul>
+    ) : (
+        <p>Нет активных поездок</p>
+    );
 }
 ```
 
@@ -292,27 +292,27 @@ React сопоставляет соседние элементы между rend
 
 ```tsx
 function EditableRow({id}: {id: string}) {
-  const [draft, setDraft] = useState(id);
-  return (
-    <input
-      aria-label={id}
-      value={draft}
-      onChange={(event) => setDraft(event.target.value)}
-    />
-  );
+    const [draft, setDraft] = useState(id);
+    return (
+        <input
+            aria-label={id}
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+        />
+    );
 }
 
 function EditableList({ids}: {ids: string[]}) {
-  return (
-    <>
-      {ids.map((id) => (
-        <EditableRow
-          key={id}
-          id={id}
-        />
-      ))}
-    </>
-  );
+    return (
+        <>
+            {ids.map((id) => (
+                <EditableRow
+                    key={id}
+                    id={id}
+                />
+            ))}
+        </>
+    );
 }
 ```
 
@@ -346,9 +346,9 @@ State хранится React между вызовами функции комп
 
 ```tsx
 function Counter() {
-  const [count, setCount] = useState(0);
+    const [count, setCount] = useState(0);
 
-  return <button onClick={() => setCount(count + 1)}>{count}</button>;
+    return <button onClick={() => setCount(count + 1)}>{count}</button>;
 }
 ```
 
@@ -379,18 +379,18 @@ setter или dispatch. Если несколько компонентов до�
 
 ```tsx
 function Switch({enabled, onToggle}: {enabled: boolean; onToggle: () => void}) {
-  return <button onClick={onToggle}>{enabled ? 'On' : 'Off'}</button>;
+    return <button onClick={onToggle}>{enabled ? 'On' : 'Off'}</button>;
 }
 
 function Settings() {
-  const [enabled, setEnabled] = useState(false);
+    const [enabled, setEnabled] = useState(false);
 
-  return (
-    <Switch
-      enabled={enabled}
-      onToggle={() => setEnabled((value) => !value)}
-    />
-  );
+    return (
+        <Switch
+            enabled={enabled}
+            onToggle={() => setEnabled((value) => !value)}
+        />
+    );
 }
 ```
 
@@ -422,11 +422,11 @@ Render — это вычисление нового дерева элемент�
 
 ```tsx
 function ProductLabel({name, price}: {name: string; price: number}) {
-  return (
-    <p>
-      {name}: {price.toFixed(2)}
-    </p>
-  );
+    return (
+        <p>
+            {name}: {price.toFixed(2)}
+        </p>
+    );
 }
 ```
 
@@ -458,21 +458,21 @@ handlers, синхронизацию с внешней системой — в e
 
 ```tsx
 function SnapshotCounter({report}: {report: (value: number) => void}) {
-  const [count, setCount] = useState(0);
+    const [count, setCount] = useState(0);
 
-  return (
-    <button
-      onClick={() => {
-        report(count);
-        setCount(count + 1);
-        setCount(count + 1);
-        setCount(count + 1);
-        report(count);
-      }}
-    >
-      {count}
-    </button>
-  );
+    return (
+        <button
+            onClick={() => {
+                report(count);
+                setCount(count + 1);
+                setCount(count + 1);
+                setCount(count + 1);
+                report(count);
+            }}
+        >
+            {count}
+        </button>
+    );
 }
 ```
 
@@ -503,19 +503,19 @@ Functional updater нужен, когда значение зависит от �
 
 ```tsx
 function QueuedCounter() {
-  const [count, setCount] = useState(0);
+    const [count, setCount] = useState(0);
 
-  return (
-    <button
-      onClick={() => {
-        setCount((value) => value + 1);
-        setCount(10);
-        setCount((value) => value * 2);
-      }}
-    >
-      {count}
-    </button>
-  );
+    return (
+        <button
+            onClick={() => {
+                setCount((value) => value + 1);
+                setCount(10);
+                setCount((value) => value * 2);
+            }}
+        >
+            {count}
+        </button>
+    );
 }
 ```
 
@@ -548,19 +548,19 @@ Batching объединяет несколько обновлений до сл�
 
 ```tsx
 function BatchExample() {
-  const [quantity, setQuantity] = useState(1);
-  const [discount, setDiscount] = useState(false);
+    const [quantity, setQuantity] = useState(1);
+    const [discount, setDiscount] = useState(false);
 
-  return (
-    <button
-      onClick={() => {
-        setQuantity(2);
-        setDiscount(true);
-      }}
-    >
-      {quantity}:{String(discount)}
-    </button>
-  );
+    return (
+        <button
+            onClick={() => {
+                setQuantity(2);
+                setDiscount(true);
+            }}
+        >
+            {quantity}:{String(discount)}
+        </button>
+    );
 }
 ```
 
@@ -593,22 +593,22 @@ count++ меняет локальную переменную из текущег
 
 ```tsx
 function LocalCounter() {
-  const [savedCount, setSavedCount] = useState(0);
-  let count = savedCount;
+    const [savedCount, setSavedCount] = useState(0);
+    let count = savedCount;
 
-  return (
-    <>
-      <span>{savedCount}</span>
-      <button
-        onClick={() => {
-          count++;
-        }}
-      >
-        Wrong
-      </button>
-      <button onClick={() => setSavedCount((value) => value + 1)}>Right</button>
-    </>
-  );
+    return (
+        <>
+            <span>{savedCount}</span>
+            <button
+                onClick={() => {
+                    count++;
+                }}
+            >
+                Wrong
+            </button>
+            <button onClick={() => setSavedCount((value) => value + 1)}>Right</button>
+        </>
+    );
 }
 ```
 
@@ -642,7 +642,7 @@ function LocalCounter() {
 type Trip = {id: number; city: string; details: {paid: boolean}};
 
 function markPaid(trips: Trip[], id: number): Trip[] {
-  return trips.map((trip) => (trip.id === id ? {...trip, details: {...trip.details, paid: true}} : trip));
+    return trips.map((trip) => (trip.id === id ? {...trip, details: {...trip.details, paid: true}} : trip));
 }
 
 // В обработчике компонента:
@@ -675,23 +675,23 @@ filter возвращает новый массив и не меняет исх�
 
 ```tsx
 function TravelList({trips}: {trips: {id: number; country: string}[]}) {
-  const [query, setQuery] = useState('');
-  const normalized = query.trim().toLowerCase();
-  const visibleTrips = trips.filter((trip) => trip.country.toLowerCase().includes(normalized));
+    const [query, setQuery] = useState('');
+    const normalized = query.trim().toLowerCase();
+    const visibleTrips = trips.filter((trip) => trip.country.toLowerCase().includes(normalized));
 
-  return (
-    <>
-      <input
-        value={query}
-        onChange={(event) => setQuery(event.target.value)}
-      />
-      <ul>
-        {visibleTrips.map((trip) => (
-          <li key={trip.id}>{trip.country}</li>
-        ))}
-      </ul>
-    </>
-  );
+    return (
+        <>
+            <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+            />
+            <ul>
+                {visibleTrips.map((trip) => (
+                    <li key={trip.id}>{trip.country}</li>
+                ))}
+            </ul>
+        </>
+    );
 }
 ```
 
@@ -725,11 +725,11 @@ Hooks дают React-компоненту доступ к состоянию, э
 
 ```tsx
 function OptionalCounter({visible}: {visible: boolean}) {
-  const [count, setCount] = useState(0);
+    const [count, setCount] = useState(0);
 
-  if (!visible) return null;
+    if (!visible) return null;
 
-  return <button onClick={() => setCount((value) => value + 1)}>{count}</button>;
+    return <button onClick={() => setCount((value) => value + 1)}>{count}</button>;
 }
 ```
 
@@ -762,8 +762,8 @@ Effect синхронизирует уже примененное React-дере
 
 ```tsx
 function ChatConnection({roomId, connect}: {roomId: string; connect: (id: string) => () => void}) {
-  useEffect(() => connect(roomId), [roomId, connect]);
-  return <p>{roomId}</p>;
+    useEffect(() => connect(roomId), [roomId, connect]);
+    return <p>{roomId}</p>;
 }
 ```
 
@@ -797,13 +797,13 @@ Rules of Hooks. Это способ повторно использовать п
 
 ```tsx
 function useCounter(initial = 0) {
-  const [count, setCount] = useState(initial);
-  return {count, increment: () => setCount((value) => value + 1)};
+    const [count, setCount] = useState(initial);
+    return {count, increment: () => setCount((value) => value + 1)};
 }
 
 function HookCounter() {
-  const {count, increment} = useCounter();
-  return <button onClick={increment}>{count}</button>;
+    const {count, increment} = useCounter();
+    return <button onClick={increment}>{count}</button>;
 }
 ```
 
@@ -837,12 +837,12 @@ dependency array, а не на class lifecycle. В React многие вещи, 
 
 ```tsx
 function WindowListener({onResize}: {onResize: () => void}) {
-  useEffect(() => {
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, [onResize]);
+    useEffect(() => {
+        window.addEventListener('resize', onResize);
+        return () => window.removeEventListener('resize', onResize);
+    }, [onResize]);
 
-  return null;
+    return null;
 }
 ```
 
@@ -873,36 +873,36 @@ function WindowListener({onResize}: {onResize: () => void}) {
 
 ```tsx
 function TripSearch({query}: {query: string}) {
-  const [result, setResult] = useState('');
-  const [error, setError] = useState('');
+    const [result, setResult] = useState('');
+    const [error, setError] = useState('');
 
-  useEffect(() => {
-    const controller = new AbortController();
-    let active = true;
-    setResult('');
-    setError('');
+    useEffect(() => {
+        const controller = new AbortController();
+        let active = true;
+        setResult('');
+        setError('');
 
-    async function load() {
-      try {
-        const response = await fetch('/api/trips?q=' + encodeURIComponent(query), {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const text = await response.text();
-        if (active) setResult(text);
-      } catch (reason) {
-        if (active && !controller.signal.aborted) setError(String(reason));
-      }
-    }
+        async function load() {
+            try {
+                const response = await fetch('/api/trips?q=' + encodeURIComponent(query), {
+                    signal: controller.signal,
+                });
+                if (!response.ok) throw new Error('HTTP ' + response.status);
+                const text = await response.text();
+                if (active) setResult(text);
+            } catch (reason) {
+                if (active && !controller.signal.aborted) setError(String(reason));
+            }
+        }
 
-    void load();
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [query]);
+        void load();
+        return () => {
+            active = false;
+            controller.abort();
+        };
+    }, [query]);
 
-  return <p>{error || result}</p>;
+    return <p>{error || result}</p>;
 }
 ```
 
@@ -937,8 +937,8 @@ Controlled input - это input, значение которого хранит�
 const [title, setTitle] = useState('');
 
 <input
-  value={title}
-  onChange={(event) => setTitle(event.target.value)}
+    value={title}
+    onChange={(event) => setTitle(event.target.value)}
 />;
 ```
 
@@ -1072,19 +1072,19 @@ URL может быть источником истины для фильтра 
 import {useQuery} from '@tanstack/react-query';
 
 export function Products({load}: {load: () => Promise<string[]>}) {
-  const query = useQuery({queryKey: ['products'], queryFn: load, retry: false});
+    const query = useQuery({queryKey: ['products'], queryFn: load, retry: false});
 
-  if (query.data === undefined) {
-    return <p>{query.isError ? 'Ошибка' : query.isFetching ? 'Загрузка' : 'Ожидание сети или параметров'}</p>;
-  }
+    if (query.data === undefined) {
+        return <p>{query.isError ? 'Ошибка' : query.isFetching ? 'Загрузка' : 'Ожидание сети или параметров'}</p>;
+    }
 
-  return (
-    <>
-      {query.isFetching && <span>Обновление</span>}
-      {query.isError && <p role="alert">Не удалось обновить</p>}
-      <p>{query.data.length ? query.data.join(', ') : 'Нет товаров'}</p>
-    </>
-  );
+    return (
+        <>
+            {query.isFetching && <span>Обновление</span>}
+            {query.isError && <p role="alert">Не удалось обновить</p>}
+            <p>{query.data.length ? query.data.join(', ') : 'Нет товаров'}</p>
+        </>
+    );
 }
 ```
 
@@ -1117,9 +1117,9 @@ Angular Router - часть Angular platform, он тесно связан с DI
 
 ```tsx
 createBrowserRouter([
-  {path: '/trips', element: <TripsPage />},
-  {path: '/trips/new', element: <NewTripPage />},
-  {path: '/trips/:tripId', element: <TripDetailsPage />},
+    {path: '/trips', element: <TripsPage />},
+    {path: '/trips/new', element: <NewTripPage />},
+    {path: '/trips/:tripId', element: <TripDetailsPage />},
 ]);
 ```
 
@@ -2215,28 +2215,28 @@ import {createApi} from '@reduxjs/toolkit/query';
 
 let calls = 0;
 const api = createApi({
-  reducerPath: 'usersApi',
-  baseQuery: async (id) => {
-    calls++;
-    return {data: {id, name: 'Alex'}};
-  },
-  endpoints: (build) => ({
-    user: build.query({query: (id) => id}),
-  }),
+    reducerPath: 'usersApi',
+    baseQuery: async (id) => {
+        calls++;
+        return {data: {id, name: 'Alex'}};
+    },
+    endpoints: (build) => ({
+        user: build.query({query: (id) => id}),
+    }),
 });
 const store = configureStore({
-  reducer: {[api.reducerPath]: api.reducer},
-  middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
+    reducer: {[api.reducerPath]: api.reducer},
+    middleware: (getDefaultMiddleware) => getDefaultMiddleware().concat(api.middleware),
 });
 
 const first = store.dispatch(api.endpoints.user.initiate(1));
 const second = store.dispatch(api.endpoints.user.initiate(1));
 try {
-  console.log(await first.unwrap(), await second.unwrap(), calls); // calls === 1
+    console.log(await first.unwrap(), await second.unwrap(), calls); // calls === 1
 } finally {
-  first.unsubscribe();
-  second.unsubscribe();
-  store.dispatch(api.util.resetApiState());
+    first.unsubscribe();
+    second.unsubscribe();
+    store.dispatch(api.util.resetApiState());
 }
 ```
 
@@ -2310,20 +2310,20 @@ import {QueryClient} from '@tanstack/react-query';
 let calls = 0;
 const client = new QueryClient();
 const page = (number) =>
-  client.fetchQuery({
-    queryKey: ['products', number],
-    queryFn: async () => ({page: number, call: ++calls}),
-    staleTime: Infinity,
-  });
+    client.fetchQuery({
+        queryKey: ['products', number],
+        queryFn: async () => ({page: number, call: ++calls}),
+        staleTime: Infinity,
+    });
 
 try {
-  console.log(await page(1)); // {page: 1, call: 1}
-  console.log(await page(2)); // {page: 2, call: 2}
-  console.log(await page(1)); // {page: 1, call: 1}
-  await client.invalidateQueries({queryKey: ['products', 1], exact: true});
-  console.log(await page(1)); // {page: 1, call: 3}
+    console.log(await page(1)); // {page: 1, call: 1}
+    console.log(await page(2)); // {page: 2, call: 2}
+    console.log(await page(1)); // {page: 1, call: 1}
+    await client.invalidateQueries({queryKey: ['products', 1], exact: true});
+    console.log(await page(1)); // {page: 1, call: 3}
 } finally {
-  client.clear();
+    client.clear();
 }
 ```
 
@@ -4265,16 +4265,16 @@ Travel Planner - небольшой проект для тренировки Rea
 
 ```ts
 type Place = {
-  id: string;
-  title: string;
-  city: string;
+    id: string;
+    title: string;
+    city: string;
 };
 
 type Trip = {
-  id: string;
-  title: string;
-  country: string;
-  places: Place[];
+    id: string;
+    title: string;
+    country: string;
+    places: Place[];
 };
 ```
 
@@ -4370,9 +4370,9 @@ Angular-разработчику важно сравнить это не с DI, 
 const ThemeContext = createContext<'light' | 'dark'>('light');
 
 function Toolbar(): ReactNode {
-  const theme = useContext(ThemeContext);
+    const theme = useContext(ThemeContext);
 
-  return <button className={theme}>Save</button>;
+    return <button className={theme}>Save</button>;
 }
 ```
 
@@ -4404,10 +4404,10 @@ const [isPending, startTransition] = useTransition();
 const deferredQuery = useDeferredValue(query);
 
 function onChange(value: string): void {
-  setQuery(value);
-  startTransition(() => {
-    setVisibleItems(filterItems(value));
-  });
+    setQuery(value);
+    startTransition(() => {
+        setVisibleItems(filterItems(value));
+    });
 }
 ```
 
@@ -4442,10 +4442,10 @@ routing, data fetching, server/client boundary и deployment runtime с framewor
 
 ```tsx filename="app/users/[id]/page.tsx"
 export default async function UserPage({params}: {params: Promise<{id: string}>}) {
-  const {id} = await params;
-  const user = await loadUser(id);
+    const {id} = await params;
+    const user = await loadUser(id);
 
-  return <h1>{user.name}</h1>;
+    return <h1>{user.name}</h1>;
 }
 ```
 
@@ -4478,35 +4478,35 @@ export default async function UserPage({params}: {params: Promise<{id: string}>}
 import {useEffect, useState} from 'react';
 
 interface WindowSize {
-  readonly width: number;
-  readonly height: number;
+    readonly width: number;
+    readonly height: number;
 }
 
 const initialSize: WindowSize = {
-  width: 0,
-  height: 0,
+    width: 0,
+    height: 0,
 };
 
 export function useWindowSize(): WindowSize {
-  const [size, setSize] = useState(initialSize);
+    const [size, setSize] = useState(initialSize);
 
-  useEffect(() => {
-    const updateSize = () => {
-      setSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    };
+    useEffect(() => {
+        const updateSize = () => {
+            setSize({
+                width: window.innerWidth,
+                height: window.innerHeight,
+            });
+        };
 
-    updateSize();
-    window.addEventListener('resize', updateSize);
+        updateSize();
+        window.addEventListener('resize', updateSize);
 
-    return () => {
-      window.removeEventListener('resize', updateSize);
-    };
-  }, []);
+        return () => {
+            window.removeEventListener('resize', updateSize);
+        };
+    }, []);
 
-  return size;
+    return size;
 }
 ```
 
@@ -4542,22 +4542,22 @@ const [query, setQuery] = useState('');
 const [items, setItems] = useState<ReadonlyArray<Suggestion>>([]);
 
 useEffect(() => {
-  const controller = new AbortController();
+    const controller = new AbortController();
 
-  fetch(`/api/suggest?q=${encodeURIComponent(query)}`, {
-    signal: controller.signal,
-  })
-    .then((response) => response.json())
-    .then(setItems)
-    .catch((error: unknown) => {
-      if (!isAbortError(error)) {
-        setItems([]);
-      }
-    });
+    fetch(`/api/suggest?q=${encodeURIComponent(query)}`, {
+        signal: controller.signal,
+    })
+        .then((response) => response.json())
+        .then(setItems)
+        .catch((error: unknown) => {
+            if (!isAbortError(error)) {
+                setItems([]);
+            }
+        });
 
-  return () => {
-    controller.abort();
-  };
+    return () => {
+        controller.abort();
+    };
 }, [query]);
 ```
 
