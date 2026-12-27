@@ -4847,22 +4847,35 @@ listeners и удобно для динамических списков; в Ang
 
 **Полный ответ**
 
-Event delegation — это прием, при котором обработчик события ставят на общего родителя, а не на каждый дочерний элемент.
-Событие всплывает вверх по DOM, а обработчик определяет исходный элемент через `event.target`. Это уменьшает число
-listeners и удобно для динамических списков; в Angular template bindings обычно скрывают детали, но понимание DOM events
-помогает писать directives и интеграции.
+Один listener на контейнере обрабатывает события подходящих потомков. При добавлении новых элементов в список не нужно
+регистрировать новый listener. Для вложенной иконки внутри кнопки `event.target` может быть самой иконкой, поэтому ищут
+ближайшую кнопку, а не читают dataset непосредственно с target.
 
 ```js
+const list = document.createElement('div');
+list.innerHTML = '<button data-id="7"><span>Выбрать</span></button>';
+document.body.append(list);
+
 list.addEventListener('click', (event) => {
-    const button = event.target.closest('button[data-id]');
+    const button =
+        event.target instanceof Element ? event.target.closest('button[data-id]') : null;
 
     if (!button || !list.contains(button)) {
         return;
     }
 
-    selectItem(button.dataset.id);
+    console.log(button.dataset.id);
 });
+
+list.querySelector('span').click(); // 7
 ```
+
+Проверка `contains` ограничивает поиск своим контейнером: `closest` может найти и предка контейнера. Если внутри
+размещен отдельный виджет со своими действиями, дополнительно проверяют владельца найденной кнопки.
+
+Bubbling должен быть доступен для выбранного события. `focus` не всплывает, но `focusin` всплывает; можно также слушать
+`focus` в capture phase. Через Shadow DOM обычный target может быть перенаправлен на host, поэтому не считайте
+внутренние элементы чужого компонента частью публичного контракта.
 
 </td></tr></table>
 
@@ -5022,9 +5035,28 @@ delegation. Обработчик должен проверять event.target, e
 
 **Полный ответ**
 
-Bubbling — фаза события, когда оно идет от target вверх по ancestors до document/window. На этом основан event
-delegation. Обработчик должен проверять `event.target`, `event.currentTarget` и границы контейнера, чтобы не обработать
-чужой элемент.
+После обработки целевого элемента событие с `bubbles: true` идет по event path к предкам. В каждом listener значение
+`currentTarget` меняется, а `target` для обычного light DOM остается исходным объектом.
+
+```js
+const parent = document.createElement('div');
+const child = document.createElement('button');
+parent.append(child);
+document.body.append(parent);
+
+child.addEventListener('demo', () => console.log('child'));
+parent.addEventListener('demo', () => console.log('parent'));
+
+child.dispatchEvent(new Event('demo', {bubbles: true})); // child parent
+child.dispatchEvent(new Event('demo')); // child
+```
+
+По умолчанию произвольный `new Event(...)` не всплывает. Synthetic events надо создавать с нужными параметрами, иначе
+тест обработчика на контейнере проверит не тот сценарий.
+
+Bubbling не означает, что любое событие обязательно дойдет до document: listener может остановить распространение,
+элемент может быть вне документа, а Shadow DOM ограничивает путь событий с `composed: false`. В UI лучше ограничивать
+делегирование ближайшим осмысленным контейнером, а не переносить все listeners на document.
 
 </td></tr></table>
 
@@ -5042,9 +5074,33 @@ Capturing — фаза события до target, когда событие и�
 
 **Полный ответ**
 
-Capturing — фаза события до target, когда событие идет сверху вниз от window/document к целевому элементу. Обработчик
-подключают через `{capture: true}`. Этот режим используют реже, например для инфраструктурного перехвата или сложных UI,
-где порядок bubbling недостаточен.
+До listener целевого элемента DOM dispatch проходит по предкам от внешнего к внутреннему. Capture listener регистрируют
+через `{capture: true}`. На target capture listeners также вызываются, но их `eventPhase` уже `AT_TARGET`, а не
+`CAPTURING_PHASE`.
+
+```js
+const parent = document.createElement('div');
+const child = document.createElement('button');
+parent.append(child);
+document.body.append(parent);
+
+parent.addEventListener('demo', (event) => console.log('capture', event.eventPhase), {
+    capture: true,
+});
+child.addEventListener('demo', (event) => console.log('target', event.eventPhase));
+parent.addEventListener('demo', (event) => console.log('bubble', event.eventPhase));
+
+child.dispatchEvent(new Event('demo', {bubbles: true}));
+// capture 1, target 2, bubble 3
+child.dispatchEvent(new Event('demo'));
+// capture 1, target 2
+```
+
+Флаг `bubbles: false` отключает обход предков после target, но не capture. Это полезно, например, для регистрации фокуса
+на потомках без отдельного listener для каждого поля.
+
+Не используйте capture ради изменения порядка без объяснения инварианта: остановка распространения на предке может
+лишить целевой компонент события. Для удаления listener передавайте тот же callback и значение capture.
 
 </td></tr></table>
 
@@ -5291,9 +5347,29 @@ polyfills увеличивают bundle size и могут ухудшать star
 
 **Полный ответ**
 
-Polyfills нужны, когда приложение использует JavaScript-возможность или Web API, которых нет в целевых браузерах. Их
-список должен зависеть от browser support policy и реальной аналитики, а не добавляться на всякий случай. Лишние
-polyfills увеличивают bundle size и могут ухудшать startup performance.
+Polyfill реализует отсутствующий API с максимально близким к стандарту поведением, часто через библиотеку, а shim может
+предоставлять адаптер с более узкой семантикой. Это отличается от трансформации синтаксиса: компиляция новой конструкции
+в старый JavaScript не добавляет отсутствующий Web API автоматически.
+
+Например, приложению нужно читать последний элемент обычного массива. Для этого частного случая достаточно локального
+fallback без изменения `Array.prototype`.
+
+```js
+function last(items) {
+    return typeof items.at === 'function' ? items.at(-1) : items[items.length - 1];
+}
+
+console.log(last([10, 20])); // 20
+console.log(last([])); // undefined
+```
+
+Это не полная реализация `Array.prototype.at`: у API есть правила индексов, array-like объектов и преобразований. Если
+библиотека обещает стандартный API, используйте проверенный polyfill и тестируйте соответствие, а не выдавайте частный
+helper за полноценную замену.
+
+Решайте по списку поддерживаемых браузеров, данным об аудитории и критичности сценария. Для CSS можно выбрать
+progressive enhancement, для API с разрешениями или аппаратной поддержкой полная эмуляция часто невозможна. Проверяйте и
+основной путь, и fallback.
 
 </td></tr></table>
 
@@ -5616,9 +5692,25 @@ webviews. Проверка возможности обычно надежнее 
 
 **Полный ответ**
 
-Feature detection проверяет наличие нужной возможности, например через `CSS.supports()` или
-`'IntersectionObserver' in window`. User agent sniffing пытается угадать браузер по строке и часто ломается из-за
-spoofing, версий и embedded webviews. Проверка возможности обычно надежнее и лучше сочетается с progressive enhancement.
+Feature detection спрашивает о конкретном контракте, который требуется коду. User-agent string описывает браузер
+косвенно: она может быть сокращена, переопределена, не отражать включенные возможности embedded webview.
+
+```js
+function layoutMode(css) {
+    return css?.supports('display', 'grid') ? 'grid' : 'stack';
+}
+
+console.log(layoutMode(globalThis.CSS)); // grid в браузере с CSS Grid
+console.log(layoutMode(undefined)); // stack
+```
+
+Для чистого CSS чаще достаточно `@supports (display: grid)`, а JS-проверка нужна, если от результата зависит код. Само
+наличие API не гарантирует, что поддерживается нужный режим, доступно permission или операция успешно выполнится.
+Проверяйте характерные параметры и обрабатывайте ошибки конкретного вызова.
+
+Для прогрессивного улучшения сначала оставьте рабочий базовый сценарий, затем ветку с новой возможностью. UA-специфичный
+обход оправдан для подтвержденного дефекта конкретной версии, когда корректный feature test невозможен; ограничьте его
+область и срок жизни.
 
 </td></tr></table>
 
@@ -5656,10 +5748,30 @@ Angular property binding [value] обычно работает с DOM property, 
 
 **Полный ответ**
 
-Attribute — текстовое значение в HTML-разметке, а DOM property — свойство объекта в памяти браузера. Некоторые значения
-отражаются друг в друга, но не всегда одинаково: `input.value` меняется при вводе, а attribute `value` остается
-начальным. В Angular property binding `[value]` обычно работает с DOM property, а attribute binding `[attr.aria-label]`
-пишет attribute.
+Content attribute хранится в DOM как часть разметки и доступен через `getAttribute` и `setAttribute`. IDL property
+предоставляет JS-интерфейс элемента: иногда он отражает атрибут с преобразованием типа, иногда хранит независимое
+текущее состояние.
+
+```js
+const form = document.createElement('form');
+form.innerHTML = '<input value="initial">';
+const input = form.querySelector('input');
+
+input.value = 'edited';
+console.log(input.getAttribute('value'), input.value); // initial edited
+input.setAttribute('value', 'default');
+console.log(input.defaultValue, input.value); // default edited
+form.reset();
+console.log(input.value); // default
+```
+
+У text input значение атрибута задает default value, а изменение property устанавливает dirty value flag; последующее
+изменение атрибута не перезаписывает значение пользователя. С другой стороны, boolean attribute `disabled`
+интерпретируется по наличию: `disabled="false"` все равно означает disabled. Для доступного элемента удалите атрибут или
+присвойте `element.disabled = false`.
+
+В Angular `[value]` у нативного input меняет property, а `[attr.aria-label]` меняет атрибут. Для программной проверки
+значения формы читайте property или значение form model, а не начальный HTML.
 
 </td></tr></table>
 
@@ -5875,8 +5987,28 @@ event.target — исходный элемент, на котором произ
 
 **Полный ответ**
 
-`event.target` — исходный элемент, на котором произошло событие. `event.currentTarget` — элемент, чей обработчик
-выполняется сейчас. При bubbling и event delegation эти значения часто разные.
+`target` описывает цель события с учетом retargeting, а `currentTarget` обозначает EventTarget, listener которого
+выполняется в этот момент. В делегировании target помогает найти действие, currentTarget определяет границы слушателя.
+
+```js
+const parent = document.createElement('button');
+parent.innerHTML = '<span>Открыть</span>';
+document.body.append(parent);
+
+parent.addEventListener('click', (event) => {
+    console.log(event.target.tagName, event.currentTarget.tagName); // SPAN BUTTON
+});
+const event = new MouseEvent('click', {bubbles: true});
+parent.firstElementChild.dispatchEvent(event);
+console.log(event.currentTarget); // null
+```
+
+Если обработчик продолжится после `await`, dispatch к этому моменту может завершиться и currentTarget станет null.
+Сохраните нужную ссылку внутри синхронной части listener и проверьте тип объекта.
+
+Снаружи shadow root target может быть host, хотя событие возникло на вложенном элементе. Для анализа открытой shadow
+tree существует `composedPath()`, но closed shadow root скрывает внутренние узлы от внешнего слушателя. Не
+привязывайтесь к закрытой структуре чужого компонента.
 
 </td></tr></table>
 
@@ -5894,9 +6026,37 @@ preventDefault() отменяет browser default action, например от�
 
 **Полный ответ**
 
-`preventDefault()` отменяет browser default action, например отправку формы или переход по ссылке. `stopPropagation()`
-останавливает дальнейшее распространение события по DOM. Эти методы решают разные задачи и не должны использоваться
-автоматически в каждом обработчике.
+`preventDefault()` устанавливает canceled flag для cancelable event, если listener не passive. Он не меняет traversal
+event path. `stopPropagation()` прекращает переход к следующим объектам пути, но не отменяет действие браузера и не
+блокирует остальные listeners на текущем объекте. `stopImmediatePropagation()` также останавливает последующие listeners
+на этом объекте.
+
+```js
+const container = document.createElement('div');
+const button = document.createElement('button');
+container.append(button);
+document.body.append(container);
+container.addEventListener('demo', () => console.log('container'));
+button.addEventListener('demo', (event) => {
+    event.preventDefault();
+});
+console.log(button.dispatchEvent(new Event('demo', {bubbles: true, cancelable: true})));
+// container, false
+
+button.addEventListener('stop', (event) => event.stopPropagation());
+button.addEventListener('stop', () => console.log('second'));
+container.addEventListener('stop', () => console.log('container'));
+console.log(button.dispatchEvent(new Event('stop', {bubbles: true, cancelable: true})));
+// second, true
+```
+
+Возвращаемое значение `dispatchEvent` показывает, отменено ли событие, но synthetic event сам по себе не обязан
+запускать browser default action. Для формы проверяйте `submit` и реальный переход или отправку, а не только вызов
+функции.
+
+У passive listener вызов preventDefault не отменяет событие. Если нужно предотвратить scroll gesture, сперва рассмотрите
+декларативный CSS `touch-action`, а не безусловную отмену всех touch events. Не останавливайте bubbling там, где он
+нужен делегированным обработчикам или доступности.
 
 </td></tr></table>
 
