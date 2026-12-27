@@ -12448,8 +12448,14 @@ Loader возвращает проверенный технический рез
 
 **Полный ответ**
 
-Да, но server renderer должен уметь разрешить remote, загрузить совместимый server bundle и согласовать HTML с
-последующей hydration. Это заметно сложнее browser-only композиции.
+SSR remote возможен, если host на сервере интегрирует совместимый модуль и выполняет его в контексте серверного рендера.
+Browser entry с зависимостями от DOM нельзя автоматически считать server entry. Конкретный способ разрешения модулей
+зависит от механизма federation и сборщика.
+
+Для страницы каталога фильмов можно отрендерить список на сервере и передать его данные клиенту. При hydration клиент
+должен загрузить ту же совместимую версию remote и построить то же дерево компонентов. Если виджет доступности нужен
+только после выбора фильма, разумнее оставить его client-only: меньше серверных зависимостей и меньше риск ошибки
+первого рендера. SSR выбирают по требованиям маршрута, а не для каждого remote без исключения.
 
 </td></tr></table>
 
@@ -12466,8 +12472,14 @@ Loader возвращает проверенный технический рез
 
 **Полный ответ**
 
-Нужно согласовать server и browser entries, сетевую доступность remote с сервера, shared dependencies, latency,
-кеширование, ошибки частичного render и детерминированный HTML для hydration.
+На сервере загрузка remote входит в критический путь ответа. Если сеть до него недоступна, страница может не
+отрендериться целиком. У каждого независимого участка нужен deadline и понятная политика fallback; при отказе
+обязательного каталога допустима ошибка страницы, при отказе рекомендаций лучше сохранить основной HTML.
+
+При раздельном деплое server renderer и browser resolver должны работать с согласованным набором версий. Кеширование
+manifest только по имени remote опасно: при обновлении версия может измениться между SSR и hydration. Фиксируй release
+mapping для конкретного ответа, а персональные данные не помещай в общий кеш между запросами. Проверяй SSR и первый
+клиентский render одной страницы на одном release mapping, а не только сборку каждого remote.
 
 </td></tr></table>
 
@@ -12484,8 +12496,20 @@ Browser entry инициализирует приложение в DOM и мож
 
 **Полный ответ**
 
-Browser entry инициализирует приложение в DOM и может настраивать client federation. Server entry экспортирует bootstrap
-для renderer, принимает `BootstrapContext` и не должен выполнять browser-only код.
+В клиентском entry Native Federation может подготовить import map до импорта bootstrap. Серверный entry вызывается
+renderer, который уже подготовил контекст платформы. Например, в server entry:
+
+```typescript
+import {type BootstrapContext, bootstrapApplication} from '@angular/platform-browser';
+import {App} from './app/app';
+import {config} from './app/app.config.server';
+
+export default (context: BootstrapContext) => bootstrapApplication(App, config, context);
+```
+
+Общую конфигурацию приложения можно переиспользовать, а server-only providers добавлять отдельно. Не запускай client
+entry на сервере только ради общего bootstrap: он может обращаться к DOM или настраивать неподходящий для сервера
+browser resolver. См. [Angular SSR](https://angular.dev/guide/ssr).
 
 </td></tr></table>
 
@@ -12502,8 +12526,14 @@ BootstrapContext передает Angular server bootstrap контекст ко
 
 **Полный ответ**
 
-`BootstrapContext` передает Angular server bootstrap контекст конкретного запроса, включая platform injector. Он нужен
-для корректной изоляции и настройки server-rendered приложения.
+Это параметр bootstrap, содержащий platformRef. Через injector этой платформы приложение получает контекст,
+подготовленный вызывающим renderer, вместо создания независимой платформы. Сам объект не является коллекцией HTTP
+headers или данными пользователя.
+
+У приложения по-прежнему есть собственные application и component injectors. Request-scoped provider следует настраивать
+в соответствии с серверной инфраструктурой, а не сохранять данные запроса в глобальной переменной. Например,
+персональный токен пользователя нельзя передавать через singleton уровня Node.js process. См.
+[BootstrapContext](https://angular.dev/api/platform-browser/BootstrapContext).
 
 </td></tr></table>
 
@@ -12520,8 +12550,13 @@ Server renderer создает контекст для запроса и ожи�
 
 **Полный ответ**
 
-Server renderer создает контекст для запроса и ожидает, что bootstrap использует его. Без контекста приложение может
-создать неподходящую platform instance или потерять request-scoped providers.
+Современный серверный renderer создает платформу для render-операции и передает ее в функцию bootstrap. Вызов
+bootstrapApplication(App, config) без третьего аргумента на сервере Angular 22 приводит к NG0401: Missing Platform. Это
+не ошибка конфигурации federation, а нарушение контракта с renderer.
+
+Используй переданный context, а не самостоятельно созданную глобальную platformRef. Иначе даже при обходе ошибки можно
+потерять изоляцию параллельных рендеров. Проверяй это реальным renderApplication с двумя разными запросами, а не только
+компиляцией типа BootstrapContext. См. [NG0401](https://angular.dev/errors/NG0401).
 
 </td></tr></table>
 
@@ -12538,8 +12573,13 @@ Server runtime не предоставляет browser global window. Ошибк
 
 **Полный ответ**
 
-Server runtime не предоставляет browser global `window`. Ошибка возникает, если код обращается к нему при import,
-создании компонента или server render до проверки платформы.
+Импорт ES module исполняет его top-level код до вызова функций компонента. Например, `const width = window.innerWidth`
+на уровне файла упадет еще до ngOnInit. Проверка платформы в компоненте не поможет, если модуль уже был статически
+импортирован.
+
+Сделай browser-зависимую интеграцию ленивой: внутри browser-only render callback загрузи модуль через import().
+Обработай отклонение promise и проверь, что владелец виджета еще существует после загрузки. Удобный тест: выполнить
+серверный render в Node без глобального window и убедиться, что модуль не был вызван.
 
 </td></tr></table>
 
@@ -12556,8 +12596,13 @@ Node server не имеет browser DOM document. Прямой DOM-код и bro
 
 **Полный ответ**
 
-Node server не имеет browser DOM `document`. Прямой DOM-код и browser-only libraries нужно изолировать от server path
-или запускать после перехода в browser render phase.
+В Angular можно получить документ через DI-токен DOCUMENT, в том числе в server renderer. Это удобно для
+платформонейтральных операций с предоставленным документом, но не означает, что на сервере существуют реальная геометрия
+viewport, focus или browser layout.
+
+Например, для вычисления размеров меню по getBoundingClientRect нужен браузер, а для установки title можно использовать
+Angular Title. Не добавляй глобальный fake document на Node process для всех запросов: он скрывает дефекты и создает
+общее состояние. См. [Angular SSR](https://angular.dev/guide/ssr).
 
 </td></tr></table>
 
@@ -12574,8 +12619,13 @@ ngOnInit выполняется и при SSR, а view containers могут б�
 
 **Полный ответ**
 
-`ngOnInit` выполняется и при SSR, а view containers могут быть еще не готовы. Browser-only remote лучше монтировать
-после первого client render, когда доступны DOM и view queries.
+ngOnInit вызывается при инициализации компонента до готовности его view. Поэтому required view query при раннем чтении
+может выбросить ошибку. Кроме того, этот lifecycle hook работает в SSR: запуск remote с browser-only зависимостью
+приведет к серверной ошибке даже при корректно настроенном client federation.
+
+Синхронно в ngOnInit можно подготовить данные и состояние. Для browser mount используй afterNextRender, а не только
+ngAfterViewInit, который тоже выполняется при SSR. Если загрузка asynchronous, проверь lifecycle перед createComponent:
+пользователь может уйти с маршрута до завершения import().
 
 </td></tr></table>
 
@@ -12592,8 +12642,28 @@ callbacks не выполняются на сервере, поэтому под
 
 **Полный ответ**
 
-Когда интеграция требует созданного DOM, browser APIs или доступного `ViewContainerRef` после следующего render. Render
-callbacks не выполняются на сервере, поэтому подходят для browser-only монтирования.
+Callback регистрируют в injection context, например в конструкторе. Он запускается после render в браузере, но не в SSR.
+В обычном client-only slot без incremental hydration это позволяет получить готовый ViewContainerRef:
+
+```typescript
+import {afterNextRender, Component, viewChild, ViewContainerRef} from '@angular/core';
+
+@Component({template: '<p>Movies</p>'})
+class Movies {}
+
+@Component({template: '<ng-container #slot />'})
+export class Shell {
+    private readonly slot = viewChild.required('slot', {read: ViewContainerRef});
+
+    constructor() {
+        afterNextRender(() => this.slot().createComponent(Movies));
+    }
+}
+```
+
+Здесь компонент локальный для примера; remote потребуется сначала загрузить, обработать ошибку и проверить уничтожение
+владельца. Callback не гарантирует завершение hydration всех компонентов, особенно deferred областей, поэтому не изменяй
+чужое server DOM вручную. См. [afterNextRender](https://angular.dev/api/core/afterNextRender).
 
 </td></tr></table>
 
@@ -12610,8 +12680,13 @@ hydration mismatch. Цена — placeholder до client mount и более п�
 
 **Полный ответ**
 
-Так shell сохраняет SEO и быстрый initial HTML, а remote integration избегает server federation, browser globals и
-hydration mismatch. Цена — placeholder до client mount и более поздняя готовность виджета.
+В примере movie-ticket shell сервер может отдать заголовок, контейнеры и нейтральное состояние до загрузки виджетов.
+Одинаковая начальная структура DOM на сервере и клиенте позволяет Angular переиспользовать HTML; после клиентского
+render владелец slot создает remote.
+
+За это платим более поздним появлением содержимого и потенциальным layout shift. Для важного SEO-контента такая
+стратегия может не подходить. Резервируй место под виджет, показывай доступный loading/error и измеряй время до
+готовности именно remote, а не только TTFB shell.
 
 </td></tr></table>
 
@@ -12628,8 +12703,15 @@ hydration mismatch. Цена — placeholder до client mount и более п�
 
 **Полный ответ**
 
-Не обращаться к browser globals на уровне модуля, использовать platform-neutral APIs, изолировать browser services и
-выполнять DOM-интеграции в render callbacks или после явной проверки платформы.
+Раздели платформонейтральную логику и адаптеры окружения. Например, API получения предпочтения темы может иметь
+серверную реализацию на основе request cookie и клиентскую реализацию на основе браузерного хранилища. Начальное
+значение темы при этом нужно согласовать, чтобы не получить разные ветки шаблона. Изолируй статические imports
+библиотек, обращающихся к DOM при evaluation.
+
+Если проверка платформы нужна внутри сервиса, используй PLATFORM_ID и isPlatformBrowser; для операций с DOM удобнее
+render callback. Не выбирай разные элементы шаблона через isPlatformBrowser во время первого render без согласованного
+placeholder. Проверка безопасности SSR должна включать реальный Node render без browser globals, а проверка hydration -
+браузерный запуск с тем же HTML и данными.
 
 </td></tr></table>
 
@@ -12646,8 +12728,14 @@ URL localhost с точки зрения server process, container или cloud 
 
 **Полный ответ**
 
-URL `localhost` с точки зрения server process, container или cloud runtime может указывать не туда, куда в браузере.
-Также мешают DNS, CORS-подобные gateway rules, TLS, network policy и отсутствие запущенного remote.
+localhost означает loopback именно процесса, выполняющего запрос. В контейнере shell адрес localhost:4201 обращается к
+самому контейнеру, а не к remote в соседнем контейнере или на машине разработчика. На сервере обычно используют
+отдельный service DNS name; клиенту нужен публично доступный origin.
+
+Проверяй manifest и ссылки на его chunks непосредственно из сетевого окружения SSR. Успешный GET из DevTools браузера не
+доказывает доступность с сервера. Node fetch не применяет браузерную CORS-модель, но серверная сеть все равно может
+блокироваться TLS, прокси или политикой egress. Не ослабляй TLS для обхода недоступности; исправляй адрес, сертификаты и
+конфигурацию окружения.
 
 </td></tr></table>
 
@@ -12664,8 +12752,15 @@ Mismatch возникает, когда client ожидает DOM, отличн�
 
 **Полный ответ**
 
-Mismatch возникает, когда client ожидает DOM, отличный от server HTML. Remote может изменить разметку до hydration,
-отрендерить разные данные или создать browser-only элементы в server-rendered области.
+Angular сопоставляет уже существующие DOM nodes с деревом, которое ожидает клиент. Если сервер отрендерил Movies v1, а
+клиент загрузил Movies v2 с другой структурой, сопоставление может сломаться. Аналогичная проблема возникает при
+добавлении сторонней библиотекой DOM-узлов до hydration, разном порядке сортировки или разных начальных данных.
+
+Используй один release mapping и стабильное начальное состояние, для client-only slot оставляй одинаковый placeholder.
+Не исправляй все mismatch глобальным отключением hydration: ngSkipHydration на конкретном component host допустим как
+временная мера для изолированной несовместимой интеграции, но требует повторного рендера его subtree. В браузерном тесте
+проверяй отсутствие NG05xx и сохранение серверных DOM-элементов, а не только видимый текст. См.
+[Angular hydration](https://angular.dev/guide/hydration).
 
 </td></tr></table>
 
