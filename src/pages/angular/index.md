@@ -1140,17 +1140,44 @@ token.
 
 **Короткий ответ**
 
-Разметка интерполяции с внедренными выражениями используется в Angular для присвоения данных текстовым нодам и значения
-аттрибутов. Например:
+Интерполяция {{ expression }} выводит вычисленное выражение в текст шаблона или строковое значение привязки.
 
 **Полный ответ**
 
-Разметка интерполяции с внедренными выражениями используется в Angular для присвоения данных текстовым нодам и значения
-аттрибутов. Например:
+Интерполяция `{{ expression }}` связывает текст шаблона с данными компонента. Angular вычисляет выражение в контексте
+шаблона и записывает его строковое представление в DOM. Если выражение читает signal, изменение signal позволяет Angular
+обновить соответствующий шаблон.
 
-```html
-<a href="img/{{ username }}.jpg">Hello {{ username }}!</a>
+```ts
+import {Component, signal} from '@angular/core';
+
+@Component({
+    selector: 'app-greeting',
+    template: `
+        <p>{{ name() }}: {{ count() }}</p>
+        <button
+            type="button"
+            (click)="count.update(increment)"
+        >
+            Добавить
+        </button>
+    `,
+})
+export class Greeting {
+    readonly name = signal('Ада');
+    readonly count = signal(0);
+    readonly increment = (value: number) => value + 1;
+}
 ```
+
+При первом отображении получим «Ада: 0», после нажатия — «Ада: 1». Если значение равно `null` или `undefined`, в
+текстовом выводе оно становится пустой строкой. HTML-разметка внутри строки отображается текстом, а не становится новыми
+HTML-узлами. Для HTML существует отдельный binding `[innerHTML]` с правилами sanitization.
+
+Вычисления в интерполяции могут повторяться при проверке шаблона. Не запускайте HTTP-запросы и другие побочные эффекты
+из выражений; дорогое преобразование лучше вычислять отдельно.
+
+См. [Angular: привязки текста, свойств и атрибутов](https://angular.dev/guide/templates/binding).
 
 </td></tr></table>
 
@@ -1639,21 +1666,54 @@ Template reference variable объявляется через #name и дает 
 
 **Полный ответ**
 
-Template reference variable объявляется через `#name` и дает доступ к DOM-элементу, директиве, компоненту или
-экспортированному API директивы внутри текущего шаблона.
+Синтаксис `#name` создает ссылку внутри текущей области видимости шаблона. Для обычного DOM-элемента это сам элемент;
+если ссылка стоит на компоненте, по умолчанию она указывает на экземпляр компонента. На директиву можно сослаться через
+ее `exportAs`.
 
-```html
-<input #emailInput />
-<button
-    type="button"
-    (click)="emailInput.focus()"
->
-    Фокус
-</button>
+```ts
+import {Component, Directive, signal} from '@angular/core';
+
+@Directive({selector: '[appToggle]', exportAs: 'appToggle'})
+export class Toggle {
+    readonly active = signal(false);
+
+    switch(): void {
+        this.active.update((value) => !value);
+    }
+}
+
+@Component({
+    selector: 'app-reference-demo',
+    imports: [Toggle],
+    template: `
+        <input #emailInput />
+        <button
+            type="button"
+            (click)="emailInput.focus()"
+        >
+            Фокус
+        </button>
+        <button
+            type="button"
+            appToggle
+            #toggle="appToggle"
+            (click)="toggle.switch()"
+        >
+            {{ toggle.active() }}
+        </button>
+    `,
+})
+export class ReferenceDemo {}
 ```
 
-Для работы из класса компонента используют queries, например `viewChild()`. Не стоит превращать template variable в
-способ хранить бизнес-состояние.
+`#emailInput` здесь имеет тип HTMLInputElement при строгой проверке шаблона, а `#toggle` — Toggle. Это разные сущности,
+хотя синтаксис ссылок похож. Ссылка, объявленная внутри `@if`, `@for` или `ng-template`, не доступна из внешней области
+видимости. Если элемент нужен из класса, используйте query, например `viewChild('emailInput')`.
+
+Не храните бизнес-состояние в DOM через ссылку: такой элемент может исчезнуть при рендеринге. Ссылка удобна для операций
+интерфейса (например, фокуса), а данные обычно принадлежат компоненту.
+
+См. [Angular: переменные в шаблонах](https://angular.dev/guide/templates/variables).
 
 </td></tr></table>
 
@@ -1670,15 +1730,41 @@ Interpolation {{ value }} удобна для текста и строковых
 
 **Полный ответ**
 
-Interpolation `{{ value }}` удобна для текста и строковых значений. Property binding `[property]="value"` передает
-значение в DOM property, directive input или component input без обязательного приведения к строке.
+Property binding `[name]="expression"` передает результат выражения непосредственно свойству элемента либо входу
+компонента/директивы. Интерполяция преобразует значения выражений в строку; она особенно удобна для текстового
+содержимого и составных строк.
 
-```html
-<span>{{ title }}</span>
-<button [disabled]="isSaving()">Сохранить</button>
+```ts
+import {Component, input, signal} from '@angular/core';
+
+@Component({selector: 'app-count', template: '{{ value() + 1 }}'})
+export class Count {
+    readonly value = input.required<number>();
+}
+
+@Component({
+    selector: 'app-property-demo',
+    imports: [Count],
+    template: `
+        <p>Количество: {{ count() }}</p>
+        <app-count [value]="count()" />
+        <button [disabled]="saving()">Сохранить</button>
+    `,
+})
+export class PropertyDemo {
+    readonly count = signal(2);
+    readonly saving = signal(false);
+}
 ```
 
-Для boolean, object, array и component inputs обычно используют property binding.
+Дочерний компонент получает число 2 и отображает 3. Если вместо `[value]="count()"` написать `value="{{ count() }}"`,
+результат будет строкой, и строгая проверка шаблонов отклонит несовместимый вход (без преобразования input). Числовые,
+булевы и объектные входы обычно нужно передавать property binding.
+
+Соблюдайте соглашение даже для DOM: `[disabled]="false"` отключает состояние блокировки через свойство, а текстовая
+запись `disabled="false"` присутствует как HTML-атрибут и блокирует кнопку.
+
+См. [Angular: динамические привязки](https://angular.dev/guide/templates/binding).
 
 </td></tr></table>
 
@@ -1695,15 +1781,38 @@ attribute и нужен там, где нет DOM property или важна и�
 
 **Полный ответ**
 
-Property binding меняет runtime-свойство элемента или input директивы. Attribute binding `[attr.name]` меняет HTML
-attribute и нужен там, где нет DOM property или важна именно строка атрибута, например ARIA и SVG.
+Свойство DOM и HTML-атрибут не всегда одно и то же. Property binding работает с JS-свойством живого элемента или Angular
+input, а `[attr.name]` устанавливает значение атрибута через renderer. Это важно для ARIA, SVG и булевых HTML-атрибутов.
 
-```html
-<button [disabled]="disabled()">...</button>
-<div [attr.aria-expanded]="expanded()">...</div>
+```ts
+import {Component, signal} from '@angular/core';
+
+@Component({
+    selector: 'app-binding-demo',
+    template: `
+        <button
+            [disabled]="disabled()"
+            [attr.aria-expanded]="expanded()"
+        >
+            Меню
+        </button>
+        <button [attr.disabled]="disabled() ? '' : null">Действие</button>
+    `,
+})
+export class BindingDemo {
+    readonly disabled = signal(false);
+    readonly expanded = signal<boolean | null>(null);
+}
 ```
 
-Если значение attribute равно `null`, Angular удалит атрибут.
+При `disabled() === false` обе кнопки доступны. Для первой Angular записывает boolean в свойство, для второй удаляет
+атрибут. Если написать `[attr.disabled]="false"`, в DOM появится `disabled="false"`: для булева HTML-атрибута само
+присутствие означает true. Для `aria-expanded` строка "false" нормальна; `null` удаляет атрибут, что имеет другой смысл.
+
+Различайте и входы директив: `[someInput]` может направить данные в директиву, `[attr.someInput]` — в DOM. Это не
+взаимозаменяемые способы передачи данных.
+
+См. [Angular: свойства и атрибуты](https://angular.dev/guide/templates/binding).
 
 </td></tr></table>
 
@@ -1758,10 +1867,52 @@ DOM-элемента. ng-template хранит неотрендеренный Te
 
 **Полный ответ**
 
-`ng-content` проецирует внешний контент в компонент и не создает runtime-шаблон. `ng-container` группирует узлы без
-лишнего DOM-элемента. `ng-template` хранит неотрендеренный `TemplateRef`, который можно создать позднее.
+`ng-content` — место проекции содержимого из родительского шаблона. Оно определяет, куда Angular вставляет узлы
+потребителя компонента. `ng-container` — логическая группа без собственного HTML-элемента (может содержать директивы).
+`ng-template` — декларация фрагмента, из которого Angular может создать одну или несколько embedded views.
 
-Коротко: `ng-content` - projection, `ng-container` - невидимая группа, `ng-template` - отложенный фрагмент view.
+```ts
+import {Component} from '@angular/core';
+
+@Component({
+    selector: 'app-panel',
+    template: `
+        <section>
+            <header><ng-content select="[panelTitle]">Без заголовка</ng-content></header>
+            <ng-content />
+        </section>
+    `,
+})
+export class Panel {}
+
+@Component({
+    selector: 'app-panel-demo',
+    imports: [Panel],
+    template: `
+        <app-panel>
+            <h2 panelTitle>Профиль</h2>
+            <ng-container>
+                <p>Имя: Ада</p>
+                <p>Роль: разработчик</p>
+            </ng-container>
+        </app-panel>
+    `,
+})
+export class PanelDemo {}
+```
+
+Заголовок попадает в слот по селектору, остальные узлы — в слот без селектора. `ng-container` не добавляет в секцию
+лишний div. Источник данных проецируемого фрагмента остается у родителя, а не у Panel.
+
+![Проекция заголовка и содержимого из шаблона родителя в два слота панели](assets/projection-container-template.png)
+
+Нельзя считать условное скрытие `ng-content` гарантией ленивого создания содержимого: Angular обрабатывает проекцию
+иначе. Для отложенного создания используйте `ng-template` с `NgTemplateOutlet` или `ViewContainerRef`. Если у компонента
+нет обычного слота, не подходящие к именованным слотам узлы не будут отображены.
+
+См. [Angular: проекция контента](https://angular.dev/guide/components/content-projection),
+[ng-container](https://angular.dev/guide/templates/ng-container) и
+[ng-template](https://angular.dev/guide/templates/ng-template).
 
 </td></tr></table>
 
@@ -2133,15 +2284,57 @@ Legacy DSL из `@angular/animations` с `trigger`, `state` и `transition` depr
 
 **Короткий ответ**
 
-TemplateRef представляет неотрендеренный фрагмент шаблона, обычно содержимое . Сам по себе он ничего не показывает.
+TemplateRef представляет неотрендеренный фрагмент шаблона, обычно содержимое `<ng-template>`. Сам по себе он ничего не
+показывает.
 
 **Полный ответ**
 
-`TemplateRef` представляет неотрендеренный фрагмент шаблона, обычно содержимое `<ng-template>`. Сам по себе он ничего не
-показывает.
+`TemplateRef<C>` представляет объявленный Angular-фрагмент и его исходное окружение привязок. Вместо готового DOM он
+хранит описание, из которого можно создать embedded view. При создании view передают контекст типа `C`; локальные
+переменные `let-...` получают значения из него, а выражения фрагмента также могут обращаться к месту объявления.
 
-Его можно передать в компонент, получить через query или использовать в структурной директиве, а затем создать embedded
-view через `ViewContainerRef`.
+```ts
+import {NgTemplateOutlet} from '@angular/common';
+import {Component} from '@angular/core';
+
+@Component({
+    selector: 'app-template-demo',
+    imports: [NgTemplateOutlet],
+    template: `
+        <ng-template
+            #label
+            let-name
+            let-index="index"
+        >
+            <p>{{ index }}. {{ name }} ({{ suffix }})</p>
+        </ng-template>
+        <ng-container
+            [ngTemplateOutlet]="label"
+            [ngTemplateOutletContext]="{$implicit: 'Ада', index: 1}"
+        />
+        <ng-container
+            [ngTemplateOutlet]="label"
+            [ngTemplateOutletContext]="{$implicit: 'Иван', index: 2}"
+        />
+    `,
+})
+export class TemplateDemo {
+    readonly suffix = 'сотрудник';
+}
+```
+
+Здесь одно объявление порождает два разных представления; `$implicit` соответствует `let-name`, именованное поле
+контекста — `let-index="index"`. `suffix` берется из объявившего фрагмент компонента. Само объявление `ng-template` не
+отображает абзац.
+
+![Одно объявление ng-template создает два представления с разными контекстами](assets/template-ref-context-views.png)
+
+Так можно передать в таблицу шаблон ячейки или в список шаблон элемента. Для строго типизированных контекстов
+собственных структурных директив используют `ngTemplateContextGuard`; тип аргумента `TemplateRef<C>` сам по себе не
+проверяет все переменные `let-` в шаблоне потребителя.
+
+См. [Angular: фрагменты шаблона](https://angular.dev/guide/templates/ng-template) и
+[TemplateRef](https://angular.dev/api/core/TemplateRef).
 
 </td></tr></table>
 
@@ -2158,11 +2351,64 @@ ViewContainerRef - контейнер для динамических views. Ч�
 
 **Полный ответ**
 
-`ViewContainerRef` - контейнер для динамических views. Через него создают embedded views из `TemplateRef` или компоненты
-через `createComponent()`.
+`ViewContainerRef` управляет упорядоченным набором views в конкретной точке дерева представлений. Это не обычный
+DOM-контейнер: если якорь — `ng-container`, созданные DOM-узлы появляются рядом с ним, без дополнительного
+HTML-элемента.
 
-Типичные случаи: структурные директивы, dynamic dialogs, plugin-like UI и lazy widgets. Владелец контейнера также
-управляет порядком, очисткой и уничтожением созданных views.
+```ts
+import {Component, TemplateRef, ViewContainerRef, viewChild} from '@angular/core';
+
+interface RowContext {
+    $implicit: string;
+}
+
+@Component({
+    selector: 'app-container-demo',
+    template: `
+        <ng-template
+            #row
+            let-name
+        >
+            <p>{{ name }}</p>
+        </ng-template>
+        <ng-container #slot />
+        <button
+            type="button"
+            (click)="add()"
+        >
+            Добавить
+        </button>
+        <button
+            type="button"
+            (click)="clear()"
+        >
+            Очистить
+        </button>
+    `,
+})
+export class ContainerDemo {
+    private readonly row = viewChild.required<TemplateRef<RowContext>>('row');
+    private readonly slot = viewChild.required('slot', {read: ViewContainerRef});
+
+    add(): void {
+        this.slot().createEmbeddedView(this.row(), {$implicit: 'Ада'});
+    }
+
+    clear(): void {
+        this.slot().clear();
+    }
+}
+```
+
+Каждое нажатие «Добавить» создает отдельный view с собственным контекстом, а `clear()` уничтожает все views в этом
+контейнере. `remove(index)` уничтожает выбранный view; `detach(index)` только извлекает его, поэтому владелец должен
+затем вставить view обратно или вызвать `destroy()`. `createComponent()` создает host view динамического компонента.
+
+Не нужно хранить созданные views после уничтожения контейнера или вручную удалять их DOM-узлы. Для простой условной
+разметки используйте `@if`, для декларативного фрагмента — `NgTemplateOutlet`: ручное управление удобно, когда
+действительно нужны порядок и жизненный цикл views.
+
+См. [Angular: ViewContainerRef](https://angular.dev/api/core/ViewContainerRef).
 
 </td></tr></table>
 
@@ -2175,15 +2421,61 @@ ViewContainerRef - контейнер для динамических views. Ч�
 **Короткий ответ**
 
 ViewChild ищет элемент, директиву или компонент внутри собственного view шаблона компонента. ContentChild ищет в
-контенте, который родитель спроецировал через .
+контенте, который родитель спроецировал через `<ng-content>`.
 
 **Полный ответ**
 
-`ViewChild` ищет элемент, директиву или компонент внутри собственного view шаблона компонента. `ContentChild` ищет в
-контенте, который родитель спроецировал через `<ng-content>`.
+View query ищет совпадение в собственном шаблоне компонента, а content query — среди содержимого, переданного этому
+компоненту родителем. Ни одна query не проникает во внутренний шаблон вложенного компонента.
 
-View queries доступны после инициализации view, content queries - после инициализации projected content. В новом коде
-часто используют signal queries: `viewChild()`, `contentChild()`, `viewChildren()`, `contentChildren()`.
+```ts
+import {Component, ElementRef, contentChild, signal, viewChild} from '@angular/core';
+
+@Component({
+    selector: 'app-query-panel',
+    template: `
+        <ng-content />
+        @if (show()) {
+            <button
+                #inside
+                type="button"
+            >
+                Скрываемая
+            </button>
+        }
+        <button
+            type="button"
+            (click)="show.update(toggle)"
+        >
+            Переключить
+        </button>
+    `,
+})
+export class QueryPanel {
+    readonly show = signal(true);
+    readonly toggle = (show: boolean) => !show;
+    readonly own = viewChild<ElementRef<HTMLButtonElement>>('inside');
+    readonly projected = contentChild<ElementRef<HTMLSpanElement>>('projected');
+}
+
+@Component({
+    selector: 'app-query-demo',
+    imports: [QueryPanel],
+    template: '<app-query-panel><span #projected>Содержимое</span></app-query-panel>',
+})
+export class QueryDemo {}
+```
+
+После рендера `own()` указывает на кнопку из шаблона QueryPanel, `projected()` — на span родителя. При переключении
+`show` в false первая query возвращает `undefined`, вторая остается доступной. Signal query обновляется при изменении
+дерева. Используйте `required` только если элемент гарантирован после создания соответствующего view/content; запросить
+еще не созданный или отсутствующий результат нельзя (NG0951).
+
+Декораторы `@ViewChild` и `@ContentChild` по-прежнему поддерживаются. Для обычных динамических decorator queries
+используйте результаты после `ngAfterViewInit` и `ngAfterContentInit` соответственно; не читайте их в конструкторе. У
+`contentChildren` по умолчанию только непосредственные дети, а `contentChild` ищет и в потомках.
+
+См. [Angular: queries](https://angular.dev/guide/components/queries) и [NG0951](https://angular.dev/errors/NG0951).
 
 </td></tr></table>
 
