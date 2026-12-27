@@ -5395,33 +5395,19 @@ Derived validation и UI state лучше получать из control state и
 
 **Полный ответ**
 
-**Взаимодействие с API**
+В Angular обычно настраивают `provideHttpClient()` на уровне приложения, а запросы инкапсулируют в data-access сервисах.
+`HttpClient` возвращает Observable: каждый отдельный subscribe к холодному запросу обычно запускает новый HTTP-вызов.
+Если один ответ нужен нескольким потребителям, явно выбираю стратегию совместного использования и инвалидации кеша.
 
-В экосистеме ангуляр существует пакет для общения с сервером (@angular/common/http), которого достаточно для
-повседневной разработки. Его интерфейс основан на rxjs потоках, поэтому его легко использовать для работы с потоками
-данных в приложении.
+В Angular 22 по умолчанию используется FetchBackend; `withXhr()` нужен, например, если необходимо получать события
+прогресса загрузки файла на сервер. Для WebSocket нужен отдельный поток сообщений и управление подключением. Fetch или
+XMLHttpRequest не запрещены, но при прямом использовании придется отдельно воспроизвести единые правила авторизации,
+ошибок и тестирования.
 
-Кроме этого, как и в ванильной версии javascript, можно использовать XMLHttpRequest, fetch API, axios(или многие другие
-библиотеки), но их использование вместо встроенного клиента, считается неоправданным и всячески возбраняется.
-
-Существуют и другие способы взаимодействия с сервером(см. Веб-сокеты), но для них не существует каноничных встроенных
-библиотек, поэтому используются сторонние библиотеки или собственные реалиации. Хорошей практикой здесь будет привести
-интерфейс построенный на промисах и обратных вызовах(callback) к интерфейсу основанному на rxjs потоках, для
-естественного использования в экосистеме Angular.
-
-**Proxy**
-
-Чтобы тестировать взаимодействие приложения с сервером, который должен находиться на том же домене, используется
-<a href="https://angular.io/guide/build#proxying-to-a-backend-server"> функциональность в Angular CLI</a> для этого
-нужно создать файл с конфигурацией прокси, где будут указаны:
-
-- Контекст для проксирования
-- Ссылка на работающий экземпляр API
-- secure: false для работы в тестовой среде без сертификатов
-
-Также большинство серверов не настроены для работы с разными
-доменами(<a href="https://developer.mozilla.org/ru/docs/Web/HTTP/CORS">CORS</a>), поэтому для корректной работы на API
-сервере, необходимо явно указать с какого домена(ов) можно принимать запросы.
+Для разработки можно настроить Angular CLI proxy для путей `/api`; это не production-настройка CORS. В production
+same-origin reverse proxy или корректные заголовки CORS на backend решают разные варианты развертывания. См.
+[HttpClient setup](https://angular.dev/guide/http/setup) и
+[Making requests](https://angular.dev/guide/http/making-requests).
 
 </td></tr></table>
 
@@ -5437,20 +5423,47 @@ Data-access слой инкапсулирует endpoints, DTO, mapping и trans
 
 **Полный ответ**
 
-Data-access слой инкапсулирует endpoints, DTO, mapping и transport errors:
+Data-access слой отделяет транспортный контракт от модели интерфейса. Generic `http.get<UserDto>()` сообщает компилятору
+предполагаемый тип, но HTTP-клиент не проверяет фактическую структуру ответа. Например, старый backend может вернуть
+число вместо строкового id.
+
+Для простого контракта можно валидировать неизвестный ответ на границе:
 
 ```ts
+import {HttpClient} from '@angular/common/http';
+import {inject, Injectable} from '@angular/core';
+import {map} from 'rxjs';
+
+export interface User {
+    id: string;
+}
+
+@Injectable({providedIn: 'root'})
 export class UsersApi {
     private readonly http = inject(HttpClient);
 
-    getById(id: string): Observable<User> {
-        return this.http.get<UserDto>(`/api/users/${id}`).pipe(map(mapUserDto));
+    getById(id: string) {
+        return this.http.get<unknown>(`/api/users/${encodeURIComponent(id)}`).pipe(
+            map((dto): User => {
+                if (
+                    typeof dto !== 'object' ||
+                    dto === null ||
+                    !('id' in dto) ||
+                    typeof dto.id !== 'string'
+                ) {
+                    throw new Error('Invalid user response');
+                }
+
+                return {id: dto.id};
+            }),
+        );
     }
 }
 ```
 
-Generic в `HttpClient` — compile-time ожидание, а не runtime-валидация. Для внешних данных используют schema validation.
-OpenAPI может генерировать DTO/client, но generated layer обычно оборачивают доменным API.
+OpenAPI может генерировать типы и клиент, но не гарантирует, что production-сервер соблюдает схему. Для сложных внешних
+контрактов удобна отдельная схема runtime validation. Transport errors (timeout, 503), ошибки контракта и бизнес-ошибки
+полезно различать: у пользователя будут разные способы продолжить работу.
 
 </td></tr></table>
 
@@ -5466,19 +5479,38 @@ OpenAPI может генерировать DTO/client, но generated layer о�
 
 **Полный ответ**
 
-Состояния должны быть взаимоисключающими:
+Discriminated union позволяет явно выразить состояние запроса. Для чтения, зависящего от идентификатора, удобно
+создавать состояние внутри каждого запроса, а не изменять общие boolean-флаги:
 
 ```ts
-type RemoteData<T> =
-    | {status: 'idle'}
-    | {status: 'loading'}
-    | {status: 'success'; data: T}
-    | {status: 'error'; error: string};
+import {Observable, catchError, map, of, startWith, switchMap} from 'rxjs';
+
+export type RemoteData<T> =
+    {status: 'loading'} | {status: 'success'; data: T} | {status: 'error'};
+
+export function loadState<T>(
+    ids: Observable<string>,
+    load: (id: string) => Observable<T>,
+) {
+    return ids.pipe(
+        switchMap((id) =>
+            load(id).pipe(
+                map((data): RemoteData<T> => ({status: 'success', data})),
+                catchError(() => of<RemoteData<T>>({status: 'error'})),
+                startWith<RemoteData<T>>({status: 'loading'}),
+            ),
+        ),
+    );
+}
 ```
 
-Для signal-first чтения подходят `resource()`/`httpResource()`. Для RxJS — stream состояния через `switchMap`, `map`,
-`catchError` и `startWith`. Не стоит хранить независимые `isLoading`, `data`, `error`, если они допускают противоречивые
-комбинации.
+Когда id меняется, switchMap прекращает предыдущую подписку, поэтому ее поздний ответ не заменит новый результат. Если
+catchError разместить снаружи switchMap, ошибка одного запроса может завершить поток идентификаторов. Проверяю сценарии
+A → B до ответа A и ошибка B → следующий запрос C.
+
+Для signal-first чтения в Angular также есть `resource` и `httpResource`. Когда нужен stale-while-revalidate, состояние
+должно явно содержать предыдущие данные и их актуальность; не стоит обещать, что `loading` всегда означает отсутствие
+уже загруженных данных.
 
 </td></tr></table>
 
@@ -5494,36 +5526,38 @@ Interceptor — middleware для общих правил HTTP: auth headers, lo
 
 **Полный ответ**
 
-Interceptor — middleware для общих правил HTTP: auth headers, logging, timeout, retry, caching и индикаторы загрузки.
+Interceptors входят в цепочку HttpClient и могут модифицировать запрос, анализировать события ответа или вернуть
+результат без transport. В функциональной форме порядок задается списком `withInterceptors`; DI-based interceptors
+поддерживаются, но их порядок в иерархии провайдеров сложнее отслеживать.
 
-В Angular 19–22 рекомендуются функциональные interceptors: их порядок предсказуем и они могут использовать `inject()`.
+Пример для API с абсолютными HTTPS URL. Токен добавляется только на точный origin; строковый startsWith для проверки
+адреса недостаточен.
 
 ```ts
-export const authInterceptor: HttpInterceptorFn = (request, next) => {
-    const token = inject(AuthService).accessToken();
-    const isApiRequest = request.url.startsWith(environment.apiUrl);
+import {HttpInterceptorFn} from '@angular/common/http';
+import {InjectionToken, inject} from '@angular/core';
 
-    if (token === null || !isApiRequest) {
+export const ACCESS_TOKEN = new InjectionToken<() => string | null>('ACCESS_TOKEN');
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+    const token = inject(ACCESS_TOKEN)();
+    const url = URL.parse(request.url);
+
+    if (token === null || url?.origin !== 'https://api.example.test') {
         return next(request);
     }
 
-    return next(
-        request.clone({
-            setHeaders: {Authorization: `Bearer ${token}`},
-        }),
-    );
-};
-
-export const appConfig: ApplicationConfig = {
-    providers: [provideHttpClient(withInterceptors([authInterceptor, errorInterceptor]))],
+    return next(request.clone({setHeaders: {Authorization: `Bearer ${token}`}}));
 };
 ```
 
-Request и response immutable, поэтому запрос изменяют через `clone()`. Interceptors выполняются цепочкой в порядке
-регистрации.
+Функцию получения токена регистрируют через DI для текущей сессии, а interceptor через
+`provideHttpClient(withInterceptors([authInterceptor]))`. Для относительных адресов нужен отдельно определенный
+доверенный base URL; нельзя неявно считать любой относительный адрес адресом API.
 
-DI-based `HttpInterceptor` и `HTTP_INTERCEPTORS` остаются поддерживаемыми для legacy-кода, но для нового кода Angular
-рекомендует functional interceptors.
+При retry interceptor может отработать повторно, поэтому замена заголовка должна быть идемпотентной. Тело запроса, в
+отличие от самого HttpRequest, не защищено глубокой иммутабельностью. Не меняю его на месте. См.
+[Angular interceptors](https://angular.dev/guide/http/interceptors).
 
 </td></tr></table>
 
@@ -5539,20 +5573,30 @@ HttpClient отменяет запрос при unsubscribe. Поэтому swit
 
 **Полный ответ**
 
-`HttpClient` отменяет запрос при unsubscribe. Поэтому `switchMap` подходит поиску и route-driven loading.
+Unsubscribe прекращает получение ответа и обычно отменяет transport HttpClient. Это полезно, когда старый запрос поиска
+больше не нужен, но отмена клиентской подписки не означает откат уже принятой сервером операции.
 
-Retry применяют только для временных и безопасных ошибок:
+Для чтения можно ограничить повтор конкретными временными ошибками:
 
 ```ts
-request$.pipe(
-    retry({
-        count: 2,
-        delay: (_error, retryCount) => timer(retryCount * 500),
-    }),
-);
+import {HttpErrorResponse} from '@angular/common/http';
+import {retry, throwError, timer} from 'rxjs';
+
+export const retryTransientRead = retry({
+    count: 2,
+    delay: (error, attempt) =>
+        error instanceof HttpErrorResponse && [502, 503, 504].includes(error.status)
+            ? timer(attempt * 500)
+            : throwError(() => error),
+});
 ```
 
-Нельзя бездумно повторять mutations и ошибки `4xx`. Нужны ограничение попыток, backoff и понятное состояние UI.
+Это оператор для запросов чтения, а не универсальный interceptor. 401 требует отдельной логики refresh, 403 не
+исправится повтором, а 400 обычно требует изменения запроса. При статусе 429 или 503 с Retry-After стоит учитывать
+политику сервера и ограничение общего времени ожидания.
+
+Для mutation сначала проверяю контракт идемпотентности: повтор POST после timeout может создать дубликат, если сервер
+успел обработать первый запрос. См. [Angular making requests](https://angular.dev/guide/http/making-requests).
 
 </td></tr></table>
 
@@ -5569,22 +5613,32 @@ server, service worker mocking или proxy, не production interceptor.
 
 **Полный ответ**
 
+HttpTestingController перехватывает фактические запросы HttpClient на уровне тестового backend. Он позволяет проверить
+цепочку interceptors, URL с параметрами, method/headers/body и обработку данных без внешнего сервера.
+
+Порядок провайдеров важен: `provideHttpClient()` сначала настраивает клиента, а `provideHttpClientTesting()` заменяет
+его backend. Пример проверки ранее показанного UsersApi:
+
 ```ts
 TestBed.configureTestingModule({
     providers: [provideHttpClient(), provideHttpClientTesting()],
 });
 
+const api = TestBed.inject(UsersApi);
 const httpTesting = TestBed.inject(HttpTestingController);
+const response = firstValueFrom(api.getById('42'));
 
-service.getUser('42').subscribe((user) => expect(user.id).toBe('42'));
-
-const request = httpTesting.expectOne('/api/users/42');
-request.flush({id: '42', name: 'Ada'});
+const request = httpTesting.expectOne({method: 'GET', url: '/api/users/42'});
+request.flush({id: '42'});
+expect(await response).toEqual({id: '42'});
 httpTesting.verify();
 ```
 
-Тест проверяет method, URL, body, headers, mapping и error handling. Для development mocks используют отдельный mock
-server, service worker mocking или proxy, не production interceptor.
+Для ошибки 503 использую `flush` с кодом и statusText, для сетевой ошибки `error(new ProgressEvent('error'))`. Проверяю
+также невалидный DTO, отмену запроса и отсутствие неожиданного второго вызова. В тестах с TestBed удобно вызывать verify
+в afterEach, чтобы не пропустить запрос при неудачном assertion. Сам мок не проверяет CORS или поведение настоящего
+backend, поэтому интеграционные проверки остаются отдельными. См.
+[Angular HTTP testing](https://angular.dev/guide/http/testing).
 
 </td></tr></table>
 
@@ -5601,11 +5655,17 @@ server, service worker mocking или proxy, не production interceptor.
 
 **Полный ответ**
 
-После аутентификации сервер выдает credential, например access token. Клиент прикладывает его к запросам, а сервер
-проверяет подпись, срок действия и права.
+Аутентификация устанавливает личность, авторизация определяет разрешенные действия. Access token представляет
+делегированный доступ и обычно предназначен для конкретного API и ограниченных scopes. Это необязательно JWT: opaque
+token может проверяться через серверное хранилище или introspection.
 
-Access token обычно живет недолго. Refresh token позволяет получить новый access token и требует более строгой защиты и
-ротации.
+Например, токен для API заказов не должен автоматически давать право на API зарплат или на чужой заказ. Backend
+проверяет пригодность токена для ресурса, срок действия и права на конкретное действие; JWT подпись проверяется с
+доверенными параметрами, а не просто декодируется в браузере.
+
+Refresh token предназначен для token endpoint, а не resource server. При истечении access token клиент может запросить
+новый в рамках поддерживаемого протокола. Разрешение на кнопку во frontend полезно для UX, но не является серверной
+проверкой доступа. См. [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html).
 
 </td></tr></table>
 
@@ -5622,8 +5682,17 @@ Header передает credentials или token по выбранной схе�
 
 **Полный ответ**
 
-Header передает credentials или token по выбранной схеме. Пример: `Authorization: Bearer <token>`. Его отправляют только
-по HTTPS доверенному origin и не выводят в логи.
+Authorization содержит credentials согласно схеме, например `Basic` или `Bearer`. Для access token обычно используется
+`Authorization: Bearer <token>`. Заголовок не является доказательством успешной аутентификации: сервер обязан проверить
+полученное значение.
+
+Interceptor должен ограничивать добавление заголовка точным доверенным origin, включая схему и порт, а не совпадением
+префикса адреса. При прямых cross-origin запросах с Authorization обычно возникает CORS preflight; сервер должен
+разрешить этот заголовок, если запрос легитимен.
+
+Не передаю access token в query string: URL попадает в историю, логи и другие места. Для запроса с отсутствующими или
+невалидными credentials API обычно возвращает 401, а недостаток полномочий после успешной аутентификации часто
+означает 403. См. [RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html).
 
 </td></tr></table>
 
@@ -5640,8 +5709,17 @@ Header передает credentials или token по выбранной схе�
 
 **Полный ответ**
 
-Это token, право использования которого получает любой владелец значения. Он не доказывает владение отдельным ключом,
-поэтому утечка дает доступ до истечения или отзыва. Scope и срок жизни должны быть минимальными.
+Bearer token похож на пропуск, где достаточно предъявить значение. Он может быть подписанным JWT или непрозрачной
+строкой: Bearer описывает способ использования, а не формат. Access token не следует считать защищенным только потому,
+что его содержимое подписано.
+
+Снижают последствия утечки ограничением scope, audience и времени жизни. Сервер не должен принимать токен, выпущенный
+для другого resource server, а приложение не должно передавать его сторонним origin, помещать в URL или диагностические
+записи.
+
+Bearer отличается от механизмов proof-of-possession: там предъявитель должен дополнительно доказать, что обладает
+определенным криптографическим ключом. TLS нужен в обоих случаях. См.
+[RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html).
 
 </td></tr></table>
 
@@ -5659,9 +5737,17 @@ requests. Флаги HttpOnly, Secure и SameSite снижают часть ри
 
 **Полный ответ**
 
-Cookie — небольшая пара name/value, которую browser хранит для domain/path и автоматически отправляет подходящим
-requests. Флаги `HttpOnly`, `Secure` и `SameSite` снижают часть рисков. Cookies имеют ограничения размера и требуют
-продуманной CSRF-защиты.
+Сервер устанавливает cookie через Set-Cookie; браузер сохраняет его по правилам host/domain, path, срока жизни и
+отправляет при подходящем запросе. Например, сервер может выдать session id в HttpOnly и Secure cookie с явно выбранным
+SameSite.
+
+HttpOnly мешает JavaScript прочитать значение, но не мешает вредоносному скрипту в том же origin отправлять
+авторизованные запросы. Secure ограничивает передачу защищенным соединением, SameSite регулирует часть cross-site
+отправок. Path не является надежным барьером доступа между приложениями одного origin.
+
+Cookie с учетными данными автоматически участвует в HTTP, поэтому нужны серверная проверка CSRF для изменяющих операций
+и корректная политика CORS для credentialed requests. Выбор SameSite зависит от потоков логина и наличия cross-site
+взаимодействия. См. [Using HTTP cookies](https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/Cookies).
 
 </td></tr></table>
 
@@ -5678,8 +5764,17 @@ Cookie автоматически участвует в HTTP и может бы�
 
 **Полный ответ**
 
-Cookie автоматически участвует в HTTP и может быть `HttpOnly`; `localStorage` доступен JavaScript и не отправляется
-автоматически. Оба механизма привязаны к origin/domain rules. Секретный token в localStorage уязвим при XSS.
+Cookie принадлежит определенному host/domain и имеет правила отправки на HTTP-запросах, тогда как Web Storage изолирован
+по origin, включая схему и порт. LocalStorage хранит строковые пары ключ/значение и доступен скрипту; сервер не получает
+их автоматически.
+
+Пример: сохраненный фильтр таблицы можно хранить в localStorage, если он не содержит чувствительных данных. Session id
+может храниться в HttpOnly cookie и отправляться с запросами без доступа из JS. В случае XSS скрипт может прочитать
+localStorage; HttpOnly защищает значение cookie от прямого чтения, но не устраняет действия от имени пользователя.
+
+В SSR код не должен безусловно обращаться к браузерному localStorage на сервере. Также проверяю отсутствие значения,
+поврежденные данные, ограничения storage и очистку при смене пользователя. Cookie auth требует защиты от CSRF, поэтому
+выбор определяется моделью угроз, а не только удобством API.
 
 </td></tr></table>
 
@@ -5695,13 +5790,18 @@ Cookie автоматически участвует в HTTP и может бы�
 
 **Полный ответ**
 
-Универсального ответа нет. Частый browser-подход:
+В схеме, где SPA получает access token, его можно хранить в памяти текущей сессии, а refresh осуществлять через
+защищенный cookie по контракту backend. После reload память очищается и клиенту нужен безопасный способ восстановить
+сессию. Другой вариант, BFF, вообще не передает access/refresh tokens браузеру; SPA работает с серверной сессией через
+cookie.
 
-- access token хранится в памяти приложения;
-- refresh token находится в `HttpOnly`, `Secure`, `SameSite` cookie и недоступен JavaScript.
+HttpOnly cookie лучше защищает закрытый токен от прямой кражи с помощью JavaScript. Но cookie автоматически отправляется
+при подходящих запросах, поэтому сервер должен защищать меняющие состояние операции от CSRF. Один SameSite не является
+полной защитой. В cross-origin сценарии нужны согласованная cookie policy и credentialed CORS.
 
-`localStorage` переживает перезагрузку, но доступен при XSS. Cookie автоматически отправляется браузером, поэтому
-требует корректной CSRF-защиты. Решение зависит от backend, доменов и threat model.
+Не стоит сохранять долгоживущий refresh token в localStorage лишь для удобства. Для SSR данные сессии должны быть
+привязаны к конкретному запросу пользователя, а не к общему процессу сервера. Выбор проверяю по threat model и
+требованиям к logout, ротации и сроку жизни токенов.
 
 </td></tr></table>
 
