@@ -4907,6 +4907,8 @@ delete user.role;
 console.log(user.role); // reader
 ```
 
+![Поиск user.role: переход к прототипу defaults при отсутствии собственного свойства](assets/prototype-property-lookup.png)
+
 Присваивание в примере создает собственное свойство и скрывает унаследованное. У accessor с setter или у неизменяемого
 свойства поведение иное: простое правило создания собственного свойства не универсально. Не стоит менять прототипы
 встроенных объектов: это влияет на чужой код в том же realm.
@@ -4945,6 +4947,8 @@ const second = counter();
 
 console.log(first(), first(), second()); // 1 2 1
 ```
+
+![Два вызова counter создают независимые окружения с отдельными count](assets/closure-independent-counters.png)
 
 Каждый вызов фабрики создает отдельное окружение, поэтому счетчики независимы. Замыкание удобно для обработчика,
 которому нужен локальный контекст, без глобальной переменной и без публичного mutable state.
@@ -5095,6 +5099,8 @@ child.dispatchEvent(new Event('demo', {bubbles: true}));
 child.dispatchEvent(new Event('demo'));
 // capture 1, target 2
 ```
+
+![Порядок фаз DOM: capture на parent, target на child, затем bubble на parent; без bubbles последней фазы нет](assets/dom-event-phases.png)
 
 Флаг `bubbles: false` отключает обход предков после target, но не capture. Это полезно, например, для регистрации фокуса
 на потомках без отдельного listener для каждого поля.
@@ -5467,6 +5473,8 @@ console.log(service.read(), read(), read.call({id: 9})); // 7 undefined 9
 const bound = read.bind(service);
 console.log(bound()); // 7
 ```
+
+![Значение this и результат у вызовов метода, извлеченной функции, call и bind](assets/this-call-receiver.png)
 
 В JavaScript функция не привязана к объекту, из которого однажды была прочитана. Это проявляется при передаче метода
 класса в `setTimeout`, event listener или компоненту. Используйте `bind` один раз либо callback `() => service.read()`;
@@ -6003,6 +6011,8 @@ parent.firstElementChild.dispatchEvent(event);
 console.log(event.currentTarget); // null
 ```
 
+![Клик по span: target указывает на span, currentTarget на button с обработчиком](assets/event-target-current-target.png)
+
 Если обработчик продолжится после `await`, dispatch к этому моменту может завершиться и currentTarget станет null.
 Сохраните нужную ссылку внутри синхронной части listener и проверьте тип объекта.
 
@@ -6049,6 +6059,8 @@ container.addEventListener('stop', () => console.log('container'));
 console.log(button.dispatchEvent(new Event('stop', {bubbles: true, cancelable: true})));
 // second, true
 ```
+
+![Сравнение отмены действия и остановки распространения: вызов container и результат dispatchEvent](assets/event-cancel-vs-propagation.png)
 
 Возвращаемое значение `dispatchEvent` показывает, отменено ли событие, но synthetic event сам по себе не обязан
 запускать browser default action. Для формы проверяйте `submit` и реальный переход или отправку, а не только вызов
