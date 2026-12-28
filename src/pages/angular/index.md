@@ -370,26 +370,45 @@ Provider связывает DI token со способом получения з
 
 **Полный ответ**
 
-Provider связывает DI token со способом получения значения:
+Provider описывает, как инжектор получает значение по конкретному token. Запись `providers: [Logger]` служит сокращением
+для `{provide: Logger, useClass: Logger}`.
+
+- `useClass` создает экземпляр указанного класса по запросу.
+- `useValue` возвращает переданный объект или primitive без создания копии.
+- `useFactory` вызывает фабрику в injection context. Результат обычно кешируется инжектором, а не пересчитывается при
+  каждом `inject()`.
+- `useExisting` перенаправляет token к уже зарегистрированному token.
 
 ```ts
-providers: [
-    {provide: Logger, useClass: ConsoleLogger},
-    {provide: API_URL, useValue: '/api'},
-    {
-        provide: APP_CONFIG,
-        useFactory: () => createConfig(inject(EnvironmentService)),
-    },
-    {provide: AbstractLogger, useExisting: Logger},
-];
+import {inject, InjectionToken, Injector} from '@angular/core';
+
+class Logger {}
+
+const ALIAS = new InjectionToken<Logger>('ALIAS');
+const OTHER = new InjectionToken<Logger>('OTHER');
+const API_URL = new InjectionToken<string>('API_URL');
+const USERS_URL = new InjectionToken<string>('USERS_URL');
+
+const injector = Injector.create({
+    providers: [
+        {provide: Logger, useClass: Logger, deps: []},
+        {provide: ALIAS, useExisting: Logger},
+        {provide: OTHER, useClass: Logger, deps: []},
+        {provide: API_URL, useValue: '/api'},
+        {provide: USERS_URL, useFactory: () => inject(API_URL) + '/users'},
+    ],
+});
+
+console.assert(injector.get(ALIAS) === injector.get(Logger));
+console.assert(injector.get(OTHER) !== injector.get(Logger));
+console.assert(injector.get(USERS_URL) === '/api/users');
 ```
 
-- `useClass` создает экземпляр класса.
-- `useValue` возвращает готовое значение.
-- `useFactory` вычисляет dependency.
-- `useExisting` создает alias на уже существующий instance.
+Если старый и новый token должны разделять один кеш, подойдет `useExisting`. Если нужны разные экземпляры с независимым
+состоянием, выбирают `useClass`. Регистрация `useValue` с изменяемым объектом разделяет сам объект: мутация станет видна
+всем потребителям в этой области.
 
-`useClass` с двумя tokens создаст два instances, а `useExisting` — один общий.
+[Документация Angular: providers](https://angular.dev/guide/di/defining-dependency-providers).
 
 </td></tr></table>
 
@@ -405,19 +424,29 @@ providedIn: "root" регистрирует сервис в корневом Env
 
 **Полный ответ**
 
-`providedIn: "root"` регистрирует сервис в корневом `EnvironmentInjector`.
+Декоратор `@Injectable({providedIn: 'root'})` делает сервис доступным в корневом инжекторе приложения без отдельной
+регистрации в `ApplicationConfig.providers`. Экземпляр создается по первому запросу и повторно используется в этом
+инжекторе, пока он существует.
 
 ```ts
+import {Injectable} from '@angular/core';
+
 @Injectable({providedIn: 'root'})
-export class AuthService {}
+export class SessionCache {
+    readonly values = new Map<string, string>();
+}
 ```
 
-- Обычно во всем приложении создается один экземпляр сервиса.
-- Сервис доступен без ручного добавления в `providers`.
-- Неиспользуемый сервис может быть удален из production-сборки с помощью tree shaking.
-- Экземпляр живет столько же, сколько приложение.
+Если два независимых приложения загружены на одну страницу, у каждого может быть собственный root-инжектор и собственный
+`SessionCache`. Это singleton в рамках приложения, а не глобальная переменная браузера.
 
-Это подход по умолчанию для stateless-сервисов, API-клиентов и общего состояния приложения.
+Сервис с `providedIn: 'root'` может удалиться из production-сборки, если на него нет достижимых ссылок и сборщик
+способен устранить неиспользуемый код. Само наличие декоратора не гарантирует удаление.
+
+Root подходит для API-клиентов и общей сессии, но не для состояния конкретной формы: состояние формы переживет закрытие
+компонента, если хранить его в root и явно не очищать.
+
+[Документация Angular: hierarchical injectors](https://angular.dev/guide/di/hierarchical-dependency-injection).
 
 </td></tr></table>
 
@@ -434,24 +463,38 @@ ElementInjector.
 
 **Полный ответ**
 
-`providedIn: "root"` создает провайдер на уровне приложения, а `providers` компонента создает локальный провайдер в
-`ElementInjector`.
+Root-провайдер и локальный провайдер различаются владельцем экземпляра. При обычном поиске Angular сначала проверяет
+`ElementInjector` в дереве элементов, затем подходящий `EnvironmentInjector` и его родителей.
 
 ```ts
+import {Component, Injectable, inject, signal} from '@angular/core';
+
+@Injectable()
+export class DraftService {
+    readonly text = signal('');
+}
+
 @Component({
     selector: 'app-editor',
     providers: [DraftService],
+    template: `
+        {{ draft.text() }}
+    `,
 })
-export class EditorComponent {}
+export class EditorComponent {
+    readonly draft = inject(DraftService);
+}
 ```
 
-- Root-сервис обычно один на все приложение.
-- Локальный сервис создается для каждого экземпляра компонента.
-- Локальный экземпляр доступен компоненту и его потомкам по правилам иерархического DI.
-- При уничтожении компонента уничтожается и его локальный экземпляр сервиса.
+Если на странице два `app-editor`, один может хранить черновик «A», другой «B». Angular лениво создает локальный сервис
+для каждого инжектора компонента. Когда компонент уничтожается, Angular вызывает lifecycle cleanup созданного в его
+инжекторе сервиса (например, `ngOnDestroy`).
 
-Локальный `providers` полезен для изолированного состояния виджета, формы или нескольких независимых экземпляров одного
-компонента.
+Если поместить черновик в root, оба редактора будут получать один объект и изменение первого станет видимым второму.
+Выбор зависит от того, кому принадлежат данные: виджету, feature или всему приложению.
+
+Учитывайте также route providers. Они создают отдельный `EnvironmentInjector` для маршрута и его потомков; не надо
+считать их lifetime равным lifetime конкретного routed-компонента.
 
 </td></tr></table>
 
@@ -468,25 +511,42 @@ export class EditorComponent {}
 
 **Полный ответ**
 
-Будут существовать разные экземпляры сервиса. Angular начинает поиск с ближайшего инжектора, поэтому компонент и его
-потомки получат локальный экземпляр, а остальные части приложения продолжат использовать root-экземпляр.
-
-Это называется shadowing провайдера.
+Локальный provider скрывает корневую регистрацию того же token. Поиск останавливается на подходящем provider, а не
+объединяет состояния двух объектов.
 
 ```ts
+import {Component, Injectable, inject, signal} from '@angular/core';
+
 @Injectable({providedIn: 'root'})
-export class CounterService {}
+export class CounterService {
+    readonly count = signal(0);
+}
 
 @Component({
+    selector: 'app-local-counter',
     providers: [CounterService],
+    template: `
+        {{ local.count() }}
+    `,
 })
 export class LocalCounterComponent {
-    readonly counter = inject(CounterService); // Локальный экземпляр
+    readonly local = inject(CounterService);
+    readonly parent = inject(CounterService, {skipSelf: true});
 }
 ```
 
-Такое поведение полезно для изоляции состояния, но может стать причиной ошибок, если разработчик ожидал настоящий
-singleton.
+Если родительское дерево не переопределяет token, `parent` получит root-экземпляр, а `local` получит независимый
+экземпляр. Увеличение локального счетчика не изменит счетчик в root. При наличии другого provider выше `skipSelf` найдет
+его, а не обязательно root.
+
+![Два независимых локальных счетчика и общий экземпляр приложения](assets/hierarchical-injector-scope.png)
+
+Типичная ошибка: компонент заново добавляет в `providers` сервис общей сессии, и guard или соседний компонент читают
+другой экземпляр. Удалите локальную регистрацию, если нужна общая сессия; для изолированного счетчика она, наоборот,
+полезна.
+
+Не следует предполагать, что `providedIn: 'root'` принудительно запрещает другие регистрации. `self`, `skipSelf`,
+`host`, `optional` меняют правила поиска или поведение при отсутствии token.
 
 </td></tr></table>
 
@@ -503,18 +563,38 @@ TypeScript interface отсутствует в runtime и не может быт
 
 **Полный ответ**
 
-TypeScript interface отсутствует в runtime и не может быть DI token. `InjectionToken<T>` используют для конфигураций,
-функций, primitives и абстрактных контрактов:
+Инжектору нужен ключ, существующий в JavaScript runtime. Интерфейс исчезает после компиляции TypeScript, поэтому для
+него нельзя использовать имя типа в `inject()`.
 
 ```ts
-export interface AnalyticsConfig {
+import {InjectionToken, Injector} from '@angular/core';
+
+interface AnalyticsConfig {
     readonly endpoint: string;
 }
 
-export const ANALYTICS_CONFIG = new InjectionToken<AnalyticsConfig>('ANALYTICS_CONFIG');
+export const ANALYTICS_CONFIG = new InjectionToken<AnalyticsConfig>('analytics.config');
+
+const injector = Injector.create({
+    providers: [{provide: ANALYTICS_CONFIG, useValue: {endpoint: '/events'}}],
+});
+
+console.assert(injector.get(ANALYTICS_CONFIG).endpoint === '/events');
+
+const other = new InjectionToken<AnalyticsConfig>('analytics.config');
+
+console.assert(injector.get(other, null) === null);
 ```
 
-Описание токена должно быть уникальным и понятным. Для tree-shakable default можно передать `providedIn` и `factory`.
+Описание в конструкторе улучшает диагностику, но идентичность определяется ссылкой на объект token. Два вызова
+`new InjectionToken()` с одинаковой строкой создают разные ключи. Экспортируйте token из одного файла и переиспользуйте
+его в регистрации и потребителе.
+
+Generic обеспечивает тип возвращаемого значения в TypeScript, но Angular не проверяет на runtime, что внешний JSON
+соответствует `AnalyticsConfig`: такие данные валидируют отдельно. Для конфигурации по умолчанию можно указать
+`factory: () => ({endpoint: '/events'})` в опциях token; тогда token предоставляется в root и допускает переопределение.
+
+[API InjectionToken](https://angular.dev/api/core/InjectionToken).
 
 </td></tr></table>
 
@@ -530,21 +610,36 @@ inject() получает dependency без constructor parameter. Он рабо
 
 **Полный ответ**
 
-`inject()` получает dependency без constructor parameter. Он работает только внутри injection context:
-
-- field initializer или constructor создаваемого Angular class;
-- provider factory;
-- guard, resolver, interceptor;
-- функция, запущенная через `runInInjectionContext()`.
+Injection context существует только в синхронном стеке вызовов, где Angular установил текущий injector. Поэтому
+`inject()` работает в конструкторе, field initializer создаваемого через DI класса, provider factory и функциональных
+guards, resolvers или interceptors, вызванных Angular в этом контексте.
 
 ```ts
-export class UserStore {
-    private readonly api = inject(UserApi);
+import {inject, InjectionToken, Injector, runInInjectionContext} from '@angular/core';
+
+const API_URL = new InjectionToken<string>('API_URL');
+const injector = Injector.create({
+    providers: [{provide: API_URL, useValue: '/api'}],
+});
+
+export async function loadUsers() {
+    const url = runInInjectionContext(injector, () => inject(API_URL));
+
+    // После await используем уже полученное значение.
+    await Promise.resolve();
+
+    return url + '/users';
 }
 ```
 
-Нельзя вызывать `inject()` позже в произвольном method или async callback. Для reusable helper можно использовать
-`assertInInjectionContext()`.
+`runInInjectionContext(injector, async () => ...)` не сохраняет контекст после `await`. Вызов `inject(API_URL)` внутри
+позднего callback, таймера или `ngOnInit` приведет к NG0203, если там нет отдельно установленного injection context.
+Получите зависимость заранее или передайте ее параметром.
+
+Для библиотечной функции, которая сама использует `inject()`, `assertInInjectionContext(myFunction)` помогает указать в
+ошибке конкретную точку вызова.
+
+[Angular: injection context](https://angular.dev/guide/di/dependency-injection-context).
 
 </td></tr></table>
 
@@ -560,17 +655,44 @@ export class UserStore {
 
 **Полный ответ**
 
-Сначала проверяют архитектуру: циклическая DI или import-зависимость часто означает смешение ответственности.
+Цикл DI возникает, например, когда `AuthService` при создании требует `UserService`, а тот снова требует `AuthService`.
+При разрешении такого графа инжектор обнаруживает повторный запрос еще создаваемого экземпляра и сообщает NG0200. Это не
+то же самое, что циклический import файлов: импорт может сломать инициализацию JavaScript еще до DI.
 
-Варианты исправления:
+Для двух сервисов, которым нужна одна сессия, можно вынести состояние в независимый сервис:
 
-- вынести общий контракт или pure logic в более низкий слой;
-- разделить API service, state service и orchestration facade;
-- заменить двусторонние вызовы events/commands;
-- использовать `InjectionToken`, если зависимость должна быть инвертирована;
-- не лечить архитектурный цикл `forwardRef()` без необходимости.
+```ts
+import {Injectable, inject, signal} from '@angular/core';
 
-Import cycles проверяют инструментами dependency graph и правилами ESLint/Nx.
+@Injectable()
+export class SessionState {
+    readonly userId = signal<string | null>(null);
+}
+
+@Injectable()
+export class AuthService {
+    private readonly session = inject(SessionState);
+
+    signOut(): void {
+        this.session.userId.set(null);
+    }
+}
+
+@Injectable()
+export class UserService {
+    private readonly session = inject(SessionState);
+    readonly userId = this.session.userId.asReadonly();
+}
+```
+
+Теперь оба сервиса зависят от `SessionState`, но он не зависит от них. Зарегистрируйте эти сервисы в нужной области
+инжектора. Проверка: завершение сессии через `AuthService` меняет наблюдаемое состояние `UserService`, без вызова
+обратно в AuthService.
+
+`forwardRef()` позволяет указать класс, объявленный позже, но не делает циклический граф создания объектов ациклическим.
+Ленивое получение через `Injector.get()` может отсрочить ошибку, а не решить архитектурную причину.
+
+[NG0200](https://angular.dev/errors/NG0200).
 
 </td></tr></table>
 
@@ -587,18 +709,51 @@ Import cycles проверяют инструментами dependency graph и 
 
 **Полный ответ**
 
-```ts
-TestBed.configureTestingModule({
-    providers: [UserStore, {provide: UserApi, useValue: userApiMock}],
-});
+Подменяйте границу взаимодействия, а не внутреннюю реализацию тестируемого сервиса. Например, вместо HTTP-запроса
+подайте API, который возвращает известный результат.
 
-TestBed.overrideProvider(APP_CONFIG, {
-    useValue: testConfig,
-});
+```ts
+import {Injectable, inject} from '@angular/core';
+import {TestBed} from '@angular/core/testing';
+
+@Injectable()
+export class UserApi {
+    load(): Promise<string> {
+        return Promise.resolve('remote');
+    }
+}
+
+@Injectable()
+export class UserStore {
+    private readonly api = inject(UserApi);
+
+    async name(): Promise<string> {
+        return (await this.api.load()).toUpperCase();
+    }
+}
+
+const fake: Pick<UserApi, 'load'> = {
+    load: () => Promise.resolve('Ada'),
+};
+
+export async function checkStore(): Promise<void> {
+    TestBed.configureTestingModule({
+        providers: [UserStore, {provide: UserApi, useValue: fake}],
+    });
+
+    console.assert((await TestBed.inject(UserStore).name()) === 'ADA');
+}
 ```
 
-Предпочтительны небольшие fake/stub реализации с типом `Pick<Dependency, "...">`. Не нужно мокать каждую внутреннюю
-функцию: подменяют внешние границы и проверяют observable behavior.
+`TestBed.overrideProvider()` применяйте до первого создания компонента или получения зависимости из тестового инжектора.
+Если компонент сам регистрирует сервис в `providers`, нужно учитывать его локальный инжектор; например, можно заменить
+providers через `TestBed.overrideComponent()` до создания fixture и получить dependency через
+`fixture.debugElement.injector.get()`.
+
+Проверка результата `ADA` не зависит от количества внутренних методов store и остается полезной при рефакторинге. Для
+реальных HttpClient-зависимостей можно вместо моков методов проверить HTTP-контракт с `HttpTestingController`.
+
+[Angular: testing services](https://angular.dev/guide/testing/services).
 
 </td></tr></table>
 
