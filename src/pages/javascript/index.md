@@ -4003,15 +4003,28 @@ Bitwise operators приводят значения к 32-bit signed integer, к
 
 **Полный ответ**
 
-Bitwise operators приводят значения к 32-bit signed integer, кроме `>>>`, который возвращает unsigned 32-bit результат.
-Из-за этого они могут неожиданно обрезать большие числа и дробную часть.
+Для операндов типа `number` побитовые операции работают с 32 битами: дробная часть отбрасывается, старшие биты теряются.
+Результат `>>>` интерпретируется как беззнаковый, а `>>` сохраняет знак. Число позиций сдвига берется по модулю 32.
 
 ```ts
-Math.pow(2, 40) | 0; // 0
+console.log((2 ** 40) | 0); // 0
+console.log(-1 >>> 0); // 4294967295
+console.log(1 << 32); // 1
+console.log(Math.trunc(2 ** 40 + 0.5)); // 1099511627776
 ```
 
-Битовые операции уместны для flags, binary protocols, canvas/image processing и TypedArray. Для обычного UI-кода
-читаемая структура вроде `Set<Permission>` часто лучше битовой маски.
+Поэтому `value | 0` не стоит использовать вместо `Math.trunc(value)`: идентификатор или размер файла может быть больше
+32 бит. В двоичных протоколах нужно проверять размер поля; для маски разрешений более чем из 32 флагов можно
+использовать `bigint` или `Set`.
+
+```ts
+const mask = (1n << 40n) | 1n;
+
+console.log((mask & (1n << 40n)) !== 0n); // true
+```
+
+Нельзя смешивать `bigint` и `number` в побитовой операции; у `bigint` также нет оператора `>>>`. Подробнее:
+[ECMAScript: побитовые сдвиги](https://tc39.es/ecma262/2026/multipage/ecmascript-language-expressions.html#sec-bitwise-shift-operators).
 
 </td></tr></table>
 
@@ -4029,19 +4042,38 @@ WebAssembly, canvas и stream processing.
 
 **Полный ответ**
 
-`ArrayBuffer` представляет участок бинарной памяти, `TypedArray` дает типизированный view поверх него, а `Blob` хранит
-immutable file-like binary data. Эти API нужны для файлов, изображений, audio/video, WebSocket binary messages,
-WebAssembly, canvas и stream processing.
+- `ArrayBuffer` содержит байты, но сам не предоставляет индексированный доступ к ним.
+- `TypedArray` интерпретирует область буфера как последовательность чисел определенного формата. Несколько представлений
+  могут изменять одни и те же байты.
+- `DataView` позволяет читать поля разных форматов с явным порядком байтов, что удобно при разборе бинарного протокола.
+- `Blob` представляет неизменяемую последовательность байтов, например данные для скачивания или загрузки файла.
 
 ```ts
-const response = await fetch('/assets/report.pdf');
-const file = await response.blob();
+const bytes = new Uint8Array([1, 2, 3, 4]);
+const shared = bytes.subarray(1, 3);
+const copy = bytes.slice(1, 3);
+const snapshot = new Blob([bytes]);
 
-const url = URL.createObjectURL(file);
+shared[0] = 9;
+
+console.log(bytes[1]); // 9
+console.log(copy[0]); // 2
+console.log(new Uint8Array(await snapshot.arrayBuffer())[1]); // 2
+
+const view = new DataView(bytes.buffer);
+console.log(view.getUint16(0, false)); // 265 (0x0109)
+console.log(view.getUint16(0, true)); // 2305 (0x0901)
 ```
 
-После `URL.createObjectURL()` важно вызвать `URL.revokeObjectURL(url)`, когда ссылка больше не нужна, чтобы не держать
-память.
+`subarray()` создает представление, а `slice()` копирует выбранные байты. Если передать `shared.buffer` вместо самого
+представления, получатель увидит весь исходный буфер, а не только диапазон представления. Это существенно при отправке
+части файла. Если нужен отдельный диапазон байтов, используйте `shared.slice()`.
+
+Для скачивания файла можно использовать `URL.createObjectURL(blob)`; освобождайте URL через `URL.revokeObjectURL(url)`,
+когда он больше не нужен. Для больших файлов стоит рассмотреть потоковое чтение, чтобы не держать все данные в памяти.
+
+Спецификации: [ECMAScript: представления буфера](https://tc39.es/ecma262/2026/multipage/structured-data.html),
+[File API](https://www.w3.org/TR/FileAPI/).
 
 </td></tr></table>
 
@@ -7364,12 +7396,44 @@ Web Worker выполняет JavaScript в отдельном потоке и �
 
 **Полный ответ**
 
-Web Worker выполняет JavaScript в отдельном потоке и подходит для CPU-bound работы: парсинга больших данных, сложных
-вычислений или обработки изображений. Это помогает не блокировать main thread и пользовательский ввод.
+Выносить в Web Worker полезно длительные вычисления, например обработку байтов изображения, чтобы главный поток мог
+обрабатывать ввод и обновлять интерфейс. Worker не имеет прямого доступа к DOM, поэтому результат возвращается
+сообщением, а изменения UI выполняются в основном потоке.
 
-Worker не имеет прямого доступа к DOM. Page и worker обмениваются сообщениями через `postMessage`; данные обычно
-копируются structured clone algorithm, а transferable objects можно передать без копирования. Worker не ускоряет network
-request сам по себе, а расходы на запуск и передачу данных делают его невыгодным для мелких операций.
+При обычном `postMessage()` данные сериализуются. Для крупных бинарных данных можно передать владение `ArrayBuffer`, а
+не копировать его. После передачи отправитель больше не может использовать прежний буфер.
+
+```ts
+const script = new Blob(['onmessage = ({data}) => postMessage(data.byteLength);'], {
+    type: 'text/javascript',
+});
+const url = URL.createObjectURL(script);
+const worker = new Worker(url);
+const buffer = new ArrayBuffer(1024);
+
+const received = new Promise<number>((resolve, reject) => {
+    worker.onmessage = ({data}) => resolve(data);
+    worker.onerror = reject;
+});
+
+try {
+    worker.postMessage(buffer, [buffer]);
+    console.log(buffer.byteLength); // 0
+    console.log(await received); // 1024
+} finally {
+    worker.terminate();
+    URL.revokeObjectURL(url);
+}
+```
+
+Пример использует Blob URL для самодостаточного запуска; в приложении обычно выносят код worker в отдельный модуль,
+разрешенный политикой CSP. Если главный поток должен продолжать использовать исходные данные, передавайте копию, а не
+оригинал. Сам worker не ускоряет сетевые запросы, а сериализация, запуск и обмен сообщениями могут перевесить пользу от
+небольших вычислений. При частых задачах переиспользуйте worker и освобождайте его при завершении работы.
+
+![Передача владения двоичным буфером между главным потоком и рабочим потоком](assets/worker-buffer-transfer.png)
+
+Подробнее: [HTML Standard: Web Workers](https://html.spec.whatwg.org/multipage/workers.html).
 
 </td></tr></table>
 
