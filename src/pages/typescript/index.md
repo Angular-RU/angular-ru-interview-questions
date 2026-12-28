@@ -3142,20 +3142,39 @@ class LruCache<TKey, TValue> {
 
 **Полный ответ**
 
-Пользовательский тип описывает доменную модель приложения с помощью `type`, `interface`, класса, enum или их комбинации.
+Пользовательский тип данных описывает значения предметной области. `interface` и `type` задают статический контракт,
+класс может дополнительно определять поведение во время выполнения. Например, строковые идентификаторы пользователя и
+заказа одинаковы по представлению, но различны по смыслу. Структурная типизация не различит два простых alias
+`type UserId = string` и `type OrderId = string`.
 
 ```ts
-type UserId = string;
+declare const userBrand: unique symbol;
+declare const orderBrand: unique symbol;
 
-interface User {
-    readonly id: UserId;
-    readonly name: string;
-    readonly role: 'admin' | 'user';
+type UserId = string & {readonly [userBrand]: true};
+type OrderId = string & {readonly [orderBrand]: true};
+
+function parseUserId(raw: string): UserId {
+    if (!/^user-\d+$/.test(raw)) {
+        throw new Error('Invalid user id');
+    }
+
+    return raw as UserId;
 }
+
+function userUrl(id: UserId): string {
+    return `/users/${id}`;
+}
+
+console.assert(userUrl(parseUserId('user-42')) === '/users/user-42');
 ```
 
-Хороший тип выражает ограничения предметной области и делает недопустимые состояния трудными для представления. Для
-вариантов состояния удобно использовать discriminated union, а для runtime-поведения и DI — классы.
+Маркированный тип (branded type) не дает случайно передать `OrderId` в `userUrl`, но не добавляет runtime-метку. Здесь
+проверка строки происходит в `parseUserId`, а приведение локализовано после проверки. Не нужен branded type для каждой
+строки: он оправдан, если перепутать два одинаковых структурных типа легко, а последствия существенны.
+
+Статический тип не является схемой JSON и не проверяет входящие данные. См.
+[TypeScript: Structural Typing](https://www.typescriptlang.org/docs/handbook/type-compatibility.html).
 
 </td></tr></table>
 
@@ -3171,21 +3190,45 @@ Union type означает, что значение может принадле
 
 **Полный ответ**
 
-Union type означает, что значение может принадлежать одному из нескольких типов:
+Объединение `A | B` означает, что значение соответствует хотя бы одному из типов. Без сужения доступны только операции,
+безопасные для всех вариантов. Если варианты имеют поле с различными литеральными значениями, например `status`,
+компилятор сужает объединение по этому полю.
 
 ```ts
-type RequestState<T> =
-    | {status: 'idle'}
-    | {status: 'loading'}
-    | {status: 'success'; data: T}
-    | {status: 'error'; error: string};
+type State<T> =
+    {status: 'loading'} | {status: 'success'; data: T} | {status: 'error'; error: string};
+
+function assertNever(value: never): never {
+    throw new Error(`Unknown state: ${JSON.stringify(value)}`);
+}
+
+function render(state: State<string>): string {
+    switch (state.status) {
+        case 'loading':
+            return 'Loading';
+        case 'success':
+            return state.data;
+        case 'error':
+            return state.error;
+        default:
+            return assertNever(state);
+    }
+}
+
+console.assert(render({status: 'success', data: 'Saved'}) === 'Saved');
+console.assert(render({status: 'error', error: 'Offline'}) === 'Offline');
 ```
 
-Перед использованием специфичных свойств union нужно сузить тип через `typeof`, `instanceof`, оператор `in`, проверку
-discriminant-поля или type guard.
+![Сужение объединения состояний по полю status](assets/discriminated-union-state.png)
 
-Discriminated union часто лучше набора независимых boolean-флагов: он не позволяет одновременно представить
-несовместимые состояния, например `loading` и `success`.
+Если в `State` добавить вариант `idle`, вызов `assertNever(state)` уже не скомпилируется, пока `switch` не начнет его
+обрабатывать. Это проверка полноты обработки (exhaustiveness checking), а не проверка формата ответа сервера. Для
+примитивов также полезны `typeof`, для объектов — `in`, для экземпляров классов — `instanceof`.
+
+В отличие от нескольких независимых boolean-флагов, union с discriminant моделирует только предусмотренные комбинации.
+Обновлять состояние следует целиком: например, при смене `loading` на `success` сразу передать `data`.
+
+См. [TypeScript: Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html).
 
 </td></tr></table>
 
@@ -3409,18 +3452,31 @@ emp.greet('world');
 
 **Полный ответ**
 
-Динамическая типизация удобна во время выполнения, но многие ошибки можно обнаружить раньше:
+JavaScript проверяет значение во время выполнения конкретной операции, тогда как TypeScript проверяет отношения между
+типами еще до запуска. Это позволяет увидеть опечатку, отсутствие обязательного поля или неверную сигнатуру при
+редактировании, сборке или рефакторинге.
 
-- неправильное имя свойства;
-- передача аргумента неверного типа;
-- забытая обработка `null`;
-- несовместимое изменение публичного API.
+```ts
+type Price = {amount: number; currency: 'RUB' | 'USD'};
 
-TypeScript добавляет статический анализ, автодополнение, безопасный рефакторинг и явные контракты между частями
-приложения. Типы не заменяют runtime-валидацию: данные от API, пользователя и внешних систем все равно считаются
-недоверенными и должны проверяться.
+function total(prices: readonly Price[], currency: Price['currency']): number {
+    return prices
+        .filter((price) => price.currency === currency)
+        .reduce((sum, price) => sum + price.amount, 0);
+}
 
-После компиляции большинство типов удаляется, а браузер выполняет обычный JavaScript.
+console.assert(total([{amount: 100, currency: 'RUB'}], 'RUB') === 100);
+```
+
+Передача `{amount: '100', currency: 'RUB'}` приведет к ошибке компиляции; без статической проверки JavaScript может
+склеить строки вместо численного сложения. Строгий режим (`strict`) выявляет больше дефектов, например неучтенные `null`
+и `undefined`.
+
+Типы не остаются валидатором в JavaScript. `JSON.parse` имеет возвращаемый тип `any`; результат стоит хранить как
+`unknown` и проверять, прежде чем передать в `total`. `as Price` только убеждает компилятор и не преобразует строку в
+число. Типы также не гарантируют корректность бизнес-правил, уникальность ключей или отсутствие гонок.
+
+См. [TypeScript for JavaScript Programmers](https://www.typescriptlang.org/docs/handbook/typescript-in-5-minutes.html).
 
 </td></tr></table>
 
@@ -3614,24 +3670,57 @@ intersection. См. [Object Types](https://www.typescriptlang.org/docs/handbook/
 
 **Полный ответ**
 
-Для состояний удобен discriminated union:
+Пусть компонент выводит имя пользователя из HTTP API. Отделяем три контракта: входящий DTO, проверенную доменную модель
+и состояние представления. Входящий ответ сначала считаем `unknown`: generic у `HttpClient.get<T>()` не проверяет тело
+ответа. Конфигурацию проверяем отдельно от данных.
 
 ```ts
+type User = {readonly id: string; readonly name: string};
 type LoadState<T> =
-    | {status: 'idle'}
-    | {status: 'loading'}
-    | {status: 'success'; data: T}
-    | {status: 'error'; error: string};
+    {status: 'loading'} | {status: 'success'; data: T} | {status: 'error'; error: string};
+
+type ViewConfig = {readonly compact: boolean; readonly emptyLabel: string};
+
+const config = {compact: true, emptyLabel: 'No user'} satisfies ViewConfig;
+
+function decodeUser(value: unknown): User {
+    if (
+        typeof value !== 'object' ||
+        value === null ||
+        !('user_id' in value) ||
+        typeof value.user_id !== 'string' ||
+        !('display_name' in value) ||
+        typeof value.display_name !== 'string'
+    ) {
+        throw new Error('Invalid user response');
+    }
+
+    return {id: value.user_id, name: value.display_name};
+}
+
+function fromResponse(value: unknown): LoadState<User> {
+    try {
+        return {status: 'success', data: decodeUser(value)};
+    } catch {
+        return {status: 'error', error: config.emptyLabel};
+    }
+}
+
+console.assert(fromResponse({user_id: '42', display_name: 'Anna'}).status === 'success');
+console.assert(fromResponse({user_id: 42, display_name: 'Anna'}).status === 'error');
 ```
 
-API DTO отделяют от доменной модели и преобразуют на data-access границе. Inputs типизируют максимально узко:
+В Angular состояние может храниться в `signal<LoadState<User>>({status: 'loading'})`. При изменении запроса
+устанавливают `loading`, а после ответа заменяют объект целиком на результат проверки. Ошибку сети и невалидный DTO
+полезно различать, если от этого зависит повтор запроса.
 
-```ts
-readonly user = input.required<Pick<User, "id" | "name">>();
-```
+Для дочернего компонента достаточно `input.required<Pick<User, 'id' | 'name'>>()`, если он действительно использует
+только эти поля; `output<User['id']>()` сохраняет тип идентификатора на границе компонента. `satisfies` проверяет объект
+конфигурации, не расширяя литеральные типы сверх необходимости. Само слово `readonly` не замораживает объект и не делает
+вложенные значения неизменяемыми автоматически.
 
-Конфигурации проверяют через `satisfies`, readonly properties и explicit defaults. Generic-компонент оправдан, когда тип
-элемента должен проходить через inputs, templates и outputs без потери связи.
+См. [Angular: HTTP requests](https://angular.dev/guide/http/making-requests),
+[Angular: Inputs](https://angular.dev/guide/components/inputs).
 
 </td></tr></table>
 
@@ -3648,26 +3737,54 @@ readonly user = input.required<Pick<User, "id" | "name">>();
 
 **Полный ответ**
 
-Для дерева обычно описывают узел с payload и дочерними узлами. Если структура readonly для потребителей, это стоит
-отразить в типе:
-
-```ts
-interface TreeNode<T> {
-    readonly value: T;
-    readonly children: ReadonlyArray<TreeNode<T>>;
-}
-```
-
-Такой тип подходит для меню, router-like конфигурации, дерева категорий или результата парсинга. Если у узлов бывают
-разные виды, лучше использовать discriminated union.
+Рекурсивный тип описывает форму узла, в том числе форму его детей. Для дерева однородных данных достаточно
+`TreeNode<T>`, а у неоднородных узлов (группа и поле, папка и файл) разные обязательные свойства удобнее выразить через
+discriminated union.
 
 ```ts
 type FormNode =
-    | {readonly kind: 'group'; readonly controls: ReadonlyArray<FormNode>}
+    | {readonly kind: 'group'; readonly controls: readonly FormNode[]}
     | {readonly kind: 'field'; readonly name: string; readonly value: string};
+
+function collectFields(root: FormNode): ReadonlyMap<string, string> {
+    const fields = new Map<string, string>();
+    const pending = [root];
+
+    while (pending.length) {
+        const node = pending.pop()!;
+
+        if (node.kind === 'field') {
+            if (fields.has(node.name)) {
+                throw new Error(`Duplicate field: ${node.name}`);
+            }
+
+            fields.set(node.name, node.value);
+        } else {
+            for (const control of node.controls) {
+                pending.push(control);
+            }
+        }
+    }
+
+    return fields;
+}
+
+const root: FormNode = {
+    kind: 'group',
+    controls: [{kind: 'group', controls: [{kind: 'field', name: 'city', value: 'Oslo'}]}],
+};
+
+console.assert(collectFields(root).get('city') === 'Oslo');
 ```
 
-Discriminant `kind` делает обход безопаснее: TypeScript сузит тип в `switch` и подскажет доступные поля.
+В группе недоступно свойство `value`, у поля нет `controls`. После проверки `kind` доступны нужные свойства. `readonly`
+защищает потребителя от изменений через этот тип, но сам объект может иметь изменяемые ссылки.
+
+Рекурсивный тип не гарантирует, что в объектном графе нет циклов или повторно используемых узлов. Алгоритм выше
+предполагает конечное дерево: если источник позволяет ссылки между узлами, потребуется проверка циклов. Итеративный
+обход с явным стеком не потребляет стек вызовов пропорционально глубине.
+
+См. [TypeScript: Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html).
 
 </td></tr></table>
 
@@ -3953,20 +4070,45 @@ Generic-структура оправдана, когда один алгори�
 
 **Полный ответ**
 
-Generic-структура оправдана, когда один алгоритм действительно работает с разными типами значений и сохраняет связь
-между входом и выходом.
+Generic-структура нужна, если алгоритм одинаков для нескольких типов и должен сохранять точный тип данных. Для стека
+`string`, `Job` и `User` не нужны три реализации. Тип `T` связывает методы записи и чтения: вместо `any` потребитель
+получает именно тот тип, который положил.
 
 ```ts
-interface Queue<T> {
-    enqueue(value: T): void;
-    dequeue(): T | undefined;
-    readonly size: number;
+type PopResult<T> = {ok: true; value: T} | {ok: false};
+
+class Stack<T> {
+    private readonly items: T[] = [];
+
+    public push(value: T): void {
+        this.items.push(value);
+    }
+
+    public pop(): PopResult<T> {
+        if (!this.items.length) {
+            return {ok: false};
+        }
+
+        return {ok: true, value: this.items.pop()!};
+    }
 }
+
+const stack = new Stack<string | undefined>();
+stack.push(undefined);
+const item = stack.pop();
+console.assert(item.ok && item.value === undefined);
+console.assert(!stack.pop().ok);
 ```
 
-Если структура нужна только для одного доменного типа, отдельный generic может быть лишним. Например,
-`NotificationQueue` с явными полями и правилами приоритета часто понятнее универсальной `Queue<T>` плюс набор внешних
-условий.
+В этом примере `undefined` может быть допустимым значением, поэтому просто `T | undefined` не различает пустой стек и
+сохраненное `undefined`. Discriminated union сохраняет эту информацию. `push` и `pop` массива обычно имеют
+амортизированную сложность O(1); произвольное удаление из середины массива — другая операция.
+
+Ограничение `T extends ...` имеет смысл, если алгоритм реально использует свойства значения, например поле `priority`.
+Не стоит добавлять generic ради возможности когда-нибудь расширить тип: для очереди конкретного домена часто полезнее
+явный контракт с его правилами.
+
+См. [TypeScript: Generics](https://www.typescriptlang.org/docs/handbook/2/generics.html).
 
 </td></tr></table>
 
@@ -4078,18 +4220,46 @@ const result = await getDisplayName(userApiStub, '1');
 
 **Полный ответ**
 
-`.d.ts` описывает типы для JavaScript-кода, внешнего global API, CSS modules, assets или пакета без собственных типов.
-Файл не содержит runtime-кода и не должен обещать то, чего нет в реализации.
+Declaration files описывают публичные типы уже существующего JavaScript API: функции, классы, типы аргументов и
+возвращаемых значений. Компилятор использует декларацию, но она не создает реализацию и ничего не экспортирует в
+runtime.
 
-```ts
-declare module '*.module.css' {
-    const classes: Readonly<Record<string, string>>;
-    export default classes;
+Например, у небольшого JS-модуля есть два файла.
+
+`format.js`:
+
+```js
+export function format(value) {
+    return String(value);
 }
 ```
 
-В библиотеке declaration files являются частью публичного API. Их нужно проверять вместе с build и не использовать для
-скрытия реальных несовпадений между TypeScript и runtime.
+`format.d.ts`:
+
+```ts
+export declare function format(value: number): string;
+```
+
+`consumer.ts`:
+
+```ts
+import {format} from './format.js';
+
+const result: string = format(42);
+console.assert(result === '42');
+```
+
+Компилятор обнаружит `format(true)`, хотя реализация на JavaScript приняла бы такое значение. Если поменять реализацию
+на `return 42`, но не изменить `.d.ts`, TypeScript продолжит доверять декларации: runtime-тест потребителя обнаружит
+несоответствие. Для TS-библиотек обычно генерируют декларации при сборке (`declaration: true`) и публикуют их вместе с
+соответствующими JS-экспортами.
+
+Ambient declaration `declare module '*.module.css'` может описывать импорт CSS, если сборщик действительно его
+поддерживает. Не стоит объявлять `declare module '*'`: такое объявление может скрывать опечатки в импортируемых модулях
+и превращать значения в `any`. Для внешнего JS-пакета, прежде чем писать свою декларацию, проверьте наличие встроенных
+типов или `@types`.
+
+См. [TypeScript: Declaration Files](https://www.typescriptlang.org/docs/handbook/declaration-files/introduction.html).
 
 </td></tr></table>
 
