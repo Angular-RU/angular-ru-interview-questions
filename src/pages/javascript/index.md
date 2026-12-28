@@ -735,6 +735,23 @@ const cleaned = Object.fromEntries(
 // { search: "angular", page: 1 }
 ```
 
+Повторяющийся ключ перезаписывается последней парой. Ключи преобразуются в ключи свойств: число становится строкой, а
+`Symbol` сохраняется. Например, это важно при преобразовании URL-параметров, где один фильтр может встречаться несколько
+раз.
+
+```js
+const query = new URLSearchParams('tag=angular&tag=typescript');
+const filters = Object.fromEntries(query);
+
+console.log(filters.tag); // typescript
+console.log(query.getAll('tag')); // ['angular', 'typescript']
+```
+
+Если повторяющиеся значения имеют смысл, используйте `getAll` или группируйте пары, а не теряйте их при преобразовании.
+Пары со значением `undefined` создают собственное свойство; удаление пустых значений требует явного фильтра.
+
+См. [Object.fromEntries](https://tc39.es/ecma262/#sec-object.fromentries).
+
 </td></tr></table>
 
 </details>
@@ -888,6 +905,27 @@ const byYear = Object.groupBy(operations, ({date}) => date.slice(0, 4));
 `Object.groupBy()` подходит, например, для группировки операций по году или задач по статусу. Возвращаемый объект имеет
 `null` в качестве prototype, поэтому методы вроде `hasOwnProperty()` у него напрямую недоступны.
 
+Метод создает новые массивы групп, но не копирует сами элементы. Ключ callback преобразуется через `ToPropertyKey`;
+одинаковые строковые ключи попадут в одну группу. Пустой iterable создает пустой объект без прототипа.
+
+```js
+const tickets = [
+    {status: '__proto__', id: 1},
+    {status: 'open', id: 2},
+];
+const groups = Object.groupBy(tickets, ({status}) => status);
+
+console.log(Object.getPrototypeOf(groups)); // null
+console.log(groups.__proto__[0] === tickets[0]); // true
+console.log(groups.closed); // undefined
+```
+
+В интерфейсе список закрытых задач можно получить как `groups.closed ?? []`: отсутствующая группа не является пустым
+массивом. Если нужно только число элементов по статусу, достаточно счетчиков, не обязательно хранить массив каждой
+группы.
+
+См. [Object.groupBy](https://tc39.es/ecma262/#sec-object.groupby).
+
 </td></tr></table>
 
 </details>
@@ -924,6 +962,27 @@ grouped.get(active);
 
 Выбор зависит от того, какие ключи нужны и будет ли результат дальше использоваться как объект или `Map`.
 
+Для объектных ключей Map сравнивает identity, а не содержимое. Два разных объекта с одинаковым полем `label` образуют
+разные группы. Object.groupBy преобразует такие объекты в строковые ключи, поэтому группы могут неожиданно слиться.
+
+```js
+const first = {id: 1};
+const second = {id: 1};
+const values = [first, second];
+
+console.log(Map.groupBy(values, (value) => value).size); // 2
+console.log(Object.keys(Object.groupBy(values, (value) => value)).length); // 1
+console.log(Map.groupBy(values, ({id}) => id).size); // 1
+```
+
+Если группировка должна учитывать бизнес-идентификатор, возвращайте `id`, не сам объект. У `Map` ключи сохраняют порядок
+первого появления; для объекта с индексными строковыми ключами этот порядок может измениться при перечислении. Также
+`Map` нельзя напрямую сериализовать в JSON как обычный словарь.
+
+![Как группировка по ссылке отличается от группировки по строке](assets/object-groupby-identity.png)
+
+См. [Map.groupBy](https://tc39.es/ecma262/#sec-map.groupby).
+
 </td></tr></table>
 
 </details>
@@ -956,6 +1015,28 @@ Object.hasOwn(user, 'role'); // false
 В отличие от `object.hasOwnProperty()`, статический метод работает с объектами без prototype и объектами,
 переопределившими `hasOwnProperty`.
 
+Наличие свойства не связано с его значением и перечислимостью. Проверка не вызывает getter обычного объекта.
+
+```js
+let reads = 0;
+const record = Object.defineProperty({optional: undefined}, 'hidden', {
+    get() {
+        reads += 1;
+    },
+});
+
+console.log(Object.hasOwn(record, 'optional')); // true
+console.log(Object.hasOwn(record, 'hidden')); // true
+console.log(Object.keys(record)); // ['optional']
+console.log(reads); // 0
+```
+
+Это удобно для patch-запроса, где отсутствие поля означает «оставить прежнее значение», а присутствие поля с `undefined`
+может означать другой сценарий. Сначала убедитесь, что входные данные являются объектом: вызов с `null` или `undefined`
+бросает TypeError. Для Proxy возможно выполнение trap `getOwnPropertyDescriptor`.
+
+См. [Object.hasOwn](https://tc39.es/ecma262/#sec-object.hasown).
+
 </td></tr></table>
 
 </details>
@@ -976,6 +1057,26 @@ chain.
 
 `Object.hasOwn()` подходит для проверки входных данных и словарей. `in` полезен, когда наличие унаследованного свойства
 тоже является частью контракта, а в TypeScript еще используется для narrowing union types.
+
+Например, при проверке словаря из разрешенных полей унаследованный ключ не должен считаться явно заданным:
+
+```js
+const defaults = {enabled: true};
+const config = Object.create(defaults);
+config.enabled = undefined;
+
+console.log(Object.hasOwn(config, 'enabled')); // true
+delete config.enabled;
+console.log(Object.hasOwn(config, 'enabled')); // false
+console.log('enabled' in config); // true
+```
+
+Выражение `key in object` не читает значение, но проверяет цепочку прототипов. Для массивов оно различает пропуск и явно
+установленное `undefined`: `0 in Array(1)` ложно, а `0 in [undefined]` истинно. Правая часть оператора должна быть
+объектом; проверять примитив как словарь нельзя. Ни один из способов не проверяет тип значения, поэтому для валидации
+входа понадобится дополнительная проверка.
+
+См. [HasProperty](https://tc39.es/ecma262/#sec-hasproperty).
 
 </td></tr></table>
 
@@ -1003,6 +1104,32 @@ const copy = Object.fromEntries(entries);
 
 Symbols не попадают в `Object.entries()`.
 
+Обратное преобразование не восстанавливает объект целиком: теряются неперечислимые и унаследованные свойства,
+дескрипторы, прототип и символы. Значения объектов остаются ссылками. Также `Object.entries` читает значения getter, а
+`Object.fromEntries` создает обычные свойства данных.
+
+```js
+const key = Symbol('id');
+const source = Object.create(
+    {inherited: 1},
+    {
+        hidden: {value: 2},
+        visible: {value: {count: 1}, enumerable: true},
+        [key]: {value: 3, enumerable: true},
+    },
+);
+const copy = Object.fromEntries(Object.entries(source));
+
+console.log(Reflect.ownKeys(copy)); // ['visible']
+console.log(copy.visible === source.visible); // true
+console.log(Object.fromEntries([[key, 3]])[key]); // 3
+```
+
+Такой способ подходит для преобразования JSON-подобного DTO, а не для точного клонирования экземпляра класса. Для работы
+с дескрипторами используйте `Object.getOwnPropertyDescriptors` и `Object.create`.
+
+См. [Object.entries](https://tc39.es/ecma262/#sec-object.entries).
+
 </td></tr></table>
 
 </details>
@@ -1029,6 +1156,26 @@ Object.keys(value); // ["2", "10", "name"]
 
 Порядок определен спецификацией, но бизнес-логику сортировки лучше выражать явно, а не связывать со способом хранения
 объекта.
+
+Для обычного объекта точнее говорить об индексах массива: строка должна быть канонической записью целого числа от 0 до
+2³² − 2. Например, `'01'`, `'-1'` и `'4294967295'` не относятся к этой группе.
+
+```js
+const value = {};
+for (const key of ['01', '10', '2', '-1', '4294967295', '4294967294']) {
+    value[key] = true;
+}
+
+console.log(Object.keys(value));
+// ['2', '10', '4294967294', '01', '-1', '4294967295']
+```
+
+Удаление обычного строкового ключа и повторная вставка переносит его в конец строковой группы. Простое присваивание
+нового значения порядок не меняет. Если пользовательский порядок должен совпадать с порядком вставки и ключи похожи на
+индексы, храните последовательность в массиве или `Map`. Proxy также может задать собственный порядок через trap
+`ownKeys` в рамках инвариантов.
+
+См. [OrdinaryOwnPropertyKeys](https://tc39.es/ecma262/#sec-ordinaryownpropertykeys).
 
 </td></tr></table>
 
