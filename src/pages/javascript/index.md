@@ -3404,27 +3404,27 @@ Concurrency (конкурентность или одновременность)
 
 **Полный ответ**
 
-- queueMicrotask выполняет код после текущего синхронного кода, но до рендера и до setTimeout.
-- setTimeout выполняет код в следующей macrotask, то есть позже: после microtasks, часто после рендера.
+`queueMicrotask` добавляет микрозадачу; браузер выполняет ее при ближайшем microtask checkpoint, когда текущий
+синхронный код закончил работу. `setTimeout` после истечения задержки позволяет поставить обычную задачу в очередь;
+нулевая задержка не гарантирует немедленный запуск.
 
 ```js
 console.log('1');
-
-setTimeout(() => console.log('setTimeout'), 0);
-
-queueMicrotask(() => console.log('queueMicrotask'));
-
+setTimeout(() => console.log('таймер'), 0);
+queueMicrotask(() => {
+    console.log('микрозадача');
+    queueMicrotask(() => console.log('вложенная'));
+});
 console.log('2');
+// 1, 2, микрозадача, вложенная, таймер
 ```
 
-Вывод:
+Checkpoint опустошает очередь, включая добавленные во время ее обработки микрозадачи. Если каждая из них ставит
+следующую, браузер может надолго не получить возможности обработать ввод или обновить экран.
 
-```js
-1;
-2;
-queueMicrotask;
-setTimeout;
-```
+Рендеринг не обязателен после каждой задачи. Микрозадача не является способом дождаться кадра; для работы перед
+ближайшей отрисовкой используют `requestAnimationFrame`. Подробнее:
+[HTML Standard](https://html.spec.whatwg.org/multipage/webappapis.html#event-loops).
 
 </td></tr></table>
 
@@ -5855,9 +5855,29 @@ Promise представляет будущий результат asynchronous 
 
 **Полный ответ**
 
-Promise представляет будущий результат asynchronous operation: pending, fulfilled или rejected. Он позволяет строить
-цепочки через `then`, обрабатывать ошибки через `catch` и писать последовательный async-код через `async/await`. Promise
-не отменяет операцию сам по себе; для fetch используют `AbortController`.
+Promise хранит состояние результата: `pending`, `fulfilled` или `rejected`. Последние два состояния необратимы
+(settled). Вызов конструктора запускает executor синхронно, но реакции `then` выполняются асинхронно.
+
+```js
+const events = [];
+const promise = new Promise((resolve, reject) => {
+    events.push('executor');
+    resolve('готово');
+    reject(new Error('поздно'));
+});
+
+promise.then((value) => events.push(value));
+events.push('после конструктора');
+await promise;
+console.log(events); // ['executor', 'после конструктора', 'готово']
+```
+
+Вызов `resolve(otherPromise)` связывает результат с другим promise: внешний уже resolved, но может оставаться pending до
+завершения внутреннего. Поэтому resolved и fulfilled не всегда синонимы. Повторные вызовы resolve/reject не меняют
+выбранный результат.
+
+Promise не представляет поток значений и не останавливает саму работу. Для отменяемого fetch передают `signal` от
+AbortController; для нескольких значений нужен другой контракт, например AsyncIterable.
 
 </td></tr></table>
 
@@ -6443,9 +6463,33 @@ Synchronous function выполняется до завершения в тек�
 
 **Полный ответ**
 
-Synchronous function выполняется до завершения в текущей task и блокирует следующий код. Asynchronous function планирует
-продолжение через Promise, callback, timer, event или stream, позволяя event loop выполнять другие задачи. Асинхронность
-не означает parallelism: CPU-heavy работа все равно может блокировать main thread.
+Обычная синхронная функция возвращает значение или бросает исключение непосредственно вызывающему коду. Функция с
+`async` всегда возвращает promise: синхронная часть ее тела выполняется сразу, а продолжение после `await` выполняется
+позже, даже если ожидаемое значение уже доступно.
+
+```js
+const events = [];
+
+async function run() {
+    events.push('до await');
+    await 1;
+    events.push('после await');
+    return 42;
+}
+
+const result = run();
+events.push('вызывающий код');
+console.log(events); // ['до await', 'вызывающий код']
+console.log(await result); // 42
+console.log(events); // ['до await', 'вызывающий код', 'после await']
+```
+
+Исключение внутри async-функции становится rejection возвращенного promise. Обычный try/catch вокруг вызова без await
+его не перехватит.
+
+Асинхронность сама по себе не распределяет CPU: долгий цикл до первого await все равно блокирует основной поток. Для
+тяжелых вычислений используют Worker и передачу данных или разбивают работу на отдельные задачи, чтобы оставить браузеру
+время на ввод и отрисовку.
 
 </td></tr></table>
 
@@ -6891,9 +6935,37 @@ timers, events, network callbacks. Promise callbacks попадают в microta
 
 **Полный ответ**
 
-Call stack хранит текущую цепочку синхронных вызовов. Task queue содержит задачи, которые event loop возьмет позже:
-timers, events, network callbacks. Promise callbacks попадают в microtask queue и выполняются после текущего stack перед
-следующей macrotask.
+Call stack описывает активные вызовы в текущем потоке: функция кладет следующий frame поверх своего, а при возврате он
+снимается. Очереди задач браузера хранят работу, которую event loop сможет выбрать позже. В браузере существуют разные
+источники задач, поэтому это не одна общая FIFO-очередь для всех событий.
+
+```js
+const events = [];
+
+function outer() {
+    events.push('вход');
+    queueMicrotask(() => events.push('микрозадача'));
+    inner();
+    events.push('выход');
+}
+function inner() {
+    events.push('вложенный вызов');
+}
+
+outer();
+console.log(events); // ['вход', 'вложенный вызов', 'выход']
+await Promise.resolve();
+console.log(events); // ['вход', 'вложенный вызов', 'выход', 'микрозадача']
+```
+
+Микрозадача не прерывает выполнение inner или outer. В типичном цикле браузера после задачи происходит microtask
+checkpoint, затем при подходящем моменте браузер может обновить экран. Для конкретного порядка задач разных источников
+не следует предполагать универсальный FIFO.
+
+![Стек вызовов, очередь микрозадач и следующая задача браузера](assets/task-microtask-checkpoint.png)
+
+В UI обработчик, который выполняет тяжелые вычисления, задерживает и новые задачи, и микрозадачи; перенос того же цикла
+в `Promise.then` не избавляет от блокировки основного потока.
 
 </td></tr></table>
 
@@ -7162,8 +7234,27 @@ Promise.resolve().then(() => {
 console.log('four');
 ```
 
-Порядок: `one`, `four`, `three`, `two`. Сначала выполняется синхронный код, затем microtask из `Promise.then`, затем
-macrotask из `setTimeout`.
+Порядок: `one`, `four`, `three`, `two`.
+
+При регистрации таймера вызывающий скрипт не останавливается; `then` у уже fulfilled promise тоже не запускает callback
+немедленно. Стек сначала освобождается, браузер обрабатывает реакции promise, затем может выбрать задачу таймера. Если
+обработчик `then` ставит дополнительную микрозадачу, она также выполняется до этого таймера.
+
+Однако для незавершенного promise порядок меняется. Например, если promise разрешается внутри таймера, его реакция не
+попадет в очередь раньше вызова resolve:
+
+```js
+const pending = Promise.withResolvers();
+pending.promise.then(() => console.log('реакция'));
+setTimeout(() => {
+    console.log('таймер');
+    pending.resolve();
+}, 0);
+// таймер, реакция
+```
+
+В задаче на собеседовании важно определить, когда promise становится settled, а не только заметить слово `then`.
+Относительный порядок зависит от момента постановки работы в очередь.
 
 </td></tr></table>
 
@@ -7181,9 +7272,28 @@ then продолжится с undefined и не дождется вложенн
 
 **Полный ответ**
 
-Если `then` возвращает Promise или значение, следующий шаг ждет и получает этот результат. Если `return` забыли,
-следующий `then` продолжится с `undefined` и не дождется вложенной async-операции. `then(doWork)` передает функцию для
-будущего вызова, а `then(doWork())` вызывает ее сразу и передает результат.
+Каждый `then` возвращает новый promise. Значение, возвращенное callback, становится результатом следующего звена; если
+возвращен promise, цепочка принимает его результат. Отсутствие return возвращает `undefined`, даже если callback создал
+незавершенный promise.
+
+```js
+const deferred = Promise.withResolvers();
+const correct = Promise.resolve().then(() => deferred.promise);
+const broken = Promise.resolve().then(() => {
+    deferred.promise;
+});
+
+console.log(await broken); // undefined
+deferred.resolve('данные');
+console.log(await correct); // данные
+```
+
+При `then(doWork)` функция будет вызвана позже и получит результат предыдущего звена. При `then(doWork())` doWork
+вызывается сразу: если результат не является функцией, `then` игнорирует его как обработчик и передает предыдущее
+значение дальше.
+
+Вложенную асинхронную операцию нужно вернуть, чтобы rejection дошел до общего catch. Иначе цепочка может показать
+успешное сохранение до того, как запрос закончится, а его ошибка останется необработанной.
 
 </td></tr></table>
 
@@ -7560,38 +7670,56 @@ getByPath({user: {name: 'Ada'}}, 'user.name', ''); // 'Ada'
 
 **Полный ответ**
 
-Нужно сохранить порядок результатов, принять обычные значения вместе с promises и отклонить итоговый promise при первой
-ошибке.
+Упрощенная реализация для обычного Promise должна принимать любой синхронный iterable, а не только плотный массив.
+Порядок определяется индексом итерации; даже если второй promise завершился раньше первого, результат остается в порядке
+входа. У пустого iterable результат сразу fulfilled с пустым массивом.
 
 ```js
 function promiseAll(values) {
     return new Promise((resolve, reject) => {
         const results = [];
-        let completed = 0;
+        let remaining = 1;
 
-        if (values.length === 0) {
-            resolve([]);
-            return;
+        for (const value of values) {
+            const index = results.length;
+            results.push(undefined);
+            remaining += 1;
+
+            Promise.resolve(value).then((result) => {
+                results[index] = result;
+                remaining -= 1;
+
+                if (remaining === 0) {
+                    resolve(results);
+                }
+            }, reject);
         }
 
-        values.forEach((value, index) => {
-            Promise.resolve(value)
-                .then((result) => {
-                    results[index] = result;
-                    completed += 1;
+        remaining -= 1;
 
-                    if (completed === values.length) {
-                        resolve(results);
-                    }
-                })
-                .catch(reject);
-        });
+        if (remaining === 0) {
+            resolve(results);
+        }
     });
 }
+
+const first = Promise.withResolvers();
+const second = Promise.withResolvers();
+const result = promiseAll(new Set([first.promise, second.promise, 3]));
+second.resolve(2);
+first.resolve(1);
+console.log(await result); // [1, 2, 3]
+console.log(await promiseAll(new Array(2))); // [undefined, undefined]
 ```
 
-Частые ошибки: возвращать результаты в порядке завершения, забывать пустой массив, не оборачивать обычные значения через
-`Promise.resolve`, пытаться отменять уже запущенные операции.
+Счетчик начинается с одного, чтобы завершение обхода тоже учитывалось. `for...of` по разреженному массиву дает undefined
+для пропущенных индексов, а forEach пропускает их: реализация через forEach и values.length тогда может навсегда
+оставить общий promise в pending. Ошибка iterator или rejection элемента приводит к reject итогового promise, но не
+отменяет остальные операции.
+
+Это учебная реализация, а не полноценная замена встроенного метода: стандартный
+[Promise.all](https://tc39.es/ecma262/multipage/control-abstraction-objects.html#sec-promise.all) поддерживает вызов на
+подклассах Promise и использует соответствующий resolve.
 
 </td></tr></table>
 
