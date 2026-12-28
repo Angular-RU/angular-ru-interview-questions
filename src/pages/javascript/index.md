@@ -5547,9 +5547,25 @@ Angular immutability помогает predictable state, signals, OnPush/change 
 
 **Полный ответ**
 
-Mutable object можно изменить на месте, сохранив ту же ссылку. Immutable-подход создает новое значение при изменении. В
-Angular immutability помогает predictable state, signals, OnPush/change detection и простое сравнение предыдущего и
-нового состояния.
+Мутация меняет существующий объект. Все переменные, содержащие ссылку на него, увидят новое состояние. При обновлении
+без мутации создаем новый объект только по изменившимся веткам: неизменившиеся части можно разделять между версиями.
+
+```js
+const previous = {profile: {name: 'Анна'}, active: true};
+const next = {...previous, profile: {...previous.profile, name: 'Ирина'}};
+
+console.assert(previous.profile.name === 'Анна');
+console.assert(previous !== next && previous.profile !== next.profile);
+```
+
+![Ссылки на объект при мутации и создании новой версии](assets/object-identity-updates.png)
+
+Оператор spread копирует только один уровень. Если заменить лишь внешний объект и мутировать вложенный, старое состояние
+тоже изменится. В Angular сигнал по умолчанию сравнивает значения через `Object.is`: передача той же ссылки после
+мутации не уведомит потребителей об изменении. Новая ссылка помогает реактивному обновлению, но глубокое копирование
+всего дерева при каждом действии избыточно.
+
+См. [документацию Angular Signals](https://angular.dev/guide/signals#signal-equality-functions).
 
 </td></tr></table>
 
@@ -6206,9 +6222,23 @@ console.log(input.value); // default
 
 **Полный ответ**
 
-Добавление методов в `Array.prototype` или `Object.prototype` может конфликтовать с будущими стандартами, библиотеками и
-чужим кодом. Такие изменения глобальны и трудны для диагностики. Лучше использовать обычные функции, modules или
-локальные wrappers.
+Прототип встроенного объекта разделяют все его экземпляры. Добавленный туда метод становится доступен массивам из той же
+области исполнения, включая массивы сторонних библиотек. Проблема не только в конфликте имен: свойство, созданное
+простым присваиванием, обычно перечисляемое, поэтому оно попадет в `for...in`.
+
+Безопасный вариант: обычная функция с явной зависимостью от входных данных.
+
+```js
+const first = (items) => items[0];
+
+console.assert(first([10, 20]) === 10);
+console.assert(first([]) === undefined);
+console.assert(!Object.hasOwn(Array.prototype, 'first'));
+```
+
+Если нужна поддержка стандартизованного метода в старом браузере, применяют проверенный polyfill с проверкой наличия
+метода и правильными дескрипторами. Это отдельное решение о совместимости, а не повод добавлять проектные функции в
+глобальные прототипы.
 
 </td></tr></table>
 
@@ -6286,9 +6316,26 @@ readonly types в TypeScript и дисциплину immutable updates.
 
 **Полный ответ**
 
-`const` запрещает переназначить binding, но не делает объект immutable. Свойства объекта или элементы массива можно
-изменить, если сам объект не заморожен и property descriptors позволяют запись. Для защиты используют `Object.freeze`,
-readonly types в TypeScript и дисциплину immutable updates.
+Объявление `const` создает привязку, которую нельзя переназначить. Сам объект остается изменяемым, а несколько привязок
+могут указывать на один объект. `Object.freeze` запрещает добавлять и удалять собственные свойства и делает собственные
+свойства-данные незаписываемыми, но не замораживает вложенные объекты.
+
+```js
+const settings = {theme: {dark: false}};
+Object.freeze(settings);
+
+settings.theme.dark = true;
+console.assert(settings.theme.dark === true);
+console.assert(Object.isFrozen(settings));
+console.assert(!Object.isFrozen(settings.theme));
+```
+
+В строгом режиме запись в замороженное собственное свойство-данные вызовет `TypeError`, в нестрогом может быть
+проигнорирована. `readonly` в TypeScript проверяется компилятором и сам по себе не меняет дескрипторы JS-объекта. Для
+предсказуемого состояния важно учитывать вложенные ссылки, а не только объявление переменной.
+
+См.
+[Object.freeze в спецификации ECMAScript](https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.freeze).
 
 </td></tr></table>
 
@@ -6300,15 +6347,40 @@ readonly types в TypeScript и дисциплину immutable updates.
 
 **Короткий ответ**
 
-ES6 class дает более строгий и читаемый синтаксис для constructor, prototype methods, inheritance, super, static members
-и private fields. Под капотом methods все равно живут на prototype. Class нельзя вызвать без new, а class body всегда
-strict mode.
+ES6 class дает более строгий и читаемый синтаксис для constructor, prototype methods, inheritance, super, static
+members. Методы экземпляра, объявленные в теле класса, находятся на prototype. Class нельзя вызвать без new, а class
+body всегда strict mode.
 
 **Полный ответ**
 
-ES6 `class` дает более строгий и читаемый синтаксис для constructor, prototype methods, inheritance, `super`, static
-members и private fields. Под капотом methods все равно живут на prototype. Class нельзя вызвать без `new`, а class body
-всегда strict mode.
+Оба способа создают экземпляры с прототипом. `new Counter()` использует `Counter.prototype`, а методы, объявленные на
+прототипе, не копируются в каждый экземпляр. У класса тело выполняется в строгом режиме; методы класса неперечисляемые,
+вызов конструктора без `new` запрещен. Объявление класса нельзя использовать до инициализации.
+
+```js
+class Counter {
+    inc() {
+        return 1;
+    }
+}
+
+function LegacyCounter() {}
+LegacyCounter.prototype.inc = function () {
+    return 1;
+};
+
+console.assert(new Counter().inc === Counter.prototype.inc);
+console.assert(new LegacyCounter().inc === LegacyCounter.prototype.inc);
+console.assert(!Object.keys(Counter.prototype).includes('inc'));
+console.assert(Object.keys(LegacyCounter.prototype).includes('inc'));
+```
+
+У функции-конструктора аналог наследования реализуется через цепочку прототипов и вызов родителя, а класс использует
+`extends` и `super` с собственными правилами инициализации. Поля экземпляра и синтаксис приватных полей `#name`
+появились позже ES2015. Поэтому класс нельзя полностью свести к присваиванию методов на прототип.
+
+См.
+[Class Definitions в ECMAScript](https://tc39.es/ecma262/multipage/ecmascript-language-functions-and-classes.html#sec-class-definitions).
 
 </td></tr></table>
 
@@ -6365,9 +6437,30 @@ methods и metadata, которая относится к типу в целом
 
 **Полный ответ**
 
-Static members принадлежат class constructor, а не instance. Их используют для factories, constants, cache, utility
-methods и metadata, которая относится к типу в целом. Важно не превращать static state в скрытое глобальное состояние,
-которое мешает тестам и SSR.
+Статический метод относится к конструктору, обычный метод класса — к его прототипу. При вызове через экземпляр поиск
+свойства идет по цепочке прототипов экземпляра, а не по статическим свойствам конструктора.
+
+```js
+class Price {
+    constructor(amount) {
+        this.amount = amount;
+    }
+
+    static free() {
+        return new Price(0);
+    }
+}
+
+const price = Price.free();
+console.assert(price.amount === 0);
+console.assert(typeof Price.free === 'function');
+console.assert(price.free === undefined);
+```
+
+Статическая фабрика уместна, когда несколько способов создания экземпляра принадлежат одному типу. Но изменяемый
+статический кэш общий для всех экземпляров конструктора в этой области исполнения. В SSR он может сохранить данные между
+запросами, а в тестах — между сценариями. Для состояния с отдельным жизненным циклом лучше передать зависимость или
+создать отдельный экземпляр сервиса.
 
 </td></tr></table>
 
@@ -6819,14 +6912,25 @@ let/const это часто использовали для инкапсуляц
 
 **Полный ответ**
 
-IIFE создает собственную function scope, поэтому переменные внутри нее не попадают во внешнюю область. До ES modules и
-`let`/`const` это часто использовали для инкапсуляции и защиты от global pollution.
+При вызове функции создается окружение для ее параметров и локальных переменных. Внешний код не ищет имена во внутренних
+окружениях, поэтому локальный идентификатор IIFE недоступен снаружи. Внутренняя функция может его читать, если
+возвращена наружу: замыкание сохраняет ссылку на нужное окружение.
 
 ```js
-(function () {
-    const secret = 42;
+const next = (() => {
+    let count = 0;
+
+    return () => ++count;
 })();
+
+console.assert(next() === 1);
+console.assert(next() === 2);
+console.assert(typeof count === 'undefined');
 ```
+
+Последняя проверка справедлива, если внешнее окружение не содержит другое имя `count`. Скрытое состояние доступно через
+публичную функцию, но не через присваивание `count` снаружи. В современных ES-модулях обычно достаточно области
+видимости модуля; IIFE остается полезной для разовой инициализации, результат которой нужен в выражении.
 
 </td></tr></table>
 
@@ -7099,16 +7203,24 @@ IIFE выполняется сразу и создает отдельную scop
 
 **Полный ответ**
 
-```js
-(function () {
-    const localValue = 'hidden';
+IIFE (Immediately Invoked Function Expression) — выражение функции с вызовом непосредственно после него. Оборачивающие
+круглые скобки в классической записи помогают разобрать функцию как выражение, а не как объявление.
 
-    window.appName = 'Demo';
+```js
+const formatter = (function () {
+    const suffix = ' ₽';
+
+    return (amount) => amount + suffix;
 })();
+
+console.assert(formatter(100) === '100 ₽');
+console.assert(typeof suffix === 'undefined');
 ```
 
-IIFE выполняется сразу и создает отдельную scope для локальных переменных. До ES modules ее часто использовали, чтобы не
-загрязнять global scope и скрывать implementation details.
+В старых скриптах этот прием создавал отдельную область для локальных имен до появления `let`, `const` и ES-модулей. Он
+не предотвращает побочные эффекты: функция все еще может обратиться к DOM или глобальным переменным. Если требуется
+поделиться поведением между файлами, предпочтительнее явный `export` из модуля. Для разовой асинхронной инициализации
+допустима async IIFE; ее результат — Promise, ошибку которого надо обработать.
 
 </td></tr></table>
 
