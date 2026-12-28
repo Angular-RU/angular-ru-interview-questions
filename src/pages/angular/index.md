@@ -3531,11 +3531,69 @@ ngAfterViewInit, ngAfterViewChecked. При последующих провер�
 
 **Полный ответ**
 
-При первом render порядок обычно такой: `ngOnChanges`, `ngOnInit`, `ngDoCheck`, `ngAfterContentInit`,
-`ngAfterContentChecked`, `ngAfterViewInit`, `ngAfterViewChecked`. При последующих проверках вызываются check hooks, а
-при уничтожении - `ngOnDestroy`.
+Хуки выполняются в ходе проверки компонента Angular, а не произвольно после каждого изменения JavaScript.
 
-Render callbacks вроде `afterNextRender()` выполняются после завершенного render и удобны для DOM-зависимой логики.
+- При создании выполняются конструктор, установка входов, первый `ngOnChanges` (если есть изменившиеся входы),
+  `ngOnInit` и `ngDoCheck`.
+- Затем проверяется проецируемый контент и собственное представление: `ngAfterContentInit`, `ngAfterContentChecked`,
+  `ngAfterViewInit`, `ngAfterViewChecked`. Хуки с `Init` срабатывают один раз на экземпляр.
+- При дальнейших проверках `ngOnChanges` вызывается только при изменении входов, а check-хуки могут выполняться часто.
+  `ngOnDestroy` вызывается перед уничтожением экземпляра.
+
+```ts
+import {Component, input} from '@angular/core';
+
+@Component({
+    template: '<p>{{ value() }}</p>',
+})
+export class LifecycleProbe {
+    readonly value = input(0);
+    readonly events: string[] = [];
+
+    ngOnChanges(): void {
+        this.events.push('changes');
+    }
+
+    ngOnInit(): void {
+        this.events.push('init');
+    }
+
+    ngDoCheck(): void {
+        this.events.push('check');
+    }
+
+    ngAfterContentInit(): void {
+        this.events.push('content-init');
+    }
+
+    ngAfterContentChecked(): void {
+        this.events.push('content-check');
+    }
+
+    ngAfterViewInit(): void {
+        this.events.push('view-init');
+    }
+
+    ngAfterViewChecked(): void {
+        this.events.push('view-check');
+    }
+
+    ngOnDestroy(): void {
+        this.events.push('destroy');
+    }
+}
+```
+
+Если установить `value` перед первой проверкой, первые семь записей будут
+`changes, init, check, content-init, content-check, view-init, view-check`. Последующее изменение `value` не повторит
+init-хуки. Это порядок для одного компонента, а не общий список всех хуков дерева: Angular чередует работу с дочерними
+компонентами. Нельзя полагаться на порядок одинаковых хуков нескольких директив на одном элементе.
+
+![Последовательность хуков при создании и повторной проверке компонента](assets/component-lifecycle-hooks.png)
+
+После завершения рендера в браузере доступны `afterNextRender` и `afterEveryRender`. Они не вызываются при SSR. Не
+помещайте тяжелую работу в check-хуки: они могут запускаться существенно чаще, чем меняется интересующее значение. См.
+[Component Lifecycle](https://angular.dev/guide/components/lifecycle).
 
 </td></tr></table>
 
@@ -3547,16 +3605,45 @@ Render callbacks вроде `afterNextRender()` выполняются посл�
 
 **Короткий ответ**
 
-ngOnChanges вызывается, когда Angular устанавливает или изменяет decorator inputs, и передает SimpleChanges с
-previous/current values.
+ngOnChanges вызывается при изменениях decorator и signal inputs, передает SimpleChanges с previous/current values.
 
 **Полный ответ**
 
-`ngOnChanges` вызывается, когда Angular устанавливает или изменяет decorator inputs, и передает `SimpleChanges` с
-previous/current values.
+`ngOnChanges` получает предыдущие и текущие значения входов, которые Angular обновил. Он работает и с `@Input()`, и с
+signal inputs. До первого `ngOnInit` Angular вызывает его для инициализированных входов.
 
-Он полезен, когда реакция зависит от сравнения старого и нового значения. В signal input коде часто хватает `computed()`
-или `effect()`, если previous value не нужен.
+```ts
+import {Component, input, type OnChanges, type SimpleChanges} from '@angular/core';
+
+@Component({
+    template: '<p>{{ employeeId() }}</p>',
+})
+export class EmployeeDetails implements OnChanges {
+    readonly employeeId = input.required<number>({alias: 'employee'});
+    readonly transitions: Array<[number | undefined, number, boolean]> = [];
+
+    ngOnChanges(changes: SimpleChanges<EmployeeDetails>): void {
+        const change = changes.employeeId;
+
+        if (change) {
+            this.transitions.push([
+                change.previousValue,
+                change.currentValue,
+                change.firstChange,
+            ]);
+        }
+    }
+}
+```
+
+Если родитель передаст `[employee]="42"`, в записи будут `undefined, 42, true`. При замене значения на 43 получим
+`42, 43, false`. Ключ в `SimpleChanges` соответствует имени свойства класса `employeeId`, не публичному алиасу
+`employee`. При повторной передаче того же значения новой записи не будет.
+
+Мутация объекта на месте не создает новое ссылочное значение входа. Для надежного обнаружения изменения передавай новый
+объект или используй отдельные сигналы для изменяемых полей. Если предыдущего значения не требуется, производные
+значения лучше описывать через `computed`, внешние эффекты через `effect`. См.
+[OnChanges](https://angular.dev/api/core/OnChanges).
 
 </td></tr></table>
 
@@ -3573,10 +3660,37 @@ Content lifecycle относится к projected content, который род
 
 **Полный ответ**
 
-Content lifecycle относится к projected content, который родитель передал внутрь компонента. View lifecycle относится к
-собственному шаблону компонента и его view children.
+View - элементы, созданные собственным шаблоном компонента. Content - элементы, которые объявил потребитель и передал
+компоненту через `ng-content`. Это разные области поиска, даже если в итоговом DOM элементы находятся рядом.
 
-Поэтому `ContentChild` становится доступен раньше в content hooks, а `ViewChild` - в view hooks.
+```ts
+import {Component, contentChild, ElementRef, viewChild} from '@angular/core';
+
+@Component({
+    selector: 'app-panel',
+    template: '<h2 #title>Panel</h2><ng-content />',
+})
+export class Panel {
+    readonly ownTitle = viewChild.required<ElementRef<HTMLHeadingElement>>('title');
+    readonly projectedTitle = contentChild<ElementRef<HTMLHeadingElement>>('title');
+}
+
+@Component({
+    imports: [Panel],
+    template: '<app-panel><h3 #title>Employee</h3></app-panel>',
+})
+export class Host {
+    readonly panel = viewChild.required(Panel);
+}
+```
+
+У `Panel` результат `ownTitle()` указывает на `h2` из собственного шаблона, а `projectedTitle()` на переданный `h3`.
+Одинаковое имя template reference не объединяет эти области. Запрос не проходит сквозь шаблоны чужих компонентов.
+
+`ngAfterContentInit` относится к первоначальному проецируемому контенту, `ngAfterViewInit` к собственному view. Но
+динамический запрос может обновляться после этих хуков: например, если элемент находится под `@if`. Для вычисления
+состояния из signal query полезнее реактивно читать ее значение, чем навсегда сохранить результат первой проверки. См.
+[Queries](https://angular.dev/guide/components/queries).
 
 </td></tr></table>
 
@@ -3588,15 +3702,58 @@ Content lifecycle относится к projected content, который род
 
 **Короткий ответ**
 
-ngAfterContentInit вызывается после инициализации контента, спроецированного через . Он подходит для работы с
-contentChild() и contentChildren().
+ngAfterContentInit вызывается после инициализации контента, спроецированного через ng-content. Он подходит для чтения
+content queries.
 
 **Полный ответ**
 
-`ngAfterContentInit` вызывается после инициализации контента, спроецированного через `<ng-content>`. Он подходит для
-работы с `contentChild()` и `contentChildren()`.
+`ngAfterContentInit` нужен, если разовая инициализация компонента зависит от уже созданного проецируемого контента.
+Пример - список действий в панели, которую заполняет родитель.
 
-Если нужен элемент из собственного шаблона компонента, это view lifecycle, а не content lifecycle.
+```ts
+import {Component, computed, contentChildren, Directive, signal} from '@angular/core';
+
+@Directive({selector: '[appAction]'})
+export class Action {}
+
+@Component({
+    selector: 'app-toolbar',
+    template: '<ng-content />',
+})
+export class Toolbar {
+    readonly actions = contentChildren(Action);
+    readonly count = computed(() => this.actions().length);
+    initialCount = 0;
+
+    ngAfterContentInit(): void {
+        this.initialCount = this.count();
+    }
+}
+
+@Component({
+    imports: [Toolbar, Action],
+    template: `
+        <app-toolbar>
+            <button appAction>Save</button>
+            @if (showDelete()) {
+                <button appAction>Delete</button>
+            }
+        </app-toolbar>
+    `,
+})
+export class Host {
+    readonly showDelete = signal(false);
+}
+```
+
+При первом рендере `initialCount` равен 1. После показа второй кнопки `count()` изменится на 2, а `initialCount`
+останется 1, поскольку хук повторно не вызывается. Если нужно постоянно отображать количество, используй `count()`, а не
+снимок из первого хука.
+
+Записывать состояние в уже проверенное представление из content-хука рискованно: можно получить NG0100 в dev mode. Для
+производных данных лучше `computed`, для разовой работы с DOM после рендера `afterNextRender`. Не ставь дорогостоящую
+обработку в `ngAfterContentChecked` вместо реакции на конкретное изменение. См.
+[Component Lifecycle](https://angular.dev/guide/components/lifecycle#ngaftercontentinit).
 
 </td></tr></table>
 
@@ -3613,11 +3770,44 @@ view queries, DOM-элементы или child components.
 
 **Полный ответ**
 
-`ngAfterViewInit` вызывается после создания view компонента и его view children. Его используют для логики, которой
-нужны view queries, DOM-элементы или child components.
+`ngAfterViewInit` выполняется после инициализации представления компонента, поэтому динамические view queries к этому
+моменту можно читать. Он не означает, что все приложение отрисовано браузером или что завершилась гидратация.
 
-Менять уже проверенное состояние прямо в этом hook опасно: можно получить ошибку проверки. Часто лучше использовать
-`afterNextRender()`.
+```ts
+import {afterNextRender, Component, ElementRef, viewChild} from '@angular/core';
+
+@Component({
+    template: '<p #message>Ready</p>',
+})
+export class Message {
+    readonly message = viewChild.required<ElementRef<HTMLParagraphElement>>('message');
+    initialized = false;
+    renderedText: string | null = null;
+
+    constructor() {
+        afterNextRender({
+            read: () => {
+                this.renderedText = this.message().nativeElement.textContent;
+            },
+        });
+    }
+
+    ngAfterViewInit(): void {
+        this.initialized = Boolean(this.message());
+    }
+}
+```
+
+`ngAfterViewInit` позволяет получить экземпляр дочернего элемента или компонента. `afterNextRender` с фазой `read`
+подходит для однократного чтения готового DOM: например, размера видимого элемента. Запись DOM лучше выполнять в фазе
+`write`, чтобы уменьшить перемешивание чтений и записей. Callback не выполняется при SSR; `ngAfterViewInit` выполняется
+и на сервере.
+
+Если чтение view query требуется до появления элемента под `@if`, используй необязательный запрос и учитывай
+`undefined`, а не `required`. Для изменяемой величины, связанной с DOM, используй подходящий наблюдатель и очищай его
+при уничтожении. Не меняй уже проверенные обычные поля, которые используются в шаблоне, в after-view хуке: это может
+привести к NG0100. `afterNextRender` также не гарантирует завершенную гидратацию всех компонентов. См.
+[afterNextRender](https://angular.dev/api/core/afterNextRender).
 
 </td></tr></table>
 
@@ -4307,16 +4497,37 @@ export class UserCardComponent {
 
 **Полный ответ**
 
-Конструктор — механизм JavaScript/TypeScript. Angular создает экземпляр класса и предоставляет injection context,
-поэтому зависимости можно получать через `inject()` в инициализаторах полей.
+Конструктор создает экземпляр класса; Angular предоставляет injection context, поэтому в конструкторе и инициализаторах
+полей можно вызывать `inject()`. Но входные значения родителя Angular установит позднее. `ngOnInit` вызывается один раз
+после первоначальной установки входов.
 
-`ngOnInit()` — lifecycle hook Angular. Он вызывается один раз после установки initial inputs и до проверки дочерних
-views.
+```ts
+import {Component, computed, input} from '@angular/core';
 
-Signal inputs можно читать в `ngOnInit`, `computed()` и `effect()`. Для чистых производных значений лучше `computed()`,
-а не копирование input в отдельное поле.
+@Component({
+    template: '<p>{{ title() }}</p>',
+})
+export class EmployeeCard {
+    readonly employeeId = input.required<number>();
+    readonly title = computed(() => 'Employee ' + this.employeeId());
+    initialId: number | undefined;
 
-Для DOM-зависимой логики используют `afterNextRender()`/`afterEveryRender()` или after-view hooks.
+    ngOnInit(): void {
+        this.initialId = this.employeeId();
+    }
+}
+```
+
+Если родитель установил `employeeId` в 42, то `initialId` будет равен 42. Если затем вход изменится на 43, представление
+покажет Employee 43, но `initialId` останется прежним. Поэтому снимок в `ngOnInit` подходит для разовой инициализации, а
+производное значение нужно вычислять реактивно. Чтение `input.required()` прямо в конструкторе до установки входа может
+выбросить NG0950. Angular 22 также выявляет прямое раннее чтение при AOT-компиляции (NG8118). Само создание `computed`
+не читает вход до вычисления.
+
+Другой важный момент: `ngOnInit` не является injection context для вызова `inject()` без дополнительной настройки.
+Получай сервисы в полях или конструкторе, а работу со входами выполняй после их установки. Для browser-only действий с
+DOM выбирай render callback; он не запускается при SSR. См.
+[Component Lifecycle](https://angular.dev/guide/components/lifecycle).
 
 </td></tr></table>
 
