@@ -2097,14 +2097,68 @@ function collectInvalidControls(control: AbstractControl): AbstractControl[] {
 
 **Полный ответ**
 
-Граф состоит из вершин и связей между ними. Directed graph имеет направленные ребра, undirected graph — связи без
-направления. Граф может храниться как adjacency list или adjacency matrix.
+Граф состоит из вершин и ребер. Например, вершины могут обозначать проекты Nx, а направленное ребро `A → B` —
+зависимость A от B. В навигации вершина — экран, ребро — допустимый переход. В отличие от дерева, у вершины графа может
+быть несколько предшественников.
 
-Во frontend графы встречаются в routing flows, state machines, dependency graph bundler-а, Nx affected graph, module
-federation dependencies, диаграммах, permission models и формах с зависимыми полями.
+При обходе графа нужно отличать уже полностью обработанную вершину от вершины в текущей ветке DFS. Повторный переход к
+первой возможен в корректном графе: две feature могут использовать одну библиотеку. Переход ко второй означает цикл в
+ориентированном графе.
 
-Cycle в dependency graph часто означает архитектурную проблему: модули начинают зависеть друг от друга, сборка и тесты
-становятся хрупкими. DFS помогает находить cycle, BFS — искать кратчайший путь по числу переходов в простом графе.
+```ts
+type Graph = ReadonlyMap<string, readonly string[]>;
+
+function hasCycle(graph: Graph): boolean {
+    const active = new Set<string>();
+    const done = new Set<string>();
+
+    function visit(id: string): boolean {
+        if (active.has(id)) {
+            return true;
+        }
+
+        if (done.has(id)) {
+            return false;
+        }
+
+        active.add(id);
+
+        if ((graph.get(id) ?? []).some(visit)) {
+            return true;
+        }
+
+        active.delete(id);
+        done.add(id);
+
+        return false;
+    }
+
+    return [...graph.keys()].some(visit);
+}
+
+const graph: Graph = new Map([
+    ['checkout', ['shared']],
+    ['payments', ['shared']],
+    ['shared', []],
+]);
+
+console.assert(!hasCycle(graph));
+console.assert(
+    hasCycle(
+        new Map([
+            ['a', ['b']],
+            ['b', ['a']],
+        ]),
+    ),
+);
+```
+
+Этот алгоритм считает отсутствующие списки соседей пустыми; если по контракту все вершины должны быть объявлены,
+проверяйте это при загрузке графа. С adjacency list обход требует O(V + E) операций при обычном предположении об O(1)
+доступе к Map/Set. Для очень глубокого графа лучше итеративный DFS. BFS ищет кратчайший путь по числу ребер, но не
+минимальный вес в произвольном взвешенном графе.
+
+[Ориентированные графы, Princeton](https://algs4.cs.princeton.edu/42digraph/).
 
 </td></tr></table>
 
@@ -2233,14 +2287,63 @@ DFS идет в глубину. Preorder обрабатывает узел до 
 
 **Полный ответ**
 
-DFS идет в глубину. Preorder обрабатывает узел до детей, postorder — после детей, inorder применим прежде всего к
-бинарным деревьям и обходит левую ветку, узел, правую ветку.
+DFS проходит одну ветку до следующей. Для бинарного дерева порядок обработки узла задает разновидность DFS:
 
-BFS идет по уровням и обычно использует очередь. Он удобен, когда нужно найти ближайший подходящий узел или обработать
-иерархию слоями.
+- preorder: узел, левая ветка, правая ветка;
+- inorder: левая ветка, узел, правая ветка;
+- postorder: левая ветка, правая ветка, узел.
 
-В Angular-практике preorder похож на обработку route/config tree сверху вниз, postorder удобен для агрегации валидности
-детей формы, а BFS может пригодиться для поиска ближайшего видимого пункта в древовидном UI.
+BFS обходит дерево по уровням с очередью. На одном дереве порядки отличаются.
+
+![Порядки обхода одного бинарного дерева](assets/tree-traversal-orders.png)
+
+```ts
+interface Tree {
+    readonly value: string;
+    readonly left?: Tree;
+    readonly right?: Tree;
+}
+
+function walk(root: Tree | undefined, order: 'pre' | 'in' | 'post'): string[] {
+    if (!root) {
+        return [];
+    }
+
+    const left = walk(root.left, order);
+    const right = walk(root.right, order);
+
+    switch (order) {
+        case 'pre':
+            return [root.value, ...left, ...right];
+        case 'in':
+            return [...left, root.value, ...right];
+        case 'post':
+            return [...left, ...right, root.value];
+    }
+}
+
+const root: Tree = {
+    value: 'A',
+    left: {value: 'B', left: {value: 'D'}, right: {value: 'E'}},
+    right: {value: 'C', left: {value: 'F'}},
+};
+
+console.assert(walk(root, 'pre').join('') === 'ABDECF');
+console.assert(walk(root, 'in').join('') === 'DBEAFC');
+console.assert(walk(root, 'post').join('') === 'DEBFCA');
+```
+
+Для этого дерева BFS даст A, B, C, D, E, F. При простой обработке каждый узел посещается один раз, O(n); в учебном
+примере с возвратом и объединением массивов есть дополнительные копирования, вплоть до O(n²) для цепочки. В рабочем
+обходе используют общий буфер или callback. Для BFS лучше хранить индекс головы очереди, а не многократно сдвигать
+массив через `shift()`.
+
+Preorder полезен при обработке конфигурации маршрута от родительских настроек к дочерним, postorder — для агрегации
+свойств из детей в родителя. Inorder дает отсортированную последовательность именно для BST, а не для произвольного
+бинарного дерева.
+
+[NIST: DFS](https://xlinux.nist.gov/dads/HTML/depthfirst.html),
+[BFS](https://xlinux.nist.gov/dads/HTML/breadthfirst.html).
 
 </td></tr></table>
 
@@ -2257,14 +2360,41 @@ Binary Search Tree хранит меньшие значения в левом п
 
 **Полный ответ**
 
-Binary Search Tree хранит меньшие значения в левом поддереве, большие — в правом. Если дерево сбалансировано, поиск,
-вставка и удаление работают за `O(log n)`.
+BST сохраняет порядок не только между непосредственными детьми и родителем, но и во всем поддереве: слева находятся
+меньшие ключи, справа большие. Для дубликатов нужна отдельная политика, например счетчик повторений.
 
-Если добавлять уже отсортированные значения в обычный BST без балансировки, дерево может выродиться в цепочку, и поиск
-станет `O(n)`. Поэтому на практике используют самобалансирующиеся деревья или другие структуры.
+```ts
+interface Node {
+    readonly key: number;
+    readonly left?: Node;
+    readonly right?: Node;
+}
 
-Frontend-разработчику редко нужно писать BST руками. Важнее понимать идею упорядоченной структуры и почему обычный
-массив с бинарным поиском, `Map` или серверный индекс часто практичнее.
+function find(root: Node | undefined, key: number): Node | undefined {
+    let node = root;
+
+    while (node && node.key !== key) {
+        node = key < node.key ? node.left : node.right;
+    }
+
+    return node;
+}
+
+const root: Node = {key: 2, left: {key: 1}, right: {key: 3}};
+
+console.assert(find(root, 3)?.key === 3);
+console.assert(find(root, 4) === undefined);
+```
+
+Поиск читает не больше одного узла на уровень. Если высота дерева h, время O(h), дополнительная память итеративного
+поиска O(1). При вставке 1, 2, 3, 4 без балансировки получится цепочка из четырех узлов. Тогда h может равняться n−1, и
+поиск последнего ключа посетит все четыре узла.
+
+Самобалансирующиеся деревья ограничивают высоту логарифмом числа узлов. В UI отсортированного списка с редкими
+обновлениями удобнее массив и бинарный поиск, но вставка в середину массива перемещает элементы. Для частого поиска по
+ID обычно предпочтительнее `Map`, когда упорядоченный обход не нужен.
+
+[NIST: binary search tree](https://xlinux.nist.gov/dads/HTML/binarySearchTree.html).
 
 </td></tr></table>
 
@@ -2281,20 +2411,36 @@ Adjacency list хранит для каждой вершины список со
 
 **Полный ответ**
 
-Adjacency list хранит для каждой вершины список соседей. Он обычно экономнее для sparse graph, где связей мало
-относительно числа возможных связей.
-
-Adjacency matrix хранит таблицу `n * n`, где быстро проверять наличие ребра между двумя вершинами, но память стоит
-`O(n²)`. Для больших dependency graph это часто слишком дорого.
+Adjacency list хранит список исходящих соседей каждой вершины. Для V вершин и E направленных ребер затраты памяти O(V +
+E). Adjacency matrix — таблица V × V: ячейка (i, j) хранит наличие ребра i → j. Ее размер O(V²) не меняется при малом
+числе ребер.
 
 ```ts
-const dependencies = new Map<string, readonly string[]>([
-    ['checkout', ['shared-ui', 'payments']],
-    ['payments', ['shared-ui']],
+const vertices = ['checkout', 'payments', 'shared'] as const;
+type Project = (typeof vertices)[number];
+
+const dependencies: ReadonlyMap<Project, readonly Project[]> = new Map([
+    ['checkout', ['payments', 'shared']],
+    ['payments', ['shared']],
+    ['shared', []],
 ]);
+
+const matrix = vertices.map((from) =>
+    vertices.map((to) => Number(dependencies.get(from)?.includes(to) ?? false)),
+);
+
+console.assert(JSON.stringify(matrix) === '[[0,1,1],[0,0,1],[0,0,0]]');
 ```
 
-Для большинства frontend-задач adjacency list через `Map<string, string[]>` читаемее и дешевле.
+При известных индексах проверка одного ребра в матрице занимает O(1), но получение всех соседей требует просмотра всей
+строки. В списке можно перебрать только фактических соседей; `includes()` стоит O(d), где d — число соседей данной
+вершины. Для частых проверок наличия ребра подойдут `Set` соседей, с дополнительными затратами памяти. Спецификация
+JavaScript требует от Map/Set сублинейного среднего доступа, а не гарантированного O(1).
+
+В неориентированном графе связь хранится в обоих направлениях, матрица симметрична. В dependency graph обратную связь
+нельзя автоматически достраивать: A зависит от B не означает, что B зависит от A.
+
+[NIST: adjacency matrix](https://xlinux.nist.gov/dads/HTML/adjacencyMatrixRep.html).
 
 </td></tr></table>
 
@@ -2311,26 +2457,58 @@ API и быть очень глубокими, рекурсивный обход
 
 **Полный ответ**
 
-Рекурсия хорошо выражает дерево или вложенную структуру, но глубина call stack ограничена. Если данные могут прийти от
-API и быть очень глубокими, рекурсивный обход рискует упасть с `RangeError`.
-
-Итерация с явным stack или queue безопаснее для больших структур и позволяет проще разбивать работу на chunks, чтобы не
-блокировать main thread.
+Глубина рекурсии ограничена размером стека вызовов движка. Дерево из вложенных категорий может быть корректным, но
+рекурсивный обход длинной цепочки закончится `RangeError`.
 
 ```ts
-const stack: TreeNode[] = [root];
+interface TreeNode {
+    readonly id: string;
+    readonly children: readonly TreeNode[];
+}
 
-while (stack.length > 0) {
-    const node = stack.pop();
+function preorder(root: TreeNode): string[] {
+    const result: string[] = [];
+    const stack = [root];
 
-    if (node === undefined) {
-        continue;
+    while (stack.length) {
+        const node = stack.pop();
+
+        if (!node) {
+            break;
+        }
+
+        result.push(node.id);
+
+        for (let i = node.children.length - 1; i >= 0; i--) {
+            const child = node.children[i];
+
+            if (child) {
+                stack.push(child);
+            }
+        }
     }
 
-    processNode(node);
-    stack.push(...node.children);
+    return result;
 }
+
+const root: TreeNode = {
+    id: 'root',
+    children: [
+        {id: 'first', children: []},
+        {id: 'second', children: []},
+    ],
+};
+
+console.assert(preorder(root).join(',') === 'root,first,second');
 ```
+
+Стек LIFO требует добавлять детей в обратном порядке, чтобы получить тот же порядок, что у рекурсивного preorder.
+Вариант `stack.push(...node.children)` при очень широком узле тоже может превышать лимит аргументов вызова. Цикл
+добавляет по одному элементу.
+
+Итеративный обход переносит состояние в heap-память, но не уменьшает объем самой работы: для дерева O(n). Если вход не
+гарантированно дерево, понадобится множество посещенных узлов или проверка циклов. При большом объеме данных даже
+итерация блокирует UI; разбивать ее на порции или переносить в Worker нужно отдельно.
 
 </td></tr></table>
 
@@ -2528,14 +2706,58 @@ Heap — деревообразная структура, где родител�
 
 **Полный ответ**
 
-Heap — деревообразная структура, где родитель имеет приоритет не ниже или не выше детей. Binary heap обычно хранится в
-массиве: для индекса `i` дети находятся около `2 * i + 1` и `2 * i + 2`.
+Binary heap — полное бинарное дерево с частичным порядком. В min-heap родитель не больше детей, минимальный ключ
+находится в корне. Значения между разными ветками не обязаны быть отсортированы.
 
-Priority queue часто реализуют через heap: вставка и извлечение приоритетного элемента стоят `O(log n)`, чтение верхнего
-элемента — `O(1)`.
+При хранении в массиве с индексами от нуля:
 
-Во frontend это может пригодиться для планировщика фоновых задач, графовых алгоритмов или обработки большого потока
-событий по приоритетам. Для обычного UI-состояния heap обычно избыточен.
+- родитель индекса i: `Math.floor((i - 1) / 2)`;
+- дети: `2 * i + 1` и `2 * i + 2`.
+
+Вставка добавляет значение в конец массива и поднимает его через родителей до восстановления инварианта.
+
+```ts
+function pushMin(heap: number[], value: number): void {
+    // Предполагаем, что heap уже корректен; ключи конечны.
+    if (!Number.isFinite(value)) {
+        throw new Error('Invalid priority');
+    }
+
+    let i = heap.length;
+
+    heap.push(value);
+
+    while (i > 0) {
+        const parent = Math.floor((i - 1) / 2);
+        const previous = heap[parent];
+
+        if (previous === undefined || previous <= value) {
+            break;
+        }
+
+        heap[i] = previous;
+        i = parent;
+    }
+
+    heap[i] = value;
+}
+
+const heap = [2, 4, 5, 9];
+
+pushMin(heap, 1);
+
+console.assert(JSON.stringify(heap) === '[1,2,5,9,4]');
+```
+
+`peek` получает корень за O(1). Извлечение корня переносит последний элемент наверх и опускает его к меньшему ребенку до
+восстановления инварианта, O(log n). Вставка имеет O(log n) сравнений и перестановок (не считая возможной реаллокации
+массива).
+
+Priority queue — интерфейс очереди с приоритетами, heap — одна из реализаций. Для равных приоритетов FIFO не обеспечен
+автоматически: если порядок важен, сравнивайте пару (priority, insertionOrder). Для десятка уведомлений простой
+отсортированный массив может оказаться удобнее.
+
+[NIST: binary heap](https://xlinux.nist.gov/dads/HTML/binaryheap.html).
 
 </td></tr></table>
 
@@ -3493,26 +3715,38 @@ function formatUser(raw: unknown): string {
 
 **Полный ответ**
 
-Для adjacency list удобно использовать `ReadonlyMap` или `Record`, если ключи строковые и данные приходят из JSON.
+Для списка смежности полезно выразить связь между ключами и соседями через тип доменного идентификатора. Для конечного
+набора проектов union и `satisfies` подскажут опечатку еще до запуска.
 
 ```ts
-type ProjectName = string;
+type Project = 'checkout' | 'payments' | 'shared';
 
-type DependencyGraph = ReadonlyMap<ProjectName, ReadonlyArray<ProjectName>>;
-```
+type Graph = Readonly<Record<Project, readonly Project[]>>;
 
-Если нужно хранить дополнительные данные о ребре, вводят отдельный тип:
+const graph = {
+    checkout: ['payments', 'shared'],
+    payments: ['shared'],
+    shared: [],
+} satisfies Graph;
 
-```ts
-interface DependencyEdge {
-    readonly from: ProjectName;
-    readonly to: ProjectName;
-    readonly type: 'static' | 'dynamic';
+function dependencies(graph: Graph, project: Project): readonly Project[] {
+    return graph[project];
 }
+
+console.assert(dependencies(graph, 'payments')[0] === 'shared');
 ```
 
-В frontend такие типы встречаются в визуализации зависимостей, build tooling, state machines и flows навигации. Типы
-фиксируют форму данных, но cycle detection и валидация внешнего JSON все равно остаются runtime-логикой.
+`Record<Project, ...>` требует наличия каждого из трех ключей. Для произвольных строковых ID из API
+`ReadonlyMap<string, readonly string[]>` удобнее: `get()` возвращает значение или `undefined`, что заставляет обработать
+отсутствующую вершину. `Record<string, T>` сам по себе не доказывает присутствие любого ключа;
+`noUncheckedIndexedAccess` помогает учесть отсутствие.
+
+При загрузке графа извне нужно проверить, что список соседей является массивом строк, идентификаторы уникальны и все
+ребра ссылаются на известные вершины. Допустимость циклов зависит от предметной области: для графа последовательности
+сборки нужен DAG, для переходов UI цикл может быть нормальным. `ReadonlyMap` и `readonly` ограничивают изменение через
+данный тип, но не делают исходный объект неизменяемым на runtime.
+
+[TypeScript: object types](https://www.typescriptlang.org/docs/handbook/2/objects.html).
 
 </td></tr></table>
 
