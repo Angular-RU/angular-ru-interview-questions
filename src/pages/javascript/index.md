@@ -5802,9 +5802,27 @@ templates позволяют библиотекам контролировать
 
 **Полный ответ**
 
-Template literal — строка в backticks с interpolation через `${...}` и поддержкой многострочного текста. Он удобен для
-сборки человекочитаемых строк, но не должен использоваться для небезопасной вставки HTML или SQL без escaping. Tagged
-templates позволяют библиотекам контролировать обработку частей строки.
+Шаблонный литерал вычисляет выражения в `${...}` слева направо и собирает строку. Переносы внутри backticks сохраняются.
+Tagged template работает иначе: функция-тег получает массив статических частей и отдельные значения выражений. Ей не
+обязательно возвращать строку.
+
+```js
+function parts(strings, ...values) {
+    return {strings: [...strings], values};
+}
+
+const name = 'Max';
+console.log(`Hello, ${name}!`); // Hello, Max!
+console.log(parts`Hello, ${name}!`); // {strings: ['Hello, ', '!'], values: ['Max']}
+console.log(parts`${1}${2}`); // {strings: ['', '', ''], values: [1, 2]}
+```
+
+Раздельная передача частей позволяет, например, библиотеке SQL сформировать запрос с параметрами, а библиотеке UI
+отдельно обработать текст и значения. Сам синтаксис тега не обеспечивает никакой защиты: это обязанность конкретной
+функции. Не вставляйте произвольные значения в HTML или SQL как готовую строку. Для текстового DOM-узла используйте
+`textContent`, для данных SQL — параметры драйвера.
+
+[Спецификация шаблонных литералов](https://tc39.es/ecma262/2026/#sec-template-literals).
 
 </td></tr></table>
 
@@ -7151,19 +7169,40 @@ console.log(10 + 20 === 30); // true
 
 **Полный ответ**
 
-Функция может проверить, передан ли второй аргумент, и вернуть либо сумму, либо функцию, ожидающую второй операнд.
+Функция поддерживает два способа вызова: с двумя числами возвращает сумму, с одним создает замыкание. Лучше проверять
+число аргументов, а не истинность второго значения. Ноль — корректное число, а явный `undefined` не равен отсутствующему
+аргументу.
 
 ```js
-function add(first, second) {
-    if (second !== undefined) {
-        return first + second;
+function add(first, ...rest) {
+    if (!Number.isFinite(first) || rest.length > 1) {
+        throw new TypeError('Expected one or two finite numbers');
     }
 
-    return (next) => first + next;
+    const sum = (second) => {
+        if (!Number.isFinite(second)) {
+            throw new TypeError('Expected a finite number');
+        }
+
+        return first + second;
+    };
+
+    return rest.length ? sum(rest[0]) : sum;
 }
+
+console.log(add(2, 5)); // 7
+console.log(add(2)(5)); // 7
+console.log(add(2, 0)); // 2
+
+const increment = add(1);
+console.log(increment(6), increment(9)); // 7 10
 ```
 
-Такой пример проверяет closures, arity и аккуратное отношение к falsy values.
+Этот вариант фиксирует контракт: только конечные числа, ровно один или два аргумента, без неявного преобразования строк.
+Проверка второго числа выполняется при фактическом вызове замыкания. В отличие от проверки `second !== undefined`,
+`rest.length` различает `add(2)` и ошибочный `add(2, undefined)`. Универсальный алгоритм каррирования здесь не нужен.
+
+[Параметры функций ECMAScript](https://tc39.es/ecma262/2026/#sec-function-definitions).
 
 </td></tr></table>
 
@@ -7179,14 +7218,32 @@ function add(first, second) {
 
 **Полный ответ**
 
-Базовый вариант:
+В JavaScript строка хранится как последовательность кодовых единиц UTF-16. `split('')` разбивает ее именно на эти
+единицы, а не на видимые символы. Итератор строки (`[...text]`) учитывает суррогатные пары, но не объединяет букву и
+диакритический знак или составные emoji.
 
 ```js
-const reversed = 'hello'.split('').reverse().join('');
+const text = 'Ae\u0301😀';
+const segmenter = new Intl.Segmenter('ru', {granularity: 'grapheme'});
+const reverseText = (value) =>
+    Array.from(segmenter.segment(value), ({segment}) => segment)
+        .reverse()
+        .join('');
+
+console.log('hello'.split('').reverse().join('')); // olleh
+console.log(text.length, [...text].length); // 5 4
+console.log(reverseText(text)); // 😀éA
 ```
 
-Он работает для простых BMP-символов, но может ломать emoji, surrogate pairs и combining marks. Для пользовательского
-текста лучше учитывать Unicode grapheme clusters, например через `Intl.Segmenter`, если это важно для продукта.
+![UTF-16, кодовые точки и графемы](assets/string-reversal-graphemes.png)
+
+Графема — пользовательски воспринимаемая единица текста. `Intl.Segmenter` возвращает сегменты по правилам Unicode,
+поэтому при перестановке целых сегментов сохраняются составные буквы и emoji. Для ASCII достаточно первого способа. Для
+интерфейса, где пользователь редактирует или выделяет текст, выбирайте графемы; при работе с индексами DOM и JavaScript
+API учитывайте, что они могут измеряться в UTF-16. Обе реализации разворота создают новый массив и строку, поэтому
+требуют дополнительной памяти, пропорциональной входу.
+
+[Сегментация ECMAScript Intl](https://tc39.es/ecma402/2026/#segmenter-objects).
 
 </td></tr></table>
 
@@ -7469,17 +7526,30 @@ Automatic Semicolon Insertion вставит semicolon после return, есл
 
 **Полный ответ**
 
-Automatic Semicolon Insertion вставит semicolon после `return`, если expression начинается на следующей строке. Функция
-вернет `undefined`, а object literal станет отдельным недостижимым блоком. Объект нужно писать на той же строке или
-оборачивать перенос правильно.
+В грамматике `return Expression` между ключевым словом и выражением запрещен перенос строки. Если перенос есть, ASI
+завершает инструкцию после `return`. Одно свойство вида `{name: 'Max'}` затем разбирается как блок с меткой, а не
+возвращаемый объект. С несколькими свойствами возможна синтаксическая ошибка.
 
 ```js
+// Строка исходника сохраняет перенос независимо от форматирования примера.
+const broken = new Function("return\n{name: 'Max'}");
+console.log(broken()); // undefined
+
 function getUser() {
     return {
         name: 'Max',
     };
 }
+
+console.log(getUser()); // {name: 'Max'}
 ```
+
+Другая безопасная форма — начать открывающую скобку на строке с return, например `return ( { name: 'Max' } );`. ASI не
+вставляет точку с запятой после каждой строки: если следующая строка может продолжать выражение, она продолжит его.
+Например, строка с `(` после выражения иногда становится вызовом функции вместо отдельной инструкции. Используйте
+форматтер и линтер; в примере Function работает только с фиксированной строкой, а не с пользовательским вводом.
+
+[Правила ASI](https://tc39.es/ecma262/2026/#sec-automatic-semicolon-insertion).
 
 </td></tr></table>
 
@@ -7495,13 +7565,31 @@ function getUser() {
 
 **Полный ответ**
 
+Spread дважды обходит массив в порядке итерации и формирует новый массив. Исходный массив не меняется, но ссылки на
+объекты повторяются. Не используйте этот прием для создания независимых объектов.
+
 ```js
 function duplicate(items) {
     return [...items, ...items];
 }
+
+console.log(duplicate([1, 2, 3])); // [1, 2, 3, 1, 2, 3]
+
+const original = [{id: 1}];
+const result = duplicate(original);
+result[0].id = 2;
+
+console.log(result[1].id, original[0].id); // 2 2
+console.log(duplicate([])); // []
 ```
 
-Это shallow copy: вложенные объекты не клонируются, а остаются теми же ссылками.
+Для обычного плотного массива временная сложность O(n), результат занимает 2n элементов. В разреженном массиве spread
+превращает пропуски в явно записанные `undefined`. Если необходимо сохранить пропуски обычного массива,
+`items.concat(items)` дает иной результат. Если задача требует дублировать данные независимо, сначала определите, какую
+часть структуры нужно копировать; даже `structuredClone` всего результирующего массива сохраняет общие ссылки внутри
+клона.
+
+[Итератор массива ECMAScript](https://tc39.es/ecma262/2026/#sec-array-iterator-objects).
 
 </td></tr></table>
 
