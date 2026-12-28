@@ -22,14 +22,40 @@ Lodash, date-fns.
 
 **Полный ответ**
 
-**Библиотека** решает отдельную задачу, а приложение само определяет архитектуру и момент вызова библиотеки. Примеры:
-RxJS, Lodash, date-fns.
+Различие удобно увидеть по тому, кто управляет жизненным циклом. Библиотеку вызывает наш код, а фреймворк создает
+компоненты, вызывает их методы и определяет точки расширения. Это инверсия управления.
 
-**Фреймворк** задает каркас приложения, жизненный цикл, правила организации кода и сам вызывает пользовательский код в
-нужный момент. Это называют inversion of control. Примеры: Angular, NestJS.
+```ts
+import {Component, type OnInit} from '@angular/core';
+import {map, of} from 'rxjs';
 
-Angular предоставляет не только рендеринг, но и DI, Router, формы, HTTP-клиент, компиляцию шаблонов, CLI и инструменты
-тестирования. Поэтому Angular является платформой и фреймворком, а не просто UI-библиотекой.
+@Component({selector: 'app-price', template: '{{ text }}'})
+export class Price implements OnInit {
+    text = '';
+
+    ngOnInit(): void {
+        of(1250)
+            .pipe(map((cents) => (cents / 100).toFixed(2)))
+            .subscribe((value) => (this.text = value));
+    }
+}
+```
+
+Angular отвечает за создание компонента и вызов `ngOnInit`. Внутри метода код сам подписывается на поток RxJS. RxJS не
+знает, в каком компоненте его использовали. Для долгоживущего потока потребуется управление подпиской, например
+`takeUntilDestroyed` с корректным контекстом.
+
+![Кто вызывает пользовательский код: фреймворк и библиотека](assets/framework-library-control.png)
+
+Фреймворк не обязательно монолит: Angular предоставляет DI, Router и компилятор, но использует библиотеки, например
+RxJS. Библиотека тоже может вызывать callback (например, `map`); это не делает ее фреймворком. Важнее, кто владеет
+архитектурой и жизненным циклом приложения.
+
+Для маленького формата данных достаточно функции или библиотеки. Если нужны маршруты, компоненты и единый способ
+организации большого приложения, фреймворк сокращает число самостоятельных решений, но накладывает требования к
+архитектуре, совместимости и обновлениям.
+
+[Angular: lifecycle](https://angular.dev/guide/components/lifecycle), [RxJS](https://rxjs.dev/).
 
 </td></tr></table>
 
@@ -45,18 +71,25 @@ Angular предоставляет не только рендеринг, но и
 
 **Полный ответ**
 
-Примеры, которые уместно назвать вместе с их назначением:
+Названия лучше группировать по задаче, а не перечислять все зависимости, с которыми когда-либо работали.
 
-- UI и CSS: Angular Material, Taiga UI, Bootstrap, Tailwind CSS.
-- Реактивность: RxJS.
-- Работа с датами: date-fns, Luxon.
-- Утилиты: Lodash.
-- Графики: D3.js, Chart.js, ECharts.
-- Тестирование: Vitest, Jest, Jasmine, Cypress, Playwright.
-- Управление состоянием Angular: NgRx, NGXS.
+- UI: Angular Material, Taiga UI дают компоненты с поведением; Tailwind CSS помогает строить стили из утилит. Это разные
+  уровни абстракции. Выбирайте по требованиям к доступности, дизайн-токенам и кастомизации.
+- Потоки: RxJS полезен для отмены запросов, объединения асинхронных событий и управления подпиской. Для обычной
+  синхронной фильтрации массива достаточно стандартных методов JavaScript.
+- Даты: date-fns, Luxon. Сначала определите, нужны ли часовые пояса, разница календарных дат или только форматирование.
+  При простом локализованном выводе часто достаточно `Intl.DateTimeFormat`.
+- Графики: Chart.js, D3.js, ECharts. Сравните готовые графики, свободу визуализации и объем данных.
+- Тесты: Vitest для быстрых unit-тестов, Playwright для действий в реальном браузере. Они проверяют разные уровни;
+  замена браузерного теста на мок не докажет доступность и работу кликов.
+- Состояние: NgRx, NGXS. Не выносите локальный флаг диалога в глобальное хранилище без нужды.
 
-На собеседовании важнее объяснить, какую проблему решает библиотека и почему она была выбрана, чем перечислить много
-названий.
+Например, для локализованной суммы сначала проверю `Intl.NumberFormat`, а для графика с десятками тысяч точек сделаю
+прототип и измерю скорость. Кроме размера пакета сверю поддержку Angular, лицензии, SSR, tree shaking и стоимость
+миграции. Не стоит выбирать библиотеку по числу звезд без проверки своей задачи.
+
+[Angular CDK](https://material.angular.dev/cdk/categories), [Taiga UI](https://taiga-ui.dev/),
+[Playwright](https://playwright.dev/docs/intro).
 
 </td></tr></table>
 
@@ -2092,37 +2125,56 @@ AST в TypeScript/ESLint/Babel.
 
 **Полный ответ**
 
-Дерево — иерархическая структура из узлов, где у узла может быть родитель и дочерние узлы. Во frontend деревья
-встречаются постоянно: DOM tree, accessibility tree, component tree, Angular Router tree, DI tree, Reactive Forms tree,
-AST в TypeScript/ESLint/Babel.
+Дерево позволяет обходить вложенные структуры без знания глубины. DFS (поиск в глубину) подходит для полного обхода
+ветки, BFS (поиск в ширину) нужен, когда важен ближайший узел по числу ребер. Каждый узел посещается один раз, поэтому
+время полного обхода O(n). DFS с явным стеком не переполняет стек вызовов на глубокой вложенности.
 
-Обход дерева нужен для поиска узла, валидации вложенной формы, построения меню, анализа AST или сериализации состояния.
-DFS удобно идет вглубь ветки, BFS обходит уровень за уровнем.
+В Angular можно собрать невалидные поля во вложенной форме. Используем публичные проверки типа контролов, а не наличие
+свойства `controls`, поскольку у FormGroup и FormArray разные коллекции дочерних узлов.
 
 ```ts
-function collectInvalidControls(control: AbstractControl): AbstractControl[] {
-    const invalidControls: AbstractControl[] = [];
-    const stack: AbstractControl[] = [control];
+import {type AbstractControl, isFormArray, isFormGroup} from '@angular/forms';
 
-    while (stack.length > 0) {
-        const current = stack.pop();
+function invalidLeaves(root: AbstractControl): AbstractControl[] {
+    const result: AbstractControl[] = [];
+    const stack = [root];
 
-        if (current === undefined) {
+    while (stack.length) {
+        const node = stack.pop()!;
+
+        if (node.disabled) {
             continue;
         }
 
-        if (current.invalid) {
-            invalidControls.push(current);
-        }
+        const children = isFormGroup(node)
+            ? Object.values(node.controls)
+            : isFormArray(node)
+              ? node.controls
+              : undefined;
 
-        if ('controls' in current) {
-            stack.push(...Object.values(current.controls));
+        if (children) {
+            for (let index = children.length - 1; index >= 0; index--) {
+                stack.push(children[index]!);
+            }
+        } else if (node.invalid) {
+            result.push(node);
         }
     }
 
-    return invalidControls;
+    return result;
 }
 ```
+
+Функция возвращает только невалидные листья, а не родительские группы, чей статус уже включает ошибки потомков.
+Собственные ошибки группы (например, несовпадение паролей) показывайте отдельно через `errors`. Отключенные ветки
+исключаются; статус `PENDING` не равен ошибке. Порядок обхода сохраняет порядок дочерних контролов, который
+предоставляет форма, а не обещает соответствие визуальному порядку DOM.
+
+У дерева нет циклов и каждый некорневой узел имеет одного родителя. Если структура на самом деле является графом
+(например, зависимости модулей), нужен набор посещенных вершин. Без него DFS может зациклиться.
+
+[Angular: isFormGroup](https://angular.dev/api/forms/isFormGroup),
+[isFormArray](https://angular.dev/api/forms/isFormArray).
 
 </td></tr></table>
 
@@ -2847,21 +2899,18 @@ O(log n), но данные должны быть отсортированы и 
 
 **Полный ответ**
 
-Binary search ищет значение в отсортированном массиве, каждый шаг отбрасывая половину диапазона. Сложность поиска —
-`O(log n)`, но данные должны быть отсортированы и доступны по индексу.
-
-Во frontend бинарный поиск редко нужен для обычных UI-списков. Он полезнее в больших данных: поиск позиции в timeline,
-виртуальный скролл с переменной высотой строк, графики, диапазоны дат, nearest point на canvas.
+Для UI часто нужна не проверка равенства, а нижняя граница: индекс первого элемента, который не меньше цели. Например,
+по отсортированным отметкам времени находим первую запись для выбранной даты, даже если точного совпадения нет.
 
 ```ts
-function findFirstGreaterOrEqual(values: readonly number[], target: number): number {
+function lowerBound(values: readonly number[], target: number): number {
     let left = 0;
     let right = values.length;
 
     while (left < right) {
-        const middle = Math.floor((left + right) / 2);
+        const middle = left + Math.floor((right - left) / 2);
 
-        if (values[middle] < target) {
+        if (values[middle]! < target) {
             left = middle + 1;
         } else {
             right = middle;
@@ -2870,7 +2919,29 @@ function findFirstGreaterOrEqual(values: readonly number[], target: number): num
 
     return left;
 }
+
+const times = [10, 20, 20, 40];
+
+console.assert(lowerBound(times, 20) === 1);
+console.assert(lowerBound(times, 21) === 3);
+console.assert(lowerBound(times, 41) === times.length);
+console.assert(lowerBound([], 10) === 0);
 ```
+
+Инвариант: все позиции слева от `left` меньше цели, а от `right` и дальше уже не меньше. Диапазон поиска полуоткрытый
+`[left, right)`, поэтому `middle` всегда является допустимым индексом (для плотного массива). Если одинаковых элементов
+несколько, получим первый. Результат `values.length` означает вставку в конец, а не найденный элемент.
+
+Для виртуального скролла можно хранить отсортированные накопленные высоты строк и двоичным поиском находить позицию.
+Например, в `[0, 40, 100, 145]` нижняя граница для 50 равна 2, а содержащая эту координату строка начинается с
+индекса 1. Если координата равна началу строки, выбираем эту строку, а при достижении общей высоты возвращаем отсутствие
+строки. Для поиска содержащей строки удобна верхняя граница (первый элемент строго больше координаты) минус один. При
+изменении высоты строки индекс нужно пересчитать.
+
+Время O(log n), память O(1), если данные уже отсортированы. Для одного поиска в неотсортированном массиве сортировка
+может оказаться дороже линейного прохода. Вход не должен содержать NaN или пропуски; иначе порядок сравнения нарушится.
+
+[Princeton: binary search](https://algs4.cs.princeton.edu/11model/BinarySearch.java.html).
 
 </td></tr></table>
 
@@ -3170,17 +3241,66 @@ Debounce откладывает вызов до паузы в событиях, 
 
 **Полный ответ**
 
-Debounce откладывает вызов до паузы в событиях, throttle ограничивает частоту вызовов. Для reusable utility важно
-заранее определить API: leading/trailing вызовы, `cancel`, `flush`, сохранение `this`, аргументы последнего вызова и тип
-возвращаемого значения.
+Debounce сбрасывает таймер при каждом новом событии, а throttle ограничивает количество вызовов за интервал. При
+непрерывном потоке trailing debounce может вообще не вызвать обработчик, пока поток не остановится. Throttle с ведущим
+вызовом подходит для регулярного обновления позиции или метрики во время движения.
 
-На frontend-интервью полезно привести примеры:
+![Один поток событий, разные моменты вызова debounce и throttle](assets/debounce-throttle-timeline.png)
 
-- debounce - search input, autosave, resize после остановки;
-- throttle - scroll/drag metrics, pointer move, progress updates.
+Реализация trailing debounce: откладываем последний вызов, сохраняем его аргументы и получателя `this`. Метод `cancel`
+отменяет работу, `flush` выполняет ее немедленно. Оба освобождают ссылку на аргументы и таймер.
 
-Частая ошибка - использовать одну технику для всех сценариев. Для network search debounce обычно лучше, а для scroll
-position чаще нужен throttle или `requestAnimationFrame`.
+```ts
+function debounce<This, Args extends unknown[]>(
+    fn: (this: This, ...args: Args) => void,
+    delay: number,
+) {
+    if (!Number.isFinite(delay) || delay < 0 || delay > 2_147_483_647) {
+        throw new RangeError('Invalid delay');
+    }
+
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let pending: {receiver: This; args: Args} | undefined;
+
+    function cancel(): void {
+        if (timer !== undefined) {
+            clearTimeout(timer);
+        }
+
+        timer = undefined;
+        pending = undefined;
+    }
+
+    function flush(): void {
+        const job = pending;
+
+        cancel();
+
+        if (job) {
+            fn.apply(job.receiver, job.args);
+        }
+    }
+
+    function call(this: This, ...args: Args): void {
+        cancel();
+        pending = {receiver: this, args};
+        timer = setTimeout(flush, delay);
+    }
+
+    return Object.assign(call, {cancel, flush});
+}
+```
+
+Пример не реализует leading и maxWait. Отложенная функция не может вернуть результат синхронно; для async API нужно явно
+согласовать Promise, отмену и обработку ошибок. Таймер не гарантирует точный момент вызова. Перед уничтожением
+компонента вызовите `cancel`, при необходимости сохранения последней правки явно решите, можно ли делать `flush`.
+
+Для Observable уже есть `debounceTime` и `throttleTime` с настройками leading/trailing. Debounce ввода не отменяет
+самостоятельно HTTP-запрос, запущенный раньше: если старый результат уже не нужен, отменяйте его при изменении ввода.
+При прокрутке, связанной с визуальным обновлением, рассмотрите `requestAnimationFrame` вместо еще одного таймера.
+
+[RxJS: debounceTime](https://rxjs.dev/api/operators/debounceTime),
+[throttleTime](https://rxjs.dev/api/operators/throttleTime).
 
 </td></tr></table>
 
