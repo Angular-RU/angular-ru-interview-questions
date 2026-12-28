@@ -3074,12 +3074,16 @@ interface описывает форму объекта, поддерживает
 
 **Полный ответ**
 
-`interface` описывает форму объекта, поддерживает declaration merging и удобно расширяется через `extends`. `type` может
-описывать не только объект, но и union, tuple, primitive alias, mapped или conditional type.
+Интерфейс и алиас объектного типа одинаково работают при структурной проверке многих объектов. Отличия видны при
+изменении модели.
 
 ```ts
 interface Identifiable {
     readonly id: string;
+}
+
+interface Identifiable {
+    readonly tenantId: string;
 }
 
 type Timestamped = {
@@ -3087,10 +3091,23 @@ type Timestamped = {
 };
 
 type Entity = Identifiable & Timestamped;
+type Conflict = {id: string} & {id: number};
+
+const entity: Entity = {
+    id: '42',
+    tenantId: 'company',
+    createdAt: new Date(0),
+};
 ```
 
-Intersection `A & B` требует одновременно выполнить оба контракта. Для публичных объектных контрактов часто выбирают
-`interface`, для композиции и type-level вычислений — `type`.
+Два объявления `Identifiable` в данной области объединяются. Алиас `type` нельзя объявить повторно. `interface extends`
+проверяет совместимость свойств базового интерфейса при объявлении. Intersection не выбирает правую часть при совпадении
+имен: у `Conflict['id']` получается `never`, поскольку значение должно быть одновременно строкой и числом. Ошибка может
+проявиться только при попытке создать такой объект.
+
+Для расширяемого контракта библиотеки полезен `interface`; для закрытого объединения состояний, tuple или преобразования
+типа нужен `type`. Если цель - заменить свойство DTO, используют `Omit<T, 'id'> & {id: number}`, а не конфликтующий
+intersection. См. [Object Types](https://www.typescriptlang.org/docs/handbook/2/objects.html).
 
 </td></tr></table>
 
@@ -3205,22 +3222,33 @@ const nextRows = state.rows.toSorted((first, second) =>
 
 **Короткий ответ**
 
-Generic позволяет сохранить связь между входными и выходными типами:
+Generic связывает входные и выходные типы; extends ограничивает допустимые типы, keyof дает ключи, T[K] — тип свойства.
 
 **Полный ответ**
 
-Generic позволяет сохранить связь между входными и выходными типами:
+Generic-параметр связывает типы, а не просто заменяет конкретный тип на произвольный. Например, тип результата поиска
+свойства зависит от переданного ключа.
 
 ```ts
 function getProperty<T extends object, K extends keyof T>(value: T, key: K): T[K] {
     return value[key];
 }
+
+const employee = {id: 42, name: 'Ada'};
+const id: number = getProperty(employee, 'id');
+const name: string = getProperty(employee, 'name');
 ```
 
-`T extends object` — constraint, ограничивающий допустимые типы. `keyof T` создает union ключей объекта, а `T[K]`
-получает тип конкретного свойства.
+`T extends object` исключает примитивы; `K extends keyof T` ограничивает ключи теми, которые компилятор знает у `T`.
+Вызов с `'salary'` не пройдет проверку. Если ключ имеет тип `'id' | 'name'`, результат будет `number | string`. Типы
+выводятся из аргументов; явно передавать `T` и `K` обычно не нужно.
 
-Generics нужны для reusable API, но не должны превращать простой код в сложную type-level программу.
+`keyof` работает с объявленной формой типа, а не перечисляет фактические свойства в рантайме. Поэтому обычную строку,
+полученную из URL, нельзя просто привести к `keyof T`: сначала проверь допустимые ключи. Для словаря с произвольными
+ключами учитывай, что ключ может отсутствовать.
+
+См. [Generics](https://www.typescriptlang.org/docs/handbook/2/generics.html) и
+[Indexed Access Types](https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html).
 
 </td></tr></table>
 
@@ -3232,32 +3260,44 @@ Generics нужны для reusable API, но не должны превраща
 
 **Короткий ответ**
 
-Mapped type преобразует свойства существующего типа:
+Mapped type преобразует свойства, conditional type выбирает тип по условию, infer извлекает часть типа.
 
 **Полный ответ**
 
-Mapped type преобразует свойства существующего типа:
+Mapped type проходит по ключам исходного типа и строит новые свойства. Conditional type выбирает результат на основе
+совместимости типов. `infer` вводит переменную типа внутри условия.
 
 ```ts
-type ReadonlyState<T> = {
-    readonly [K in keyof T]: T[K];
+type ChangeHandlers<T> = {
+    [K in keyof T as `on${Capitalize<K & string>}Change`]: (value: T[K]) => void;
 };
+
+type FormState = {name: string; age: number};
+type Handlers = ChangeHandlers<FormState>;
+
+type Value<T> = T extends Promise<infer U> ? U : T;
+type Distributed<T> = T extends string ? 'text' : 'other';
+type Together<T> = [T] extends [string] ? 'text' : 'other';
+
+const handlers: Handlers = {
+    onNameChange: (value) => console.log(value.toUpperCase()),
+    onAgeChange: (value) => console.log(value.toFixed()),
+};
+
+const mixed: Distributed<string | number> = 'text';
+const whole: Together<string | number> = 'other';
+const unwrapped: Value<Promise<number>> = 42;
 ```
 
-Conditional type выбирает тип по условию:
+`ChangeHandlers` сохраняет соответствие имени поля и типа аргумента обработчика. В условии с голым generic-параметром
+TypeScript распределяет проверку по элементам union; поэтому `Distributed<string | number>` дает `'text' | 'other'`.
+Кортежная обертка проверяет union целиком. `Value` извлекает один уровень Promise; для общего разворачивания вложенных
+Promise используют стандартный `Awaited<T>`.
 
-```ts
-type ApiResult<T> = T extends Error ? {error: T} : {data: T};
-```
-
-`infer` извлекает часть типа внутри conditional type:
-
-```ts
-type AwaitedValue<T> = T extends Promise<infer Value> ? Value : T;
-```
-
-В прикладном коде сначала используют стандартные utility types: `Pick`, `Omit`, `Partial`, `Required`, `Record`,
-`Parameters`, `ReturnType`, `Awaited`.
+Если библиотека уже предоставляет подходящие `Partial`, `Pick`, `Omit`, `ReturnType` и другие utility types, не нужно
+изобретать собственные. Сложные условные типы могут замедлять компилятор и усложнять сообщения об ошибках. См.
+[Conditional Types](https://www.typescriptlang.org/docs/handbook/2/conditional-types.html) и
+[Mapped Types](https://www.typescriptlang.org/docs/handbook/2/mapped-types.html).
 
 </td></tr></table>
 
@@ -3269,27 +3309,34 @@ type AwaitedValue<T> = T extends Promise<infer Value> ? Value : T;
 
 **Короткий ответ**
 
-satisfies проверяет совместимость значения с типом, сохраняя максимально точный выведенный тип:
+satisfies проверяет совместимость, не заменяя тип выражения целевым; as утверждает тип без проверки данных в runtime.
 
 **Полный ответ**
 
-`satisfies` проверяет совместимость значения с типом, сохраняя максимально точный выведенный тип:
+`satisfies` проверяет выражение на соответствие целевому типу, но не заменяет его тип широкой аннотацией. `as` сообщает
+компилятору, что разработчик считает значение совместимым; оно не проверяет значение во время выполнения.
 
 ```ts
+type RouteName = 'home' | 'profile';
+type RouteMap = Record<RouteName, `/${string}`>;
+
 const routes = {
     home: '/',
     profile: '/profile',
-} satisfies Record<string, `/${string}`>;
+} as const satisfies RouteMap;
+
+const profile: '/profile' = routes.profile;
 ```
 
-`as` утверждает тип и может скрыть ошибку:
+В этом примере компилятор проверит наличие обоих ключей, ошибочные лишние ключи литерала и формат пути. `as const` здесь
+намеренно сохраняет строковые литералы и делает свойства readonly на уровне типов. Простая аннотация
+`const routes: RouteMap` проверила бы конфигурацию, но тип `routes.profile` стал бы шаблонным строковым типом
+`` `/${string}` ``. Контекст целевого типа у `satisfies` может влиять на вывод, поэтому он не обещает неизменный вывод
+для любого выражения.
 
-```ts
-const config = value as AppConfig;
-```
-
-Для конфигураций, route maps и provider options предпочтителен `satisfies`. Type assertion используют только после
-реального runtime narrowing или на узкой границе interop.
+Утверждение `as RouteMap` не создает отсутствующих полей, а `as unknown as RouteMap` может вообще обойти статическую
+проверку. Для JSON из сети нужен валидатор, даже если локальная конфигурация проверяется `satisfies`. См.
+[TypeScript 4.9](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-4-9.html).
 
 </td></tr></table>
 
@@ -3305,21 +3352,46 @@ any отключает проверку типов и распространяе
 
 **Полный ответ**
 
-`any` отключает проверку типов и распространяет небезопасность по коду. `unknown` требует сначала доказать форму
-значения.
+`unknown` разрешает присваивать разные значения, но запрещает обращаться к полям без narrowing. `any` допускает операции
+над произвольными данными, даже когда свойства на самом деле отсутствуют.
 
 ```ts
+interface User {
+    id: string;
+    name: string;
+}
+
 function isUser(value: unknown): value is User {
-    if (typeof value !== 'object' || value === null) {
-        return false;
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'id' in value &&
+        typeof value.id === 'string' &&
+        'name' in value &&
+        typeof value.name === 'string'
+    );
+}
+
+function formatUser(raw: unknown): string {
+    if (!isUser(raw)) {
+        throw new Error('Invalid user');
     }
 
-    return 'id' in value && 'name' in value;
+    return raw.name.toUpperCase();
 }
 ```
 
-Type guard с предикатом `value is User` сужает тип. Данные API нужно валидировать в runtime: TypeScript не проверяет
-JSON после загрузки.
+Предикат `value is User` обещает компилятору, что проверена вся используемая форма. TypeScript доверяет реализации
+предиката: одной проверки `'id' in value && 'name' in value` недостаточно. Объект `{id: 42, name: null}` пройдет такую
+проверку, а вызов `toUpperCase()` упадет. Поэтому проверяем и наличие, и тип каждого поля. Если контракт требует только
+собственные свойства, дополнительно проверяем `Object.hasOwn`; для вложенных массивов и объектов проверяем элементы
+рекурсивно.
+
+![Проверка неизвестного значения перед использованием в качестве пользователя](assets/unknown-user-validation.png)
+
+На границе REST API сложные схемы удобнее описывать одним валидатором или генерируемым контрактом. При отказе валидации
+показываем ошибку, а не приводим данные к ожидаемому типу. См.
+[Narrowing](https://www.typescriptlang.org/docs/handbook/2/narrowing.html).
 
 </td></tr></table>
 
@@ -3403,19 +3475,32 @@ T & Constraint создает новый intersection type, который тр�
 
 **Полный ответ**
 
-`T extends Constraint` ограничивает допустимые типы для generic и разрешает обращаться к полям constraint внутри
-функции. `T & Constraint` создает новый intersection type, который требует свойства обеих частей у итогового значения.
+Constraint ограничивает возможные подстановки generic-параметра; intersection составляет тип, в котором должны
+выполняться оба контракта.
 
 ```ts
-function byId<T extends {readonly id: string}>(
-    items: ReadonlyArray<T>,
-): ReadonlyMap<string, T> {
+interface Identified {
+    readonly id: string;
+}
+
+function byId<T extends Identified>(items: readonly T[]): ReadonlyMap<string, T> {
     return new Map(items.map((item) => [item.id, item]));
 }
+
+type WithSelection<T> = T & {selected: boolean};
+
+const rows = [{id: '1', name: 'Ada'}];
+const name: string | undefined = byId(rows).get('1')?.name;
+const row: WithSelection<(typeof rows)[number]> = {id: '1', name: 'Ada', selected: true};
 ```
 
-Constraint говорит: "принимаю любой тип, но у него должен быть `id`". Intersection чаще используют, когда нужно описать
-комбинированную форму данных. На интервью важно не заменять constraint на широкое assertion.
+`T extends Identified` дает право читать `item.id`, но сохраняет дополнительные поля конкретного `T`. Если написать
+`byId(items: readonly Identified[]): ReadonlyMap<string, Identified>`, вызывающий код потеряет знание о `name`.
+`WithSelection<T>` описывает уже расширенную форму: объект обязан содержать все поля `T` и `selected`. Сам intersection
+не добавляет поле в рантайме, поэтому здесь оно задано явно.
+
+Не стоит использовать `as T & Identified`, чтобы обойти ограничение: отсутствующий `id` от этого не появится. См.
+[Generic Constraints](https://www.typescriptlang.org/docs/handbook/2/generics.html#generic-constraints).
 
 </td></tr></table>
 
@@ -3431,21 +3516,42 @@ Constraint говорит: "принимаю любой тип, но у него
 
 **Полный ответ**
 
-Для stub обычно достаточно `Pick` или `satisfies`, чтобы описать только используемую часть зависимости.
+Тип тестовой зависимости должен соответствовать контракту, который реально использует тестируемый код. Если потребитель
+читает пользователя, ему не обязательно зависеть от всего API с сохранением и удалением.
 
 ```ts
+interface User {
+    id: string;
+    name: string;
+}
+
 interface UserApi {
     loadUser(id: string): Promise<User>;
     saveUser(user: User): Promise<void>;
 }
 
+type UserReader = Pick<UserApi, 'loadUser'>;
+
+async function getDisplayName(api: UserReader, id: string): Promise<string> {
+    const user = await api.loadUser(id);
+
+    return user.name;
+}
+
 const userApiStub = {
-    loadUser: async () => ({id: '1', name: 'Ada'}),
-} satisfies Pick<UserApi, 'loadUser'>;
+    loadUser: async (id: string) => ({id, name: 'Ada'}),
+} satisfies UserReader;
+
+const result = await getDisplayName(userApiStub, '1');
 ```
 
-Так тест не зависит от лишних методов и не теряет типовую проверку. Если mock framework возвращает широкие типы, лучше
-изолировать unsafe interop в маленьком helper и не распространять `any` по тестам.
+Если заменить `name` в stub на число, TypeScript остановит сборку теста. Проверка через `satisfies` сохраняет реальные
+методы объекта; `Partial<UserApi>` сделал бы все методы необязательными, и потребителю пришлось бы обрабатывать
+отсутствие `loadUser`. Не приводите частичный stub к полному `UserApi` через `as`: тогда вызов непредусмотренного метода
+упадет только в рантайме.
+
+Отдельно проверяйте ошибки: stub с отклоненным Promise должен проверить обработку настоящего сбоя, а не только успешный
+ответ. Тип проверяет форму double, но не его поведение.
 
 </td></tr></table>
 
@@ -3490,25 +3596,40 @@ Generic существует только на этапе компиляции �
 
 **Полный ответ**
 
-Generic существует только на этапе компиляции и стирается в JavaScript. Если данные приходят из API, `T` не проверяет
-форму ответа в runtime.
+Generic-параметр не является runtime-описанием типа. В скомпилированном JavaScript невозможно проверить произвольный `T`
+сам по себе. Поэтому generic HTTP helper должен получать проверку извне.
 
 ```ts
-async function loadJson<T>(url: string): Promise<T> {
+async function loadJson<T>(url: string, parse: (value: unknown) => T): Promise<T> {
     const response = await fetch(url);
 
-    return response.json() as Promise<T>;
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+
+    const raw: unknown = await response.json();
+
+    return parse(raw);
 }
+
+function parseCount(value: unknown): number {
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 0) {
+        throw new Error('Invalid count');
+    }
+
+    return value;
+}
+
+const count: number = await loadJson('data:application/json,42', parseCount);
 ```
 
-Такой helper удобен, но он доверяет внешним данным. Для важных контрактов нужна runtime validation: schema, hand-written
-guard или adapter на границе API. Хороший ответ разделяет compile-time типы и проверку данных, которые пришли извне.
+Здесь возвращаемый тип выводится из конкретной функции `parse`, но безопасность обеспечивает ее реализация. JSON `"42"`
+синтаксически допустим, однако `parseCount` отклоняет строку. Неверный JSON отклонит уже `response.json()`, а
+HTTP-ошибку обработаем до чтения тела. Пример использует data URL вместо внешнего сервера; в приложении это адрес API.
 
-**Follow-up вопросы:**
-
-- Что происходит с generic после компиляции?
-- Когда достаточно generic, а когда нужна schema validation?
-- Почему `as T` может создать ложное чувство безопасности?
+Если helper возвращает `response.json() as Promise<T>`, он только утверждает тип; даже `loadJson<User>(url)` не
+проверяет поле `name`. На практике можно передавать схему, ручной парсер или адаптер, который проверяет ответ и создает
+доменную модель. Проверку формата и бизнес-ограничений нельзя заменить generic-параметром.
 
 </td></tr></table>
 
