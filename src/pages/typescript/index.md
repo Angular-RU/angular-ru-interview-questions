@@ -2889,11 +2889,12 @@ Quicksort выбирает pivot и делит данные на элемент�
 
 Все три алгоритма обычно работают со сравниваемыми элементами, но дают разные гарантии.
 
-| Алгоритм | Механизм | Среднее время | Худший случай | Дополнительная память | Стабильность обычной реализации | | ---
-| --- | --- | --- | --- | --- | --- | | Quicksort | Разбиение вокруг опорного элемента | O(n log n) | O(n²) | O(log n) в
-среднем для рекурсивного стека | Нет | | Mergesort | Слияние отсортированных половин | O(n log n) | O(n log n) | O(n)
-для массива | Да, если при равенстве выбирать левый элемент первым | | Heapsort | Перестроение двоичной кучи | O(n log
-n) | O(n log n) | O(1) для итеративной реализации на месте | Нет |
+- Quicksort: разбиение вокруг опорного элемента. Среднее время O(n log n), худшее O(n²). Стек рекурсии обычно занимает
+  O(log n), обычная реализация нестабильна.
+- Mergesort: слияние отсортированных половин. Время O(n log n) в среднем и худшем случае, дополнительная память O(n) для
+  массива. Стабильность сохраняется, если при равенстве брать левый элемент первым.
+- Heapsort: перестроение двоичной кучи. Время O(n log n) в среднем и худшем случае, O(1) дополнительной памяти для
+  итеративной реализации на месте. Сортировка нестабильна.
 
 Quicksort деградирует, когда на каждом шаге разбиение оставляет почти все элементы в одной части. Например, выбор
 первого элемента в уже отсортированном массиве без специальной обработки даст n−1, n−2 и так далее сравнений порядка
@@ -3195,54 +3196,80 @@ position чаще нужен throttle или `requestAnimationFrame`.
 
 **Полный ответ**
 
-**Что проверяет:** `Map`, порядок доступа, сложность `O(1)`.
+LRU (least recently used) удаляет запись, к которой обращались раньше остальных. Map сохраняет порядок вставки, поэтому
+при чтении существующего ключа удаляем его и вставляем в конец. Обновление значения также считается обращением.
 
-В JavaScript `Map` хранит порядок вставки, поэтому простую LRU cache можно реализовать через удаление и повторную
-вставку ключа при чтении.
+![Порядок обращений и удаление самой старой записи в LRU](assets/lru-access-order.png)
 
 ```ts
-class LruCache<TKey, TValue> {
-    private readonly values = new Map<TKey, TValue>();
+class LruCache<K, V> {
+    private readonly values = new Map<K, {value: V}>();
 
-    constructor(private readonly capacity: number) {}
-
-    get(key: TKey): TValue | undefined {
-        if (!this.values.has(key)) {
-            return undefined;
+    constructor(private readonly capacity: number) {
+        if (!Number.isSafeInteger(capacity) || capacity < 0) {
+            throw new RangeError('Expected a nonnegative integer capacity');
         }
+    }
 
-        const value = this.values.get(key);
+    get(key: K): V | undefined {
+        const entry = this.values.get(key);
 
-        if (value === undefined) {
+        if (!entry) {
             return undefined;
         }
 
         this.values.delete(key);
-        this.values.set(key, value);
+        this.values.set(key, entry);
 
-        return value;
+        return entry.value;
     }
 
-    set(key: TKey, value: TValue): void {
-        if (this.values.has(key)) {
-            this.values.delete(key);
-        }
+    has(key: K): boolean {
+        return this.values.has(key);
+    }
 
-        this.values.set(key, value);
+    set(key: K, value: V): void {
+        this.values.delete(key);
+        this.values.set(key, {value});
 
         if (this.values.size > this.capacity) {
-            const oldestKey = this.values.keys().next().value;
+            const oldest = this.values.keys().next();
 
-            if (oldestKey !== undefined) {
-                this.values.delete(oldestKey);
+            if (!oldest.done) {
+                this.values.delete(oldest.value);
             }
         }
     }
 }
+
+const cache = new LruCache<string | undefined, number | undefined>(2);
+
+cache.set(undefined, undefined);
+cache.set('old', 1);
+cache.get(undefined);
+cache.set('new', 2);
+console.assert(cache.has(undefined) && !cache.has('old'));
+cache.set('last', 3);
+console.assert(!cache.has(undefined) && cache.has('new'));
+
+const empty = new LruCache<string, number>(0);
+
+empty.set('a', 1);
+console.assert(!empty.has('a'));
 ```
 
-На интервью стоит обсудить, почему `undefined` как значение усложняет `get`, как обработать `capacity <= 0`, и когда
-нужен doubly linked list вместо reliance on `Map` order.
+Обертка `{value}` позволяет отличить отсутствующую запись от записи со значением `undefined`, а `has` дает эту проверку
+вызывающему коду. У итератора проверяем `done`, а не значение ключа: сам ключ тоже может быть `undefined`. Для нулевой
+емкости каждая запись сразу удаляется. При повторном set лимит размера не растет.
+
+Для хеш-таблицы операции обычно занимают O(1) в среднем, память O(capacity); стандарт ECMAScript гарантирует только
+сублинейный средний доступ для Map, а не конкретную реализацию. Если нужна независимая структура порядка доступа,
+классический LRU использует хеш-таблицу и двусвязный список.
+
+LRU подходит для ограниченного локального кеша деталей карточек. Он не гарантирует свежесть данных: нужны время жизни
+записи или явное удаление после обновления на сервере. `has` в примере проверяет наличие, но не меняет порядок доступа.
+
+[ECMAScript: Map](https://tc39.es/ecma262/2026/multipage/keyed-collections.html#sec-map-objects).
 
 </td></tr></table>
 
