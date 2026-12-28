@@ -473,23 +473,27 @@ console.assert(amount === 160);
 
 **Полный ответ**
 
-- **Инкапсуляция** — объект скрывает внутреннее состояние и предоставляет контролируемый API.
-- **Абстракция** — наружу выносится существенное поведение, детали реализации скрываются.
-- **Наследование** — новый тип переиспользует и расширяет поведение базового типа.
-- **Полиморфизм** — разные реализации используются через общий контракт.
+- **Инкапсуляция**: состояние и детали реализации скрыты, изменение происходит через контракт объекта.
+- **Абстракция**: потребитель знает, что объект умеет делать, а не как он это делает.
+- **Наследование**: подкласс расширяет базовое поведение, сохраняя его контракт.
+- **Полиморфизм**: один потребитель работает с разными реализациями общего контракта.
 
-ООП не требует применять наследование везде. В Angular чаще полезны композиция компонентов и сервисов, DI и небольшие
-интерфейсы.
-
-Пример сочетает четыре принципа:
+Пример: уведомление можно передать в разные каналы. Сетевой транспорт заменим тестовой функцией, чтобы пример работал
+без сервера и не отправлял реальные сообщения.
 
 ```ts
+type Channel = 'email' | 'push';
+type Deliver = (channel: Channel, message: string) => void;
+
 interface NotificationChannel {
     send(message: string): void;
 }
 
 abstract class BaseNotificationChannel implements NotificationChannel {
-    constructor(private readonly prefix: string) {}
+    constructor(
+        private readonly prefix: string,
+        protected readonly deliver: Deliver,
+    ) {}
 
     protected format(message: string): string {
         return `${this.prefix}: ${message}`;
@@ -500,28 +504,37 @@ abstract class BaseNotificationChannel implements NotificationChannel {
 
 class EmailChannel extends BaseNotificationChannel {
     send(message: string): void {
-        sendEmail(this.format(message));
+        this.deliver('email', this.format(message));
     }
 }
 
 class PushChannel extends BaseNotificationChannel {
     send(message: string): void {
-        sendPush(this.format(message));
+        this.deliver('push', this.format(message));
     }
 }
 
 function notify(channel: NotificationChannel, message: string): void {
     channel.send(message);
 }
+
+const delivered: string[] = [];
+const record: Deliver = (channel, message) => delivered.push(`${channel} ${message}`);
+
+notify(new EmailChannel('Заказ', record), 'Готов');
+notify(new PushChannel('Заказ', record), 'Готов');
+console.assert(delivered.join('|') === 'email Заказ: Готов|push Заказ: Готов');
 ```
 
-- `private prefix` демонстрирует инкапсуляцию.
-- `NotificationChannel` и `BaseNotificationChannel` задают абстракцию.
-- `EmailChannel` и `PushChannel` используют наследование.
-- `notify()` работает полиморфно с любой реализацией контракта.
+`prefix` скрыт внутри класса (в TypeScript `private` ограничивает доступ на уровне типов; для runtime-приватности есть
+`#`). `NotificationChannel` описывает абстракцию, базовый класс переиспользует форматирование, а `notify` вызывает любую
+реализацию через единый контракт. Полиморфизм не требует общего базового класса, как видно по интерфейсу.
 
-Отдельно часто спрашивают SOLID: пять принципов проектирования, которые помогают уменьшать связанность и делать код
-расширяемым и тестируемым.
+Наследование удобно, если общий контракт стабилен. Если отличия сводятся к передаче функции, композиция может быть
+проще. В Angular часто достаточно интерфейса и `InjectionToken` для смены реализации, а поведение UI разделяют
+компонентами и директивами.
+
+[TypeScript: Classes](https://www.typescriptlang.org/docs/handbook/2/classes.html).
 
 </td></tr></table>
 
@@ -578,30 +591,42 @@ fallback.
 
 **Полный ответ**
 
-Повтор инициирует конкретный участник, например HTTP-сервис, а не сервер. На схеме важно показать момент таймаута:
-клиент перестал ждать, но сервер мог продолжить обработку. Поэтому таймаут нельзя рисовать как обязательный ответ
-backend. Условный сценарий исчерпания попыток для чтения выглядит так:
+Повтор инициирует конкретный участник, например HTTP-сервис, а не обязательно сервер. Таймаут означает, что клиент
+перестал ждать, но сервер мог продолжить обработку. Поэтому его нельзя рисовать как обязательный ответ backend.
+
+Пример: три попытки чтения, последняя заканчивается таймаутом. Задержка нужна только между попытками.
 
 ```mermaid
 sequenceDiagram
-  Component->>Service: load()
-  loop Up to 3 attempts while no result
-    Service->>Backend: GET /items
-    Note over Service: No response before deadline
-    Service->>Service: Wait before next attempt
-  end
-  alt Valid cached data exists
-    Service-->>Component: stale data + warning
-  else No usable cache
-    Service-->>Component: load error
-  end
+    participant UI as Компонент
+    participant S as HTTP-сервис
+    participant API as Сервер
+    UI->>S: Загрузить данные
+    loop До трех попыток
+        S->>API: GET /items
+        Note over S: Истек срок ожидания
+        opt Остались попытки
+            S->>S: Подождать перед повтором
+        end
+    end
+    alt Допустимая запись в кеше
+        S-->>UI: Данные из кеша и предупреждение
+    else Кеша нет
+        S-->>UI: Ошибка загрузки
+    end
 ```
 
-Здесь показан путь, где все попытки завершились таймаутом. При успехе цикл прекращается и возвращается свежий результат.
-На практике ограничивают число попыток и общий срок, используют задержку с разбросом и прекращают работу при отмене.
-Повтор записи после таймаута опасен: результат первого вызова может быть неизвестен. Для автоматического retry нужна
-идемпотентность или отдельная гарантия, что предыдущая операция не была применена (см.
-[RFC 9110, Idempotent Methods](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2)).
+Здесь показан путь исчерпания попыток; при успехе цикл завершается сразу и возвращает свежий ответ. При отмене
+пользователем не надо инициировать новые запросы или переходить к fallback автоматически. Ограничивайте число попыток и
+общий срок, используйте задержку с разбросом. Уточните политику кеша: только запись, подходящая текущему пользователю и
+параметрам, может быть запасным результатом; помечайте устаревшие данные.
+
+Из схемы следует набор тестов: успех первого запроса без лишней задержки, три таймаута с двумя паузами, отмена во время
+паузы, ошибка при отсутствии кеша. Повтор записи после таймаута опасен: результат предыдущего вызова может быть
+неизвестен. Для автоматического retry нужна идемпотентность или гарантия, что предыдущая операция не была применена.
+
+[RFC 9110: идемпотентные методы](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.2.2),
+[Mermaid: sequence diagram](https://mermaid.js.org/syntax/sequenceDiagram.html).
 
 </td></tr></table>
 
@@ -1091,21 +1116,58 @@ machine или специализированной нотации.
 
 **Полный ответ**
 
-```mermaid
-flowchart TD
-  A[Start] --> B{User authorized?}
-  B -->|no| C[Show reason: login required]
-  B -->|yes| D{Product in stock?}
-  D -->|no| E[Show reason: out of stock]
-  D -->|yes| F{User not blocked?}
-  F -->|no| G[Show reason: user blocked]
-  F -->|yes| H{Delivery available?}
-  H -->|no| I[Show reason: delivery unavailable]
-  H -->|yes| J[Show enabled Buy button]
+Сначала определяем проверяемые условия и приоритет причин отказа. В этом примере нужно войти в аккаунт, иметь право
+покупки, выбрать доступный товар и адрес доставки. Данные могут еще загружаться: это отдельное состояние, а не
+отсутствие товара. Уже известный запрет важнее ожидания остальных данных.
+
+![Блок-схема состояния кнопки покупки с причинами недоступности](assets/buy-button-decision.png)
+
+Каждая ветка возвращает состояние с причиной; компонент использует его и для кнопки, и для пояснения пользователю.
+
+```ts
+type Session = 'anonymous' | 'blocked' | 'active';
+type Availability = 'unknown' | 'available' | 'unavailable';
+type DisabledReason = 'login' | 'blocked' | 'stock' | 'delivery' | 'loading';
+type BuyState = {enabled: true} | {enabled: false; reason: DisabledReason};
+
+function buyState(
+    session: Session,
+    stock: Availability,
+    delivery: Availability,
+): BuyState {
+    if (session === 'anonymous') {
+        return {enabled: false, reason: 'login'};
+    }
+
+    if (session === 'blocked') {
+        return {enabled: false, reason: 'blocked'};
+    }
+
+    if (stock === 'unavailable') {
+        return {enabled: false, reason: 'stock'};
+    }
+
+    if (delivery === 'unavailable') {
+        return {enabled: false, reason: 'delivery'};
+    }
+
+    if (stock === 'unknown' || delivery === 'unknown') {
+        return {enabled: false, reason: 'loading'};
+    }
+
+    return {enabled: true};
+}
 ```
 
-Хороший ответ показывает не только итог `enabled`, но и причину, которую нужно отобразить пользователю при каждом
-неуспешном условии.
+Например, заблокированный пользователь и одновременно недоступный товар должны получить причину `blocked`, а при
+неизвестной доставке и известном отсутствии товара — `stock`. Проверяйте все 3 × 3 × 3 сочетания, а не только успешную
+ветку. В DOM `disabled` запрещает нажатие, а текст причины должен оставаться доступен независимо от наведения мыши.
+
+Даже доступная кнопка не гарантирует покупку: остаток, права и доставка могут измениться между отображением и запросом.
+Сервер повторно проверяет условия перед оформлением, а UI обрабатывает отказ и обновляет состояние. Блок-схема описывает
+решение интерфейса, не механизм оплаты и не серверную авторизацию.
+
+[HTML: disabled controls](https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#enabling-and-disabling-form-controls:-the-disabled-attribute).
 
 </td></tr></table>
 
@@ -2374,15 +2436,41 @@ has.
 
 **Полный ответ**
 
-| Структура | Когда использовать                                                      | Важный компромисс                   |
-| --------- | ----------------------------------------------------------------------- | ----------------------------------- |
-| `Array`   | Упорядоченный список, rendering через `@for`, последовательный обход    | Поиск по значению обычно `O(n)`     |
-| `Object`  | Простая JSON-like запись со строковыми ключами                          | Не подходит для произвольных ключей |
-| `Map`     | Индекс по id, кеш по объекту или составному ключу, частые lookup/delete | Больше overhead, чем у plain object |
-| `Set`     | Уникальные значения, проверка принадлежности, дедупликация              | Хранит только значения, без payload |
+Структуру данных подбирают по операции. Если нужен порядок строк и индекс, подойдет `Array`; запись с известными полями
+удобно моделировать объектом; `Map` хранит соответствие произвольного ключа значению; `Set` хранит уникальные значения и
+отвечает на вопрос о принадлежности.
 
-Для UI-состояния структура должна выражать сценарий. Если список нужен для отображения, часто оставляют `Array`. Если
-нужны частые проверки выбранности, рядом хранят `Set` id. Если нужно быстро получить сущность по id, добавляют `Map`.
+Важные различия: ключи свойств объекта — строки или символы, а число при доступе преобразуется в строку. У Map число и
+строка различаются. Map и Set сравнивают объекты по идентичности ссылки, а не по содержимому; для составного ключа
+используйте стабильный идентификатор или вложенные Map, а не новый объект на каждом поиске.
+
+```ts
+const byId = new Map<number | string, string>([
+    [42, 'Число'],
+    ['42', 'Строка'],
+]);
+const key = {id: 42};
+const byReference = new Map([[key, 'Запись']]);
+const selected = new Set([42, 42, 7]);
+
+console.assert(byId.size === 2);
+console.assert(byReference.get(key) === 'Запись');
+console.assert(byReference.get({id: 42}) === undefined);
+console.assert(selected.size === 2 && selected.has(7));
+
+const dict = {id: 42};
+console.assert(!Object.hasOwn(dict, 'toString'));
+```
+
+Типичный UI использует массив для отображения, Set выбранных ID и Map индекса сущностей. Хранить один и тот же объект в
+нескольких структурах нужно согласованно: при изменении сущности обновите индекс. `Map`/`Set` не сериализуют записи
+обычным JSON.stringify, поэтому перед отправкой на сервер явно формируйте массив или DTO.
+
+В обычных хеш-структурах поиск часто дешевле линейного, но ECMAScript гарантирует для Map/Set лишь сублинейное среднее
+время доступа. Размер и производительность зависят от движка и данных. Для маленького списка одноразовый линейный поиск
+может быть проще и быстрее, чем создание индекса.
+
+[ECMAScript: Map и Set](https://tc39.es/ecma262/2026/multipage/keyed-collections.html).
 
 </td></tr></table>
 
@@ -3508,198 +3596,84 @@ console.assert(render({status: 'error', error: 'Offline'}) === 'Offline');
 
 **Полный ответ**
 
-Декоратор — способ добавления метаданных к объявлению класса. Это специальный вид объявления, который может быть
-присоединен к объявлению класса, методу, методу доступа, свойству или параметру.
+В TypeScript существуют два несовместимых режима декораторов. Оба используют синтаксис `@`, но имеют разные сигнатуры,
+поддерживаемые элементы и результат компиляции. Сначала уточните, включен ли `experimentalDecorators`.
 
-Декораторы используют форму @expression, где expression - функция, которая будет вызываться во время выполнения с
-информацией о декорированном объявлении.
+![Два режима декораторов TypeScript: сигнатуры и поддержка параметров](assets/decorator-modes.png)
 
-И, чтобы написать собственный декоратор, нам нужно сделать его factory и определить тип:
+- Современный режим (TypeScript 5.0+ без `experimentalDecorators`) поддерживает декораторы класса, метода, поля,
+  getter/setter и auto-accessor. Декоратор получает значение элемента (для поля — `undefined`) и объект контекста; может
+  вернуть замену или инициализатор в зависимости от вида элемента. Параметры не декорируются.
+- Legacy-режим (`experimentalDecorators: true`) передает target, имя и в зависимости от вида элемента дескриптор или
+  индекс параметра. Декоратор поля не получает дескриптор. `emitDecoratorMetadata` относится к legacy-режиму; в
+  современном режиме эта опция несовместима.
 
-- ClassDecorator
-- PropertyDecorator
-- MethodDecorator
-- ParameterDecorator
-
-**Декоратор класса**
-
-Вызывается перед объявлением класса, применяется к конструктору класса и может использоваться для наблюдения, изменения
-или замены определения класса. Expression декоратора класса будет вызываться как функция во время выполнения, при этом
-конструктор декорированного класса является единственным аргументом. Если класс декоратора возвращает значение, он
-заменит объявление класса вернувшимся значением.
+Пример современного декоратора метода: возвращаем обертку, сохраняя типы `this`, аргументов и результата. Записываем
+только имя метода, не содержимое аргументов.
 
 ```ts
-export function logClass(target: Function) {
-    // Сохранение ссылки на оригинальный конструктор
-    const original = target;
+const calls: string[] = [];
 
-    // Функция генерирует экземпляры класса
-    function construct(constructor, args) {
-        const c: any = function () {
-            return constructor.apply(this, args);
-        };
-        c.prototype = constructor.prototype;
-        return new c();
-    }
+function trace<This, Args extends unknown[], Result>(
+    method: (this: This, ...args: Args) => Result,
+    context: ClassMethodDecoratorContext<This, (this: This, ...args: Args) => Result>,
+) {
+    return function (this: This, ...args: Args): Result {
+        calls.push(String(context.name));
 
-    // Определение поведения нового конструктора
-    const f: any = function (...args) {
-        console.log(`New: ${original['name']} is created`);
-        //New: Employee создан
-        return construct(original, args);
+        return method.apply(this, args);
     };
-
-    // Копирование прототипа, чтобы оператор intanceof работал
-    f.prototype = original.prototype;
-
-    // Возвращает новый конструктор, переписывающий оригинальный
-    return f;
 }
 
-@logClass
-class Employee {}
+class Basket {
+    constructor(private readonly price: number) {}
 
-let emp = new Employee();
-console.log('emp instanceof Employee');
-//emp instanceof Employee
-console.log(emp instanceof Employee);
-//true
+    @trace
+    amount(count: number): number {
+        return this.price * count;
+    }
+}
+
+console.assert(new Basket(5).amount(3) === 15);
+console.assert(calls.join() === 'amount');
 ```
 
-**Декоратор свойства**
-
-Объявляется непосредственно перед объявлением метода. Будет вызываться как функция во время выполнения со следующими
-двумя аргументами:
-
-- target - прототип текущего объекта, т.е. если Employee является объектом, Employee.prototype
-- propertyKey - название свойства
+Пример legacy-декоратора параметра (скомпилируйте отдельно с `experimentalDecorators: true`). Он получает индекс
+параметра при определении класса, но сам по себе не проверяет аргумент во время вызова:
 
 ```ts
-function logParameter(target: Object, propertyName: string) {
-    // Значение свойства
-    let _val = this[propertyName];
+const positions: number[] = [];
 
-    // Геттер свойства
-    const getter = () => {
-        console.log(`Get: ${propertyName} => ${_val}`);
-        return _val;
-    };
+function markParameter(
+    _target: object,
+    _key: string | symbol | undefined,
+    index: number,
+): void {
+    positions.push(index);
+}
 
-    // Сеттер свойства
-    const setter = (newVal) => {
-        console.log(`Set: ${propertyName} => ${newVal}`);
-        _val = newVal;
-    };
-
-    // Удаление свойства
-    if (delete this[propertyName]) {
-        // Создает новое свойство с геттером и сеттером
-        Object.defineProperty(target, propertyName, {
-            get: getter,
-            set: setter,
-            enumerable: true,
-            configurable: true,
-        });
+class Service {
+    save(@markParameter value: string): string {
+        return value;
     }
 }
 
-class Employee {
-    @logParameter
-    name: string;
-}
-
-const emp = new Employee();
-emp.name = 'Mohan Ram';
-console.log(emp.name);
-
-// Set: name => Mohan Ram
-// Get: name => Mohan Ram
-// Mohan Ram
+console.assert(positions.join() === '0');
+console.assert(new Service().save('draft') === 'draft');
 ```
 
-**Декоратор метода**
+Фабрика декоратора нужна, если при объявлении передаем настройки (`@traceWithLabel('save')`); обычная функция декоратора
+не требует фабрики. В legacy-режиме перехват поля через setter на прототипе может не работать, когда поле создается как
+собственное свойство экземпляра (`useDefineForClassFields`). Современный декоратор поля может вернуть инициализатор; для
+перехвата чтения и записи используйте подходящую семантику accessor.
 
-Объявляется непосредственно перед объявлением метода. Будет вызываться как функция во время выполнения со следующими
-двумя аргументами:
+В Angular декораторы `@Component`, `@Directive`, `@Injectable` передают компилятору сведения для генерации кода. Не
+меняйте режим декораторов существующего приложения только по синтаксису: сверяйте настройки `tsconfig` и совместимость
+используемой версии Angular и библиотек. Декоратор не означает автоматическую проверку DTO или инъекцию зависимости из
+интерфейса TypeScript; интерфейс исчезает при компиляции.
 
-- target - прототип текущего объекта, т.е. если Employee является объектом, Employee.prototype
-- propertyName - название свойства
-- descriptor - дескриптор свойства метода т.е. - Object.getOwnPropertyDescriptor (Employee.prototype, propertyName)
-
-  ```ts
-  export function logMethod(
-      target: Object,
-      propertyName: string,
-      propertyDescriptor: PropertyDescriptor,
-  ): PropertyDescriptor {
-      const method = propertyDescriptor.value;
-
-      propertyDescriptor.value = function (...args: any[]) {
-          // Конвертация списка аргументов greet в строку
-          const params = args.map((a) => JSON.stringify(a)).join();
-
-          // Вызов greet() и получение вернувшегося значения
-          const result = method.apply(this, args);
-
-          // Конвертация результата в строку
-          const r = JSON.stringify(result);
-
-          // Отображение в консоли деталей вызова
-          console.log(`Call: ${propertyName}(${params}) => ${r}`);
-
-          // Возвращение результата вызова
-          return result;
-      };
-      return propertyDescriptor;
-  }
-
-  class Employee {
-      constructor(
-          private firstName: string,
-          private lastName: string,
-      ) {}
-
-      @logMethod
-      greet(message: string): string {
-          return `${this.firstName} ${this.lastName} says: ${message}`;
-      }
-  }
-
-  const emp = new Employee('Mohan Ram', 'Ratnakumar');
-  emp.greet('hello');
-  //Call: greet("hello") => "Mohan Ram Ratnakumar says: hello"
-  ```
-
-**Декоратор параметра**
-
-Объявляется непосредственно перед объявлением метода. Будет вызываться как функция во время выполнения со следующими
-двумя аргументами:
-
-- target - прототип текущего объекта, т.е. если Employee является объектом, Employee.prototype
-- propertyKey - название свойства
-- index - индекс параметра в массиве аргументов
-
-```ts
-function logParameter(target: Object, propertyName: string, index: number) {
-    // Генерация метаданных для соответствующего метода
-    // для сохранения позиции декорированных параметров
-    const metadataKey = `log_${propertyName}_parameters`;
-
-    if (Array.isArray(target[metadataKey])) {
-        target[metadataKey].push(index);
-    } else {
-        target[metadataKey] = [index];
-    }
-}
-
-class Employee {
-    greet(@logParameter message: string): void {
-        console.log(`hello ${message}`);
-    }
-}
-const emp = new Employee();
-emp.greet('world');
-```
+[TypeScript 5.0: Decorators](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-0.html#decorators),
+[Legacy decorators](https://www.typescriptlang.org/docs/handbook/decorators.html).
 
 </td></tr></table>
 
