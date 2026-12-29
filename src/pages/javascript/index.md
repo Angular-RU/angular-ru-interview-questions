@@ -473,71 +473,46 @@ Web Worker позволяет выполнить разбор и тяжелое 
 
 **Полный ответ**
 
-Область видимости в JavaScript — это правило, которое определяет, где переменная, функция или класс доступны в коде.
+Область видимости определяется местом объявления имени, а не местом вызова функции. Поиск идентификатора идет из
+текущего лексического окружения к внешним; ближайшее объявление скрывает одноименное внешнее.
 
 ```js
-function test() {
-    const name = 'Max';
+const label = 'внешнее';
 
-    console.log(name); // доступна
+function read() {
+    return label;
 }
 
-console.log(name); // ошибка: name не видна снаружи
-```
-
-Основные виды scope в JS
-
-1. Global scope
-
-Доступно везде в файле/программе:
-
-```js
-const appName = 'My App';
-
-function log() {
-    console.log(appName);
-}
-```
-
-2. Function scope
-
-var виден внутри всей функции:
-
-```js
-function test() {
-    var x = 1;
-
-    if (true) {
-        var y = 2;
-    }
-
-    console.log(y); // 2
-}
-```
-
-3. Block scope
-
-let и const видны только внутри блока {}:
-
-```js
-if (true) {
-    const x = 1;
-    let y = 2;
+function render() {
+    const label = 'внутреннее';
+    return read();
 }
 
-console.log(x); // ошибка
-console.log(y); // ошибка
+console.log(render()); // внешнее
 ```
 
-4. Module scope
+`var` объявляется в области функции (или классического скрипта), а `let` и `const` ограничены блоком. До выполнения
+объявления `let` или `const` обращение к этой привязке приводит к ReferenceError, даже если внешняя одноименная
+переменная существует. Это temporal dead zone.
 
-В ES-модулях переменные не попадают в global scope:
+В классическом браузерном скрипте глобальный `var` создает свойство глобального объекта, а глобальный `let` — отдельную
+лексическую привязку:
 
-```js
-const value = 123;
-
-export {value};
+```html
+<script>
+    var count = 1;
+    let limit = 2;
+    console.log(globalThis.count, globalThis.limit); // 1 undefined
+</script>
 ```
+
+В ES-модуле оба объявления остаются в области модуля. Поэтому при переносе классического скрипта в модуль нельзя
+рассчитывать на прежнее появление имен в `globalThis`. В приложениях зависимости лучше передавать через import/export
+или параметры функций, а не через случайные глобальные имена.
+
+![Поиск имени во внешней области объявления функции и в области вызывающего кода](assets/lexical-scope-lookup.png)
+
+См. [Environment Records](https://tc39.es/ecma262/2026/#sec-environment-records).
 
 </td></tr></table>
 
@@ -553,40 +528,45 @@ export {value};
 
 **Полный ответ**
 
-В JavaScript есть семь примитивных типов: `string`, `number`, `bigint`, `boolean`, `undefined`, `symbol` и `null`.
-
-Все остальные значения относятся к типу `object`: обычные объекты, массивы, функции, даты и коллекции. Примитивы
-неизменяемы и сравниваются по значению, а переменные с объектами хранят ссылки.
+ECMAScript различает семь примитивных типов и тип Object. Примитивное значение неизменно; у объектов есть идентичность.
+В частности, массив и функция относятся к Object, а не образуют отдельные языковые типы.
 
 ```js
-// Примитивные
+const values = ['hello', 42, 123n, true, undefined, null, Symbol('id'), {}, [], () => {}];
 
-string; // "hello"
-number; // 123, 3.14, NaN, Infinity
-bigint; // 123n
-boolean; // true / false
-undefined; // значение не задано
-null; // пустое значение
-symbol; // уникальный идентификатор
-
-// Ссылочный тип
-
-object; // {}, [], function, Date, Map, Set и т.д.
+console.log(values.map((value) => typeof value));
+// ['string', 'number', 'bigint', 'boolean', 'undefined',
+//  'object', 'symbol', 'object', 'object', 'function']
 ```
 
-Важно:
+`typeof` не является полным классификатором типов. Для null нужна отдельная проверка `value === null`, а для массивов —
+`Array.isArray(value)`. Последняя работает даже с массивами из другого окна браузера, где конструктор Array имеет другую
+идентичность.
 
 ```js
-typeof null; // "object" — старая странность JS
-typeof []; // "object"
-typeof function () {}; // "function"
+function classify(value) {
+    if (value === null) {
+        return 'null';
+    }
+
+    if (Array.isArray(value)) {
+        return 'array';
+    }
+
+    return typeof value;
+}
+
+console.log(classify(null), classify([]), classify({})); // null array object
 ```
 
-```js
-typeof Symbol('id'); // "symbol"
-```
+При разборе JSON-данных эти проверки помогают выбрать ветку обработки, но не заменяют валидацию структуры: объект может
+не содержать обязательных полей. Также не следует создавать обертки вроде `new Number(0)`: это объект, а не числовой
+примитив, поэтому в логическом контексте он истинный.
 
 ![img.png](assets/data-types.png)
+
+См. [ECMAScript Language Types](https://tc39.es/ecma262/2026/#sec-ecmascript-language-types) и
+[оператор typeof](https://tc39.es/ecma262/2026/#sec-typeof-operator).
 
 </td></tr></table>
 
@@ -602,56 +582,52 @@ call и apply делают одно и то же: вызывают функци�
 
 **Полный ответ**
 
-call и apply делают одно и то же: вызывают функцию с явно заданным this.
-
-call
-
-Аргументы передаются через запятую:
+`call` и `apply` сразу вызывают функцию и возвращают ее результат. `call` принимает отдельные аргументы, `apply` —
+массивоподобный объект (не обязательно массив и не обязательно iterable). `bind` создает новую функцию, фиксируя
+получателя и начальные аргументы.
 
 ```js
 function greet(city, age) {
-    console.log(`${this.name}, ${city}, ${age}`);
+    return `${this.name}, ${city}, ${age}`;
 }
 
 const user = {name: 'Max'};
+const bound = greet.bind(user, 'Moscow');
 
-greet.call(user, 'Moscow', 32);
-// Max, Moscow, 32
-
-// fn.call(thisArg, arg1, arg2, arg3);
+console.log(greet.call(user, 'Moscow', 32)); // Max, Moscow, 32
+console.log(greet.apply(user, {0: 'Moscow', 1: 32, length: 2})); // Max, Moscow, 32
+console.log(bound.call({name: 'Ada'}, 32)); // Max, Moscow, 32
 ```
+
+В последней строке повторный call не заменяет уже зафиксированный this. У стрелочной функции собственной привязки this
+нет, поэтому call/apply/bind не меняют ее this, хотя bind может частично применить аргументы.
+
+Практический случай — метод компонента передается как callback. Если создавать bound-функцию при каждой регистрации и
+удалении обработчика, ссылки будут отличаться:
 
 ```js
-function greet(city, age) {
-    console.log(`${this.name}, ${city}, ${age}`);
-}
+const target = new EventTarget();
+const counter = {
+    value: 0,
+    increment() {
+        this.value++;
+    },
+};
+const listener = counter.increment.bind(counter);
 
-const user = {name: 'Max'};
+target.addEventListener('tick', listener);
+target.dispatchEvent(new Event('tick'));
+target.removeEventListener('tick', listener);
+target.dispatchEvent(new Event('tick'));
 
-greet.apply(user, ['Moscow', 32]);
-// Max, Moscow, 32
+console.log(counter.value); // 1
 ```
 
-bind тоже работает с this, но не вызывает функцию сразу.
+Сохраняйте ссылку на bound callback, когда API удаляет обработчик по идентичности функции. Другой крайний случай — вызов
+bound-конструктора через `new`: начальные аргументы сохраняются, но зафиксированный this игнорируется, поскольку
+создается новый экземпляр.
 
-Он создает новую функцию, у которой this уже заранее привязан.
-
-```js
-function greet(city) {
-    console.log(`${this.name} from ${city}`);
-}
-
-const user = {name: 'Max'};
-```
-
-call — вызывает сразу. apply — вызывает сразу, но аргументы массивом. bind — НЕ вызывает сразу
-
-```js
-const boundGreet = greet.bind(user);
-
-boundGreet('Moscow');
-// Max from Moscow
-```
+См. [Function.prototype](https://tc39.es/ecma262/2026/#sec-properties-of-the-function-prototype-object).
 
 </td></tr></table>
 
@@ -668,26 +644,32 @@ boundGreet('Moscow');
 
 **Полный ответ**
 
-**Нативные объекты** — часть спецификации языка. Они доступны нам вне зависимости от того, на каком клиенте исполняется
-наш код. Примеры: Array, Date и Math. Полный список нативных объектов.
+В современной терминологии стоит разделять встроенные объекты, определенные ECMAScript, и объекты или функции, которые
+предоставляет среда выполнения. Array, Math, Promise, Map и JSON относятся к языку. DOM, файловая система и управление
+процессом определяются другими спецификациями или средой.
 
 ```js
-var users = Array(); // Array — нативный объект
+const capabilities = {
+    arrays: typeof Array === 'function',
+    dom: typeof globalThis.document?.createElement === 'function',
+    network: typeof globalThis.fetch === 'function',
+};
 ```
 
-Встроенные (Built-in): Array, Date, Math, String, Promise, Object. Пользовательские: Объекты, создаваемые вами через new
-Object(), литералы {} или классы. Контекстные: Объект globalThis (или window в браузере, global в Node.js), Math и JSON.
+Array доступен в браузере, Web Worker и Node.js. DOM-дерево доступно в обычном браузерном окне, но не в Web Worker и не
+в стандартном Node.js. Fetch, напротив, предоставляется и современным Node.js, поэтому наличие fetch не доказывает, что
+код работает в браузере. `globalThis` описан в ECMAScript, а набор его дополнительных свойств зависит от среды.
 
-**Хост-объекты (Host objects)**
+Это важно для Angular SSR или тестов: доступ к document на уровне модуля может аварийно завершить импорт на сервере.
+Проверяйте нужную возможность и отделяйте платформенную часть от переносимой логики; в Angular можно получать
+платформенные зависимости через DI. Наличия метода недостаточно, если выполнение требует разрешения или защищенного
+контекста браузера.
 
-Это объекты, предоставляемые средой выполнения (окружением), в которой запущен JavaScript (браузер, сервер Node.js и
-т.д.).
+Обычные объекты, созданные в коде литералом или через класс, не становятся встроенными объектами языка.
 
-Они не являются частью самого языка, зависят от платформы и могут различаться.
-
-В браузере: window, document, location, history, XMLHTTPRequest, fetch, элементы DOM, localStorage.
-
-В Node.js: Объекты для работы с файловой системой (fs), процессами (process), операционной системой (os).
+См. [ECMAScript: Overview](https://tc39.es/ecma262/2026/#sec-overview),
+[Node.js Globals](https://nodejs.org/api/globals.html#fetch) и
+[HTML: Web Workers](https://html.spec.whatwg.org/multipage/workers.html).
 
 </td></tr></table>
 
