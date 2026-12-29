@@ -8328,24 +8328,46 @@ console.log(duplicate([])); // []
 
 **Полный ответ**
 
-```js
-for (let value = 1; value <= 100; value += 1) {
+Для числа, кратного и трем, и пяти, подходят сразу два условия. Если первым проверить только делимость на три, ветка для
+числа 15 выведет `fizz` и проверка на пять уже не выполнится. Поэтому совместное условие должно идти первым.
+
+Выделите классификацию одного числа в чистую функцию, чтобы отдельно проверять результат и вывод:
+
+```ts
+function fizzBuzz(value: number): string {
     const isFizz = value % 3 === 0;
     const isBuzz = value % 5 === 0;
 
     if (isFizz && isBuzz) {
-        console.log('fizzbuzz');
-    } else if (isFizz) {
-        console.log('fizz');
-    } else if (isBuzz) {
-        console.log('buzz');
-    } else {
-        console.log(value);
+        return 'fizzbuzz';
     }
+
+    if (isFizz) {
+        return 'fizz';
+    }
+
+    if (isBuzz) {
+        return 'buzz';
+    }
+
+    return String(value);
+}
+
+for (let value = 1; value <= 100; value++) {
+    console.log(fizzBuzz(value));
 }
 ```
 
-Задача проверяет порядок условий, modulo и читаемую структуру ветвлений.
+![Четыре сочетания условий делимости](assets/fizzbuzz-divisibility.png)
+
+Проверьте четыре класса: 1 дает `'1'`, 3 — `'fizz'`, 5 — `'buzz'`, 15 — `'fizzbuzz'`. Последовательность должна
+содержать ровно 100 строк, начинаться с 1 и заканчиваться `'buzz'` для числа 100. Для диапазона положительных целых
+чисел совместное условие эквивалентно `value % 15 === 0`, поскольку 3 и 5 взаимно просты.
+
+Алгоритм делает O(n) шагов и использует O(1) дополнительной памяти, если сразу пишет каждую строку. Если вместо вывода
+собирать массив для последующего отображения, результат займет O(n) памяти.
+
+[Оператор остатка ECMAScript](https://tc39.es/ecma262/2026/#sec-numeric-types-number-remainder).
 
 </td></tr></table>
 
