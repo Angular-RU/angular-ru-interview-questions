@@ -3893,27 +3893,38 @@ Map полезен, когда ключи не только строки, ког
 
 **Полный ответ**
 
-`Map` полезен, когда ключи не только строки, когда важны частые `set/get/delete`, когда нужно сохранять порядок вставки
-или явно хранить коллекцию пар ключ-значение.
+Объект удобен для записи с известными полями и передачи JSON. Map подходит для изменяемой коллекции пар, где ключи могут
+быть объектами или числами, а не только строками и символами.
 
-Обычный объект удобен для JSON-like данных и фиксированной формы:
+```js
+const first = {id: 1};
+const second = {id: 1};
+const index = new Map([
+    [first, undefined],
+    [second, 'B'],
+]);
 
-```ts
-const user = {
-    id: '42',
-    name: 'Ann',
-};
+console.log(index.size, index.has(first), index.get(first)); // 2 true undefined
+console.log(index.has({id: 1})); // false
+console.log(Object.keys({2: 'B', 1: 'A'})); // ['1', '2']
+console.log([
+    ...new Map([
+        [2, 'B'],
+        [1, 'A'],
+    ]).keys(),
+]); // [2, 1]
 ```
 
-`Map` лучше подходит для индекса:
+Map сравнивает ключи по SameValueZero: NaN равен NaN, +0 и -0 считаются одним ключом, объекты сравниваются по
+идентичности. Метод has отличает отсутствующий ключ от записанного undefined. При обходе Map сохраняет порядок вставки,
+а у объекта целочисленные ключи перечисляются сначала в порядке возрастания.
 
-```ts
-const usersById = new Map(users.map((user) => [user.id, user]));
-const currentUser = usersById.get(currentUserId);
-```
+В отличие от обычного объекта, ключи Map не становятся свойствами прототипа. Для словаря со строковыми ключами также
+подходит объект без прототипа, созданный Object.create(null). Стандарт обещает для Map среднее время доступа меньше
+линейного, а не обязательно O(1). JSON.stringify не сериализует записи Map автоматически: при обмене данными явно
+преобразуйте коллекцию в массив пар или объект, если допустимо потерять типы ключей.
 
-В Angular-состоянии часто хранят и `ids: string[]` для порядка, и `entities: Map<string, User>` или plain object для
-быстрого доступа по id.
+См. [Map Objects](https://tc39.es/ecma262/2026/multipage/keyed-collections.html#sec-map-objects).
 
 </td></tr></table>
 
@@ -8574,34 +8585,53 @@ class EventEmitter {
 
 **Полный ответ**
 
-**Что проверяет:** работу с объектами, optional access, защиту от некорректного пути.
+Сначала уточним контракт: путь состоит из непустых частей, разделенных точкой. Читаем только собственные свойства
+обычных объектов и массивов, не вызываем getters. Отсутствующее свойство дает fallback, а существующее undefined
+сохраняется.
 
 ```js
 function getByPath(source, path, fallback) {
-    const parts = path.split('.');
+    if (typeof path !== 'string') {
+        return fallback;
+    }
+
     let current = source;
 
-    for (const part of parts) {
-        const canReadProperty =
-            current !== null &&
-            typeof current === 'object' &&
-            Object.hasOwn(current, part);
-
-        if (!canReadProperty) {
+    for (const part of path.split('.')) {
+        if (!part || current === null || typeof current !== 'object') {
             return fallback;
         }
 
-        current = current[part];
+        const descriptor = Object.getOwnPropertyDescriptor(current, part);
+
+        if (!descriptor || !Object.hasOwn(descriptor, 'value')) {
+            return fallback;
+        }
+
+        current = descriptor.value;
     }
 
     return current;
 }
 
-getByPath({user: {name: 'Ada'}}, 'user.name', ''); // 'Ada'
+const data = {users: [{name: 'Ada', age: undefined}]};
+console.log(getByPath(data, 'users.0.name', 'нет')); // Ada
+console.log(getByPath(data, 'users.0.age', 'нет')); // undefined
+console.log(getByPath(data, 'users.1.name', 'нет')); // нет
 ```
 
-В ответе важно не использовать небезопасный `eval`. Для записи по пути отдельно обсуждают prototype pollution и запрет
-ключей вроде `__proto__`, `constructor`, `prototype`.
+Object.hasOwn проверяет наличие собственного свойства, но следующее чтение через квадратные скобки может выполнить
+getter. Здесь вместо этого читаем поле value дескриптора. Ограничение относится к обычным объектам: Proxy способен
+выполнить код или выбросить исключение даже при запросе дескриптора. Не используйте эту функцию как песочницу для
+произвольного объекта.
+
+С этим форматом нельзя однозначно выразить ключ, содержащий точку; для таких ключей лучше принимать массив сегментов.
+Чтение не выполняет запись. Для обновления по пути нужен отдельный контракт и защита от prototype pollution.
+
+![Поиск собственного свойства без вызова getter](assets/own-data-property.png)
+
+См.
+[Object.getOwnPropertyDescriptor](https://tc39.es/ecma262/multipage/fundamental-objects.html#sec-object.getownpropertydescriptor).
 
 </td></tr></table>
 
