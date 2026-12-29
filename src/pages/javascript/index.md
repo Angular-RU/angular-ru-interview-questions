@@ -5695,27 +5695,47 @@ Lighthouse выполняет воспроизводимый лаборатор�
 
 **Полный ответ**
 
-Сначала воспроизводят сценарий роста памяти: навигация туда-обратно, открытие и закрытие modal, длинный список, polling.
-Затем сравнивают heap snapshots, смотрят retained objects и allocation timeline.
+Сначала зафиксируйте контрольный сценарий: после загрузки страницы открыть и закрыть диалог десять раз, дождаться
+завершения запросов и сборки мусора. Повторите тот же цикл и сравните снимки кучи. В Comparison ищите экземпляры, число
+которых растет пропорционально числу повторов. В Retainers проследите цепочку до долгоживущего владельца, а не только до
+удаленного DOM-узла.
 
-Частые причины:
-
-- забытые event listeners;
-- timers и subscriptions без cleanup;
-- closures, удерживающие большие объекты;
-- кеши без eviction;
-- `URL.createObjectURL()` без `URL.revokeObjectURL()`;
-- detached DOM nodes.
+Например, обработчик старого диалога продолжает получать события от общего объекта. Это можно проверить без ожидания GC:
 
 ```ts
-const controller = new AbortController();
-window.addEventListener('resize', onResize, {signal: controller.signal});
+const source = new EventTarget();
+let calls = 0;
 
-controller.abort();
+function mount(): () => void {
+    const controller = new AbortController();
+
+    source.addEventListener('change', () => calls++, {signal: controller.signal});
+
+    return () => controller.abort();
+}
+
+for (let i = 0; i < 10; i++) {
+    mount()();
+}
+
+source.dispatchEvent(new Event('change'));
+console.log(calls); // 0
 ```
 
-В Angular дополнительно проверяют RxJS subscriptions, long-lived services и effects. В React - cleanup в `useEffect` и
-устаревшие async callbacks.
+Если убрать вызов функции очистки после каждого открытия, событие вызовет десять старых обработчиков. Такой тест
+проверяет жизненный цикл, но не доказывает, сколько байтов освободила сборка мусора.
+
+![Сравнение повторных циклов открытия и закрытия](assets/memory-retention-cycles.png)
+
+В снимках кучи shallow size — размер самого объекта, retained size — оценка памяти, которая могла бы освободиться вместе
+с ним при исчезновении удерживающего пути. Небольшой обработчик может удерживать большой граф данных. Проверяйте также
+ресурсы вне JS-кучи: например, использованный blob URL нужно освобождать через `URL.revokeObjectURL()`, когда
+потребитель закончил с ним работать.
+
+В Angular проверяйте время жизни подписок и сервисов; в React — cleanup эффекта. Ограниченный кеш может расти до заранее
+известной границы, поэтому устойчивое плато отличается от неограниченного роста при одинаковом сценарии.
+
+[Диагностика памяти в Chrome DevTools](https://developer.chrome.com/docs/devtools/memory-problems).
 
 </td></tr></table>
 
