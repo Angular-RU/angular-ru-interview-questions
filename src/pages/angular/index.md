@@ -6690,8 +6690,28 @@ Browser отправляет OPTIONS перед некоторыми cross-origi
 
 **Полный ответ**
 
-Browser отправляет `OPTIONS` перед некоторыми cross-origin requests, чтобы проверить разрешенные method и headers.
-Server отвечает CORS headers. Preflight может кешироваться, но неправильная конфигурация блокирует основной запрос.
+Для cross-origin `PUT` с JSON и заголовком `Authorization` браузер сначала отправит на API запрос `OPTIONS`. Он передаст
+адрес страницы, будущий метод и имена нестандартных заголовков, но не их значения:
+
+```http
+OPTIONS /orders/42
+Origin: https://app.example.org
+Access-Control-Request-Method: PUT
+Access-Control-Request-Headers: authorization, content-type
+```
+
+Ответ API разрешает конкретный origin, метод и заголовки через `Access-Control-Allow-Origin`,
+`Access-Control-Allow-Methods` и `Access-Control-Allow-Headers`. Только после успешной проверки браузер отправляет
+`PUT`; `Access-Control-Max-Age` позволяет кешировать разрешение в отдельном кеше preflight. Проверка CORS нужна и на
+ответе самого `PUT`.
+
+Preflight не содержит cross-origin cookie или самого bearer-токена. Если сервер требует авторизацию для запроса
+`OPTIONS`, браузер может не дойти до основного запроса. Обратная ошибка — считать CORS авторизацией: API все равно
+обязан проверить право пользователя менять заказ. Некоторые простые запросы отправляются без preflight.
+
+![Последовательность предварительной проверки CORS](assets/cors-preflight-flow.png)
+
+[Fetch Standard](https://fetch.spec.whatwg.org/#cors-preflight-fetch).
 
 </td></tr></table>
 
@@ -6736,9 +6756,23 @@ header обычно настраивают на уровне web server или C
 
 **Полный ответ**
 
-`X-Frame-Options` запрещает или ограничивает встраивание страницы во frame, защищая от clickjacking. Современная
-альтернатива — CSP directive `frame-ancestors`, она гибче и позволяет точнее задать разрешенные origins. Для Angular SPA
-header обычно настраивают на уровне web server или CDN.
+`X-Frame-Options: DENY` запрещает встраивание в любой фрейм, а `SAMEORIGIN` ограничивает его страницами того же origin.
+Это защита от clickjacking: если чужой сайт пытается разместить поверх встроенного чувствительного интерфейса визуально
+похожую кнопку, браузер не даст ему показать защищенный документ.
+
+Если собственное Angular-приложение должно встраиваться в корпоративный портал другого origin, можно настроить на ответе
+приложения:
+
+```http
+Content-Security-Policy: frame-ancestors 'self' https://portal.example.org
+```
+
+Браузер проверяет всю цепочку родительских фреймов. Эта директива отличается от `frame-src`: последняя ограничивает,
+какие фреймы загружает сама страница. Установка `frame-ancestors` в HTML `<meta>` не работает, поэтому настройку нужно
+проверять на реальном HTTP-ответе после CDN. Для страниц, которые вообще не должны встраиваться, используйте
+`frame-ancestors 'none'` и совместимый `X-Frame-Options: DENY`.
+
+[Спецификация CSP](https://www.w3.org/TR/CSP3/#directive-frame-ancestors).
 
 </td></tr></table>
 
