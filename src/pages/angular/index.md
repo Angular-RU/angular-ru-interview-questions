@@ -6176,14 +6176,33 @@ Reactive Forms создают model в TypeScript, дают typed controls, sync
 
 **Полный ответ**
 
-Reactive Forms создают model в TypeScript, дают typed controls, synchronous state и удобное тестирование. Они подходят
-сложным формам и динамической структуре.
+В Reactive Forms модель создается явно через `FormControl`, `FormGroup`, `FormArray`, а директивы в шаблоне связывают ее
+с UI. Программное изменение и синхронная валидация происходят в модели; асинхронный валидатор при этом может оставить
+статус `PENDING`. Типы задают контракт значений, а `nonNullable` также меняет семантику reset:
 
-Template-driven forms создают model преимущественно через directives в шаблоне. Они удобны для небольших простых форм,
-но хуже масштабируются.
+```ts
+readonly email = new FormControl('', {
+    nonNullable: true,
+    validators: [Validators.required, Validators.email],
+});
+```
 
-В Angular 21–22 для нового signal-first кода доступны Signal Forms. Выбор зависит от версии и архитектуры существующего
-проекта.
+```html
+<input
+    aria-label="Почта"
+    type="email"
+    [formControl]="email"
+/>
+```
+
+В template-driven forms директивы `NgForm` и `NgModel` создают модель из разметки. Этот подход удобен для небольшой
+формы с простой валидацией, но при динамических полях, межполевых правилах и переиспользовании логики явная модель
+Reactive Forms обычно проще для изолированных тестов. Для `ngModel` внутри формы задают уникальное имя поля; обновление
+модели из шаблона может быть асинхронным.
+
+Не переносите `ngModel` и `formControl` на один и тот же элемент: определите одного владельца состояния. Signal Forms
+доступны в современных версиях Angular, однако решение о миграции зависит от версии и зрелости нужных возможностей. См.
+[Introduction to forms](https://angular.dev/guide/forms).
 
 </td></tr></table>
 
@@ -6410,18 +6429,97 @@ ControlValueAccessor связывает Angular Forms с кастомным UI-�
 
 **Полный ответ**
 
-`ControlValueAccessor` связывает Angular Forms с кастомным UI-контролом. Его пишут для date picker, rich editor, slider
-или составного input, который должен работать с `formControl`, `formControlName` и `ngModel`.
+CVA является адаптером между моделью Angular Forms и UI. Если стандартный input уже имеет подходящий accessor, свой CVA
+не нужен. Для составного компонента, например счетчика с двумя кнопками, интерфейс позволяет использовать одну
+формальную модель значения:
 
-Методы:
+```ts
+@Component({
+    selector: 'app-counter',
+    template: `
+        <div
+            role="group"
+            aria-label="Количество"
+            (focusout)="onFocusOut($event)"
+        >
+            <button
+                type="button"
+                [disabled]="disabled()"
+                (click)="step(-1)"
+                aria-label="Уменьшить"
+            >
+                -
+            </button>
+            <span>{{ value() ?? 'нет значения' }}</span>
+            <button
+                type="button"
+                [disabled]="disabled()"
+                (click)="step(1)"
+                aria-label="Увеличить"
+            >
+                +
+            </button>
+        </div>
+    `,
+    providers: [
+        {
+            provide: NG_VALUE_ACCESSOR,
+            useExisting: forwardRef(() => CounterControl),
+            multi: true,
+        },
+    ],
+})
+export class CounterControl implements ControlValueAccessor {
+    readonly value = signal<number | null>(null);
+    readonly disabled = signal(false);
+    private onChange: (value: number) => void = () => {};
+    private onTouched: () => void = () => {};
 
-- `writeValue(value)` — получить значение модели;
-- `registerOnChange(fn)` — сохранить callback изменения;
-- `registerOnTouched(fn)` — сохранить callback touched;
-- `setDisabledState(isDisabled)` — синхронизировать disabled.
+    writeValue(value: number | null): void {
+        this.value.set(value);
+    }
 
-Контрол регистрируется через multi-provider `NG_VALUE_ACCESSOR`. Нельзя вызывать `onChange` из `writeValue`, иначе
-возникнет feedback loop.
+    registerOnChange(fn: (value: number) => void): void {
+        this.onChange = fn;
+    }
+
+    registerOnTouched(fn: () => void): void {
+        this.onTouched = fn;
+    }
+
+    setDisabledState(disabled: boolean): void {
+        this.disabled.set(disabled);
+    }
+
+    step(delta: number): void {
+        if (this.disabled()) {
+            return;
+        }
+
+        const next = (this.value() ?? 0) + delta;
+        this.value.set(next);
+        this.onChange(next);
+    }
+
+    onFocusOut(event: FocusEvent): void {
+        const group = event.currentTarget as HTMLElement;
+
+        if (
+            !(event.relatedTarget instanceof Node) ||
+            !group.contains(event.relatedTarget)
+        ) {
+            this.onTouched();
+        }
+    }
+}
+```
+
+`writeValue` только отображает внешнее значение, включая reset в `null`; оно не вызывает `onChange`. Иначе программная
+запись может породить лишнее событие `valueChanges` или изменить пользовательские флаги формы. `setDisabledState`
+обновляет оба внутренних элемента; восстановление enabled тоже должно работать. См.
+[ControlValueAccessor](https://angular.dev/api/forms/ControlValueAccessor).
+
+![Потоки значения между моделью формы и составным контролом](assets/cva-value-touch.png)
 
 </td></tr></table>
 
@@ -6437,13 +6535,21 @@ ControlValueAccessor связывает Angular Forms с кастомным UI-�
 
 **Полный ответ**
 
-- `setDisabledState()` меняет доступность внутренних элементов.
-- `onTouched()` вызывают при первом осмысленном blur/interaction.
-- `onChange(value)` вызывают только при пользовательском изменении.
-- `dirty` Angular устанавливает после `onChange`; вручную дублировать state обычно не нужно.
-- Контрол должен сохранять keyboard navigation, label association и ARIA.
+Флаги принадлежат внешнему `FormControl`, а не отдельному внутреннему input. CVA сообщает о пользовательском изменении
+через callback `onChange`, о завершении взаимодействия через `onTouched`, а входящую запись отображает через
+`writeValue` без обратных уведомлений.
 
-Для составного контрола нужно определить, когда группа считается touched и какое значение считается атомарным.
+Особенно важно проверить `new FormControl(0, {updateOn: 'blur'})`. После пользовательского изменения Angular может
+оставить новое значение и dirty в ожидании до blur. Для составного контрола переход между двумя его внутренними кнопками
+не означает выход из контрола: обработчик `focusout` проверяет, находится ли `relatedTarget` внутри группы. Вызывайте
+сохраненный callback при каждом реальном выходе, а не один раз за жизнь контрола: последующие изменения также должны
+попадать в модель при blur.
+
+Disabled необходимо применять ко всем интерактивным частям и не позволять обработчикам изменять значение, пока форма
+отключила контрол. Элементы должны иметь доступные названия и работать с клавиатурой. При использовании
+`updateOn: 'submit'` фиксация pending-значений зависит от отправки формы; не меняйте dirty вручную в accessor. Для
+проверки воспроизведите программный `setValue`, два последовательных пользовательских изменения с blur, переход фокуса
+внутри группы, `disable()` и `enable()`. См. [AbstractControl](https://angular.dev/api/forms/AbstractControl).
 
 </td></tr></table>
 
