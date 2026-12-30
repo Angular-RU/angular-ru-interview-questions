@@ -2653,6 +2653,11 @@ ElementRef дает ссылку на host DOM node. Его используют
 Нельзя без необходимости менять DOM через `nativeElement`: сначала стоит выбрать binding, directive, `Renderer2`, CDK
 или template reference. Для пользовательских данных помните про XSS и sanitization.
 
+Например, для измерения ширины контейнера используйте фазу `read` в `afterNextRender`: она запускается после рендеринга
+в браузере. В SSR нет реального layout, поэтому вызов `getBoundingClientRect()` не дает надежного измерения. Если
+подписываетесь на `ResizeObserver` для дальнейших изменений, отключайте его при уничтожении директивы через
+`DestroyRef.onDestroy()`. Не подменяйте такую очистку только проверкой существования элемента.
+
 </td></tr></table>
 
 </details>
@@ -2671,8 +2676,12 @@ Angular renderer.
 `Renderer2` - low-level API для создания элементов, установки свойств, классов, стилей и слушателей через абстракцию
 Angular renderer.
 
-Его используют редко: когда declarative bindings, host metadata или CDK API не подходят. Прямые DOM-операции через
-`nativeElement` хуже для SSR, тестов и альтернативных renderers.
+Его используют редко: когда declarative bindings, host metadata или CDK API не подходят. Например, `Renderer2.listen()`
+возвращает функцию отмены подписки: сохраните ее или зарегистрируйте в `DestroyRef.onDestroy()`, иначе глобальный
+обработчик может пережить компонент.
+
+Элементы, созданные renderer компонента, участвуют в его style encapsulation. Но API не делает браузерные измерения
+доступными на сервере и не выполняет автоматическую sanitization произвольных значений.
 
 </td></tr></table>
 
@@ -2717,14 +2726,12 @@ export class InvalidControlDirective {
 ```ts
 @Directive({
     selector: '[appAutofocus]',
+    host: {tabindex: '-1'},
 })
 export class AutofocusDirective {
     private readonly host = inject(ElementRef<HTMLElement>);
-    private readonly renderer = inject(Renderer2);
-
-    ngAfterViewInit(): void {
-        this.renderer.setAttribute(this.host.nativeElement, 'tabindex', '-1');
-        this.host.nativeElement.focus();
+    constructor() {
+        afterNextRender({write: () => this.host.nativeElement.focus()});
     }
 }
 ```
@@ -2736,9 +2743,13 @@ export class AutofocusDirective {
 - `ElementRef.nativeElement` — raw DOM node; его стоит оставлять для browser API, focus, measurements и сторонних
   библиотек.
 
-Прямой `nativeElement` сильнее привязывает код к browser DOM, хуже переносится на SSR, сложнее тестируется и легче
-приводит к небезопасным операциям вроде записи пользовательских данных в `innerHTML`. `Renderer2` уменьшает эти риски за
-счет renderer abstraction, но не отменяет необходимость думать о XSS, cleanup и platform-specific поведении.
+Для фокуса не нужен `Renderer2`: отдельный браузерный render callback безопаснее, чем фокусировка в lifecycle hook.
+Такую директиву следует применять только там, где автоматический фокус ожидаем по сценарию. Например, после открытия
+диалога; для модальных окон предпочтителен CDK focus management.
+
+Ни `Renderer2`, ни `ElementRef.nativeElement` не защищают от XSS при императивной записи в `innerHTML`. Проверяйте также
+работу с SSR и гидратацией: render callback выполняется только в браузере, но не гарантирует завершение гидратации
+конкретного компонента, поэтому не перестраивайте его DOM вручную.
 
 </td></tr></table>
 
