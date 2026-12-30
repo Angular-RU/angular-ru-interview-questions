@@ -4169,27 +4169,39 @@ Shadow DOM — браузерный механизм инкапсуляции DO
 
 **Полный ответ**
 
-Shadow DOM — браузерный механизм инкапсуляции DOM-поддерева и стилей web component. Внешние стили по умолчанию не
-проникают внутрь shadow tree, а внутренние не влияют на остальную страницу.
-
-Angular поддерживает режимы `ViewEncapsulation`:
-
-- `Emulated` — режим по умолчанию: Angular эмулирует изоляцию CSS с помощью служебных атрибутов.
-- `ShadowDom` — создает настоящий shadow root средствами браузера.
-- `None` — стили компонента становятся глобальными.
+В режиме `ViewEncapsulation.ShadowDom` Angular создает настоящий shadow root на host-элементе. Граница появляется в DOM
+браузера, в отличие от `Emulated`, где Angular добавляет служебные атрибуты к элементам своего шаблона и селекторам.
+Например, внутреннюю кнопку можно намеренно открыть для стилизации через CSS part:
 
 ```ts
 @Component({
     selector: 'app-player',
-    templateUrl: './player.component.html',
-    styleUrl: './player.component.css',
+    template: '<button part="play">Играть</button>',
+    styles: ['button { color: var(--player-color, black); }'],
     encapsulation: ViewEncapsulation.ShadowDom,
 })
 export class PlayerComponent {}
 ```
 
-При `ShadowDom` нужно учитывать наследуемые CSS-свойства, CSS custom properties, slots/content projection, тестирование
-и интеграцию с глобальной дизайн-системой. `::ng-deep` устарел и не должен быть основным способом стилизации.
+```css
+app-player {
+    --player-color: navy;
+}
+
+app-player::part(play) {
+    border-radius: 8px;
+}
+```
+
+Глобальный селектор `app-player button` не выбирает эту кнопку через границу shadow root. При этом наследуемые свойства
+и CSS custom properties могут передаваться внутрь через host, а `::part(play)` работает только для элементов, которые
+компонент явно открыл. Это и есть публичный контракт стилизации, а не доступ ко всем внутренностям.
+
+Учитывайте также передачу фокуса и ретаргетинг событий: снаружи событие из shadow tree может иметь host вместо
+внутренней кнопки в `event.target`. Проверяйте клавиатурное взаимодействие и внешний вид в реальном браузере. Shadow DOM
+не является границей безопасности или изоляцией JavaScript. См.
+[Angular: стили компонентов](https://angular.dev/guide/components/styling) и
+[CSS Shadow Parts](https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Shadow_parts).
 
 </td></tr></table>
 
@@ -4341,11 +4353,36 @@ Projected content принадлежит родительскому view, поэ
 
 **Полный ответ**
 
-Projected content принадлежит родительскому view, поэтому стили дочернего компонента с encapsulation не всегда
-применяются к внутренним элементам projection.
+При `ViewEncapsulation.Emulated` Angular добавляет атрибут области видимости к узлам, созданным шаблоном компонента.
+Узел из проекции физически оказывается внутри принимающего компонента, но создан родительским шаблоном; у него нет
+атрибута области видимости принимающего компонента.
 
-Надежные варианты: стилизовать wrapper вокруг `<ng-content>`, договориться о public classes/parts, передать CSS custom
-properties или дать родителю управлять разметкой и стилями projected content.
+```ts
+@Component({
+    selector: 'app-card',
+    template: '<section class="frame"><ng-content /></section>',
+    styles: ['.frame { padding: 12px; color: var(--card-color, black); }'],
+})
+export class CardComponent {}
+```
+
+```html
+<app-card style="--card-color: navy">
+    <h2 class="title">Отчет</h2>
+</app-card>
+```
+
+Правило `.title { color: red; }` в стилях `CardComponent` не выберет этот проецируемый заголовок. Зато родительский
+компонент может стилизовать собственный `.title`, а цвет из CSS-переменной наследуется через обертку, если у самого
+заголовка нет переопределяющего правила. Карточка отвечает за отступы и рамку, родитель за разметку и локальный стиль
+переданного содержимого.
+
+Для библиотечного компонента лучше задокументировать CSS-переменные и классы, чем рассчитывать на внутреннюю структуру.
+`::part()` относится к настоящему Shadow DOM, а не к атрибутам Emulated. См.
+[Content projection](https://angular.dev/guide/components/content-projection) и
+[Styling](https://angular.dev/guide/components/styling).
+
+![Граница стилей между карточкой и проецируемым заголовком](assets/projected-content-scope.png)
 
 </td></tr></table>
 
@@ -4362,11 +4399,32 @@ properties или дать родителю управлять разметко�
 
 **Полный ответ**
 
-`::ng-deep` пробивает style encapsulation и влияет на вложенные компоненты. Это legacy escape hatch для сложных
-интеграций, а не основной инструмент дизайна.
+В режиме Emulated компилятор Angular прекращает добавлять ограничивающий атрибут после `::ng-deep`. Поэтому важно, какая
+часть селектора находится до него:
 
-Предпочтительнее public theming API, CSS variables, component inputs/classes, global styles для настоящих global rules
-или настройка дизайн-системы.
+```css
+.title {
+    color: red;
+}
+
+:host ::ng-deep .title {
+    color: red;
+}
+
+::ng-deep .title {
+    color: red;
+}
+```
+
+Первое правило ограничено собственным шаблоном; второе может затронуть любые подходящие DOM-потомки host, включая
+проекцию; третье действует как глобальное правило и может покрасить заголовок даже в другой карточке. `:host` сужает
+область совпадения, но не спасает от изменений структуры стороннего компонента при обновлении. Если overlay перенесен в
+контейнер вне host, второе правило также не найдет его.
+
+`::ng-deep` не пробивает настоящий shadow root: это специальное преобразование селекторов Angular. При миграции сначала
+проверьте, может ли библиотека открывать CSS-переменную, публичный класс или настройку компонента. Для правил, которые
+должны действовать глобально, используйте отдельный глобальный stylesheet с узким селектором. См.
+[Styling](https://angular.dev/guide/components/styling).
 
 </td></tr></table>
 
