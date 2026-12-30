@@ -4117,121 +4117,42 @@ Angular определить момент, когда может потребо�
 
 **Полный ответ**
 
-В современном Angular предпочтительно записать новое значение в signal. Это работает и в zoneless-приложении:
+При обновлении из callback сторонней библиотеки Angular должен получить уведомление о новом состоянии. В современных
+zone-based и zoneless приложениях удобно записывать результат в signal, который читается в шаблоне. Например, часы можно
+запустить только после браузерного рендера и остановить при уничтожении компонента:
 
 ```ts
+@Component({
+    selector: 'app-clock',
+    template: '{{ time() }}',
+})
 export class ClockComponent {
     readonly time = signal(new Date());
 
     constructor() {
-        setInterval(() => this.time.set(new Date()), 1000);
-    }
-}
-```
+        const destroyRef = inject(DestroyRef);
 
-Если сторонний callback изменяет обычное поле, можно вызвать `ChangeDetectorRef.markForCheck()`. `detectChanges()`
-применяют для локальной немедленной проверки в специальных интеграционных сценариях.
+        afterNextRender(() => {
+            const timer = setInterval(() => this.time.set(new Date()), 1000);
 
-`ApplicationRef.tick()` проверяет все приложение и почти никогда не должен быть обычным решением. `NgZone.run()`
-актуален только для zone-based интеграций.
-
-Ниже приведены legacy-варианты ручного запуска change detection.
-
-1. Используя метод `ApplicationRef.prototype.tick`, который запустит `change detection` на всем дереве компонентов.
-
-```ts
-import {Component, ApplicationRef, NgZone} from '@angular/core';
-
-@Component({
-    selector: 'app-root',
-    template: `
-        <h1>Hello, {{ name }}!</h1>
-    `,
-})
-export class AppComponent {
-    public name: string = null;
-
-    constructor(
-        private app: ApplicationRef,
-        private zone: NgZone,
-    ) {
-        this.zone.runOutsideAngular(() => {
-            setTimeout(() => {
-                this.name = window.prompt('What is your name?', 'Jake');
-                this.app.tick();
-            }, 5000);
+            destroyRef.onDestroy(() => clearInterval(timer));
         });
     }
 }
 ```
 
-2. Используя метод `NgZone.prototype.run`, который также запустит `change detection` на всем дереве.
+Если библиотека меняет обычное поле, после записи вызовите `markForCheck()`, чтобы Angular учел изменение при следующей
+проверке. Для отсоединенного view этого недостаточно: его нужно присоединить обратно или проверить локально через
+`detectChanges()`.
 
-```ts
-import {Component, NgZone} from '@angular/core';
-import {SomeService} from './some.service';
+В zone-based приложении `NgZone.runOutsideAngular()` позволяет регистрировать частые callbacks вне Angular Zone.
+`NgZone.run()` возвращает выполнение в зону, но не эквивалентен прямому синхронному вызову `ApplicationRef.tick()`:
+синхронизация может зависеть от завершения задач и coalescing. В zoneless режиме одного вызова `run()` недостаточно для
+уведомления о произвольной мутации обычного поля. Глобальный `tick()` не нужен для каждого callback.
 
-@Component({
-    selector: 'app-root',
-    template: `
-        <h1>Hello, {{ name }}!</h1>
-    `,
-    providers: [SomeService],
-})
-export class AppComponent {
-    public name: string = null;
+См. [Zoneless](https://angular.dev/guide/zoneless) и [NgZone](https://angular.dev/api/core/NgZone).
 
-    constructor(
-        private zone: NgZone,
-        private service: SomeService,
-    ) {
-        this.zone.runOutsideAngular(() => {
-            this.service.getName().then((name: string) => {
-                this.zone.run(() => (this.name = name));
-            });
-        });
-    }
-}
-```
-
-Метод `run` под капотом сам вызывает `tick`, а параметром принимает функцию, которую нужно выполнить перед `tick`. То
-есть:
-
-```ts
-this.zone.run(() => (this.name = name));
-
-// идентично
-
-this.name = name;
-this.app.tick();
-```
-
-3. Используя метод `ChangeDetectorRef.prototype.detectChanges`, который запустит `change detection` на текущем
-   компоненте и дочерних.
-
-```ts
-import {Component, NgZone, ChangeDetectorRef} from '@angular/core';
-
-@Component({
-    selector: 'app-root',
-    template: `
-        <h1>Hello, {{ name }}!</h1>
-    `,
-})
-export class AppComponent {
-    public name: string = null;
-
-    constructor(
-        private zone: NgZone,
-        private ref: ChangeDetectorRef,
-    ) {
-        this.zone.runOutsideAngular(() => {
-            this.name = window.prompt('What is your name?', 'Jake');
-            this.ref.detectChanges();
-        });
-    }
-}
-```
+![Обновление состояния из внешнего события](assets/external-callback-change-detection.png)
 
 </td></tr></table>
 
@@ -4710,12 +4631,19 @@ binding уведомит карточку. Если пользователь н�
 
 **Полный ответ**
 
-У каждого component view есть собственное представление change detection, связанное в дерево views. Ivy как отдельная
-тема является historical topic: сегодня это обычный runtime Angular, а его внутренние структуры `LView`/`TView` не
-являются публичным API. `AbstractChangeDetector` не является актуальной моделью публичного API.
+Количество проверяемых views меняется в течение жизни приложения. Кроме component views существуют embedded views,
+например строки, созданные `@for`, или экземпляры `ng-template`. При их создании и удалении меняется и структура
+проверки. Поэтому не следует считать change detectors по числу классов компонентов или числу DOM-узлов.
 
-Через `ChangeDetectorRef` можно пометить view для проверки, локально проверить его, detach или reattach. Обычно signals
-и bindings отправляют необходимые уведомления автоматически.
+Публичный `ChangeDetectorRef` позволяет управлять проверкой конкретного view. Например, у большого виджета можно
+временно отключить автоматические проверки через `detach()` и обновлять его локально через `detectChanges()`. Пометка
+через `markForCheck()` не вернет отсоединенный view в обычное дерево проверок; для этого нужен `reattach()`.
+
+Обычно такой ручной контроль нужен только после измерения реального узкого места. Слишком раннее отключение может
+оставить пользовательский интерфейс со старым значением, включая состояния загрузки и ошибки. Внутренние структуры
+`LView` и `TView` не являются контрактом для приложения. См.
+[ChangeDetectorRef](https://angular.dev/api/core/ChangeDetectorRef) и
+[EmbeddedViewRef](https://angular.dev/api/core/EmbeddedViewRef).
 
 </td></tr></table>
 
@@ -8929,11 +8857,23 @@ production bundle stats.
 
 **Полный ответ**
 
-Частые причины: частые events без ограничения, timers, подписки без фильтрации, template methods с тяжелой логикой,
-изменение global state и обновления сигналов слишком высоко в дереве. В zone-based приложении async tasks могут
-провоцировать широкую синхронизацию, а в zoneless код должен явно обновлять реактивные источники. Диагностируют это
-через Angular DevTools Profiler и Chrome Performance, затем локализуют state, добавляют `track`, memoization, virtual
-scroll или меняют архитектуру потока данных.
+Сначала разделите два наблюдения: слишком много запусков change detection или слишком дорогая отдельная проверка.
+Angular DevTools Profiler показывает циклы и время выполнения компонентов; Chrome Performance помогает увидеть layout,
+paint и обработчики браузера. Частая проверка не означает, что весь DOM был перестроен.
+
+В zone-based приложении сторонний график может поставить timer или обработчик mousemove внутри Angular Zone. Если график
+перерисовывает себя сам и не меняет Angular-состояние, зарегистрируйте обработчики вне зоны. Когда действительно
+меняется выбранная точка, обновите signal или вызовите `markForCheck()`. Не переносите обработчики наружу только ради
+оптимизации без доказательства, что нужный UI продолжает реагировать.
+
+Другая причина: вычисление большого списка прямо в шаблонном методе. Если результат зависит от нескольких signals,
+используйте `computed()`, чтобы выполнять чистое вычисление при изменении его зависимостей. Стабильный `track item.id`
+помогает повторно использовать строки при перестановке, но не делает тяжелое вычисление дешевым.
+
+Для сравнения до и после воспроизведите один и тот же сценарий, например ввод поисковой строки и перестановку списка.
+Сравните число и длительность проверок, проверьте, что DOM и состояния загрузки/ошибки обновляются корректно. См.
+[Zone pollution](https://angular.dev/best-practices/zone-pollution) и
+[Profiler](https://angular.dev/tools/devtools/profiler).
 
 </td></tr></table>
 
