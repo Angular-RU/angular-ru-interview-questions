@@ -6087,11 +6087,37 @@ NgForm - директива template-driven forms, которая автомат
 
 **Полный ответ**
 
-`NgForm` - директива template-driven forms, которая автоматически создает form model для `<form>` и собирает controls с
-`ngModel`.
+При импорте `FormsModule` Angular автоматически применяет `NgForm` к обычному `<form>` и создает внутри `FormGroup`.
+Директивы `ngModel` регистрируют контролы по имени, а `#form="ngForm"` дает шаблону доступ к общему значению и состоянию
+формы.
 
-Она удобна для простых форм, но для сложной typed logic, динамических controls и тестирования чаще выбирают Reactive
-Forms или Signal Forms в новых версиях Angular.
+```html
+<form
+    #form="ngForm"
+    (ngSubmit)="save(form.value)"
+>
+    <input
+        email
+        name="email"
+        ngModel
+        required
+        type="email"
+    />
+    <button
+        type="submit"
+        [disabled]="!form.valid"
+    >
+        Сохранить
+    </button>
+</form>
+```
+
+Контрол внутри формы должен иметь `name` (или имя через `ngModelOptions`). Если `ngModel` управляет только локальной
+настройкой UI, можно задать `[ngModelOptions]="{standalone: true}"`: это исключит его из общей формы. `resetForm()`
+сбрасывает также признак submitted, поэтому удобно после успешной отправки.
+
+Для динамических массивов и вложенных typed controls обычно проще Reactive Forms. См.
+[NgForm](https://angular.dev/api/forms/NgForm) и [NgModel](https://angular.dev/api/forms/NgModel).
 
 </td></tr></table>
 
@@ -6163,12 +6189,33 @@ readonly form = this.formBuilder.nonNullable.group({
 
 **Полный ответ**
 
-- `setValue()` требует полную структуру control tree.
-- `patchValue()` обновляет только переданные поля.
-- `{emitEvent: false}` подавляет `valueChanges`, `statusChanges` и unified events.
-- `{onlySelf: true}` не распространяет обновление validity/value к родителю.
+Для `FormGroup` метод `setValue()` требует значения для каждого зарегистрированного контрола, включая disabled.
+`patchValue()` обновляет только переданные поля; при runtime-вызове может проигнорировать неизвестные ключи, поэтому им
+нельзя заменять проверку DTO.
 
-Эти флаги используют осторожно: подавленное событие может оставить derived state несинхронизированным.
+У флагов разные задачи:
+
+- `emitEvent: false`: значение и синхронная валидация обновляются, но подписчики не получают события этого изменения.
+- `onlySelf: true`: обновляется выбранный контрол, но агрегированное состояние его родителя может остаться старым.
+
+```ts
+const form = new FormGroup({
+    quantity: new FormControl(1, {nonNullable: true}),
+    price: new FormControl(100, {nonNullable: true}),
+});
+
+form.controls.quantity.setValue(2, {onlySelf: true});
+console.log(form.value.quantity); // 1
+form.updateValueAndValidity();
+console.log(form.value.quantity); // 2
+```
+
+При заполнении формы из API `emitEvent: false` может избежать нежелательного autosave. Но если цена или кнопка
+сохранения вычисляются из `valueChanges`, они тоже не получат уведомление. При пакетном обновлении непосредственных
+детей с `onlySelf` вызовите `updateValueAndValidity()` у группы в конце. Для вложенных групп пересчитайте затронутые
+уровни снизу вверх. См. [FormGroup](https://angular.dev/api/forms/FormGroup).
+
+![Изменение контрола и пересчет группы](assets/forms-only-self.png)
 
 </td></tr></table>
 
@@ -6249,19 +6296,32 @@ Backend всегда повторно валидирует данные: fronten
 
 **Полный ответ**
 
-Показывайте ошибку, когда control invalid и пользователь уже взаимодействовал с полем или отправил форму. Условие лучше
-держать простым и не вызывать тяжелые функции в template.
+В Angular можно показывать ошибки после первого blur (`touched`), изменения (`dirty`) либо первой попытки отправки. Не
+показывайте красное поле сразу при открытии пустой формы. Если у поля несколько ошибок, выбирайте сообщение, которое
+подсказывает следующее действие: сначала обязательность, затем формат.
 
 <!-- prettier-ignore -->
 ```html
+<label for="email">Email</label>
+<input id="email" [formControl]="email" [attr.aria-invalid]="email.invalid && (email.touched || submitted())"
+    [attr.aria-describedby]="email.invalid && (email.touched || submitted()) ? 'email-error' : null" />
 @if (email.invalid && (email.touched || submitted())) {
-  @if (email.hasError('required')) {
-    <p>Укажите email</p>
-  }
+    <p id="email-error">
+        @if (email.hasError('required')) {
+            Укажите email
+        } @else if (email.hasError('email')) {
+            Проверьте формат email
+        }
+    </p>
 }
 ```
 
-Текст ошибки должен быть рядом с полем и связан с ним доступным способом, например через `aria-describedby`.
+При попытке отправки вызовите `markAllAsTouched()` или выставьте submitted и проверьте состояние всей формы. В состоянии
+`PENDING` асинхронная проверка еще идет: покажите индикатор, не выдавайте отсутствие ошибки за разрешение отправить.
+Серверные ошибки нужно связать с полем или общей формой, а не только вывести toast.
+
+Проверяйте переходы: начальное состояние, blur, невалидный ввод, исправление, submit и отложенную валидацию. См.
+[валидация форм](https://angular.dev/guide/forms/form-validation).
 
 </td></tr></table>
 
@@ -6358,12 +6418,19 @@ control не должен искать родительскую форму че�
 
 **Полный ответ**
 
-Родитель может передать дочернему компоненту typed `FormGroup`, отдельные controls или доменную model. Дочерний reusable
-control не должен искать родительскую форму через хрупкий DOM hierarchy без необходимости.
+Родитель обычно владеет структурой формы и принимает решение об отправке. Дочернему редактору адреса можно передать его
+typed `FormGroup` через вход: оба компонента работают с одним объектом, а не копируют поля в отдельные signals. Если
+нужен самостоятельный элемент ввода, реализуйте ControlValueAccessor: внешний контрол тогда управляет значением и
+disabled, а компонент передает изменения и touched по стандартному контракту.
 
-Derived validation и UI state лучше получать из control state или signals. Если нужна подписка на `valueChanges`,
-используют `takeUntilDestroyed()`, `distinctUntilChanged()` и не создают одну подписку на каждую строку большого списка
-без причины.
+Проверку, которая сравнивает два поля, размещайте на общем уровне группы. В дочерней подписке на `valueChanges` значение
+родительской группы может быть еще старым: для вычислений по нескольким полям подписывайтесь на группу.
+
+В списке редакторов не создавайте отдельный поток синхронизации каждого значения с доменной моделью без причины. Если
+побочный эффект действительно нужен, привяжите его к lifetime конкретного редактора с `takeUntilDestroyed()`. Для
+сигнальной реакции на Reactive Forms используйте мост из публичных событий формы, а не `computed(() => form.valid)`:
+прямое чтение этого свойства не создает полноценной signal-зависимости. См.
+[FormControl](https://angular.dev/api/forms/FormControl).
 
 </td></tr></table>
 
