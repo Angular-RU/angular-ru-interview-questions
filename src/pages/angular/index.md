@@ -7222,15 +7222,24 @@ RouterOutlet - placeholder в template, куда Angular Router вставляе
 
 **Полный ответ**
 
-`RouterOutlet` - placeholder в template, куда Angular Router вставляет component активного route.
+`RouterOutlet` связывает узел активного дерева маршрутов с местом в шаблоне. При активации Router создает экземпляр
+компонента и вставляет его после элемента `router-outlet`; сам outlet остается в DOM как ориентир для следующей
+навигации. Поэтому общий заголовок и меню можно оставить вне области сменяемого контента.
 
 ```html
-<header>...</header>
-<router-outlet />
+<header>Рабочая область</header>
+<main><router-outlet /></main>
+<aside><router-outlet name="sidebar" /></aside>
 ```
 
-У приложения может быть один основной outlet и named outlets для вспомогательных областей интерфейса. Важно не путать
-`RouterOutlet` с lazy loading: outlet отвечает за место отображения, а lazy route - за момент загрузки route code.
+Без имени outlet называется `primary`. Именованный outlet выбирается через поле `outlet` в конфигурации маршрута на
+соответствующем уровне дерева. Вложенному маршруту с родительским компонентом нужен собственный outlet в шаблоне этого
+компонента; наличие outlet в корне не заменяет его.
+
+События `activate` и `deactivate` относятся к созданию и уничтожению размещенного экземпляра. При специальной стратегии
+переиспользования `detach` и `attach` позволяют убрать и вернуть уже созданное представление. Обычный переход между
+параметрами одной конфигурации может не вызвать ни одного из этих событий. См.
+[RouterOutlet](https://angular.dev/api/router/RouterOutlet).
 
 </td></tr></table>
 
@@ -7247,12 +7256,34 @@ wizard step.
 
 **Полный ответ**
 
-- `RouterLink` — декларативная доступная навигация в шаблоне.
-- `navigate(commands, extras)` строит URL из command segments относительно route.
-- `navigateByUrl(url, extras)` принимает готовый URL или `UrlTree`.
+Для обычной ссылки предпочтителен `<a routerLink>`: директива формирует href, сохраняет семантику ссылки и позволяет
+открыть страницу в другой вкладке. Кнопка с программным переходом уместна после успешного сохранения, входа или
+завершения мастера.
 
-Для обычной ссылки используют `<a routerLink>`, сохраняя browser semantics. Programmatic navigation нужна после command:
-submit, login, wizard step.
+```html
+<a [routerLink]="['/workspace', 'settings']">Настройки</a>
+```
+
+`navigate` строит адрес из сегментов, а с `relativeTo` начинает отсчет от переданного `ActivatedRoute`:
+
+```ts
+const tree = router.createUrlTree(['../settings'], {
+    relativeTo: route,
+    queryParams: {tab: 'security'},
+    queryParamsHandling: 'merge',
+});
+
+await router.navigateByUrl(tree);
+```
+
+В примере активный маршрут `/workspace/files?mode=compact`, а route соответствует узлу files. Получится
+`/workspace/settings?mode=compact&tab=security`. Тот же результат дает `navigate` с такими командами и параметрами. Без
+`relativeTo` команды отсчитываются от корня. `navigateByUrl` принимает полный адрес или готовый `UrlTree`; он не
+дополняет текущий путь и не принимает параметры создания URL вроде `queryParamsHandling`.
+
+Оба метода возвращают `Promise<boolean>`: не предполагайте, что переход состоялся, пока не получили результат. Например,
+guard может отменить переход, а ошибка навигации может привести к отклонению Promise. См.
+[Router](https://angular.dev/api/router/Router).
 
 </td></tr></table>
 
@@ -7326,12 +7357,41 @@ Nested routes отображаются во вложенных и наследу
 
 **Полный ответ**
 
-Nested routes отображаются во вложенных `<router-outlet>` и наследуют часть route tree.
+Вложенный маршрут заменяет часть интерфейса родителя. Именованный outlet, напротив, может показывать дополнительную
+ветку одновременно с основной:
 
-Auxiliary routes используют named outlets для независимых UI-областей, например persistent chat или side panel.
+```ts
+const routes: Routes = [
+    {
+        path: 'workspace',
+        component: WorkspacePage,
+        children: [
+            {path: 'files', component: FilesPage},
+            {path: 'settings', component: SettingsPage},
+        ],
+    },
+    {path: 'help', outlet: 'sidebar', component: HelpPage},
+];
+```
 
-`RouteReuseStrategy` может detach и повторно attach route subtree, сохраняя component state. Это мощный, но сложный API:
-нужно контролировать memory, invalidation и lifecycle. Часто состояние фильтра проще хранить в URL или feature store.
+Корневой шаблон содержит основной outlet и outlet с именем sidebar, а шаблон WorkspacePage содержит еще один основной
+outlet. URL `/workspace/files(sidebar:help)` показывает файлы внутри рабочего пространства и справку в соседней области.
+Переход к `/workspace/settings(sidebar:help)` заменяет только вложенные файлы на настройки; общее рабочее пространство и
+открытая справка остаются.
+
+![Основной, вложенный и именованный outlet в дереве маршрутов](assets/nested-named-outlets.png)
+
+Стандартная стратегия Router сохраняет экземпляр при смене параметров той же конфигурации маршрута, но не кеширует
+произвольные страницы после ухода с них. Пользовательская `RouteReuseStrategy` может сохранить отсоединенное дерево
+компонентов через `shouldDetach` и `store`, затем вернуть его через `shouldAttach` и `retrieve`. Отсоединение не равно
+уничтожению: принадлежащие компоненту подписки и ресурсы могут оставаться активными. Ограничивайте кеш, учитывайте
+идентичность ресурса и сессию пользователя, уничтожайте выбрасываемые handles через публичный
+`destroyDetachedRouteHandle` в поддерживающей его версии Angular.
+
+Для фильтров и номера страницы зачастую достаточно URL, а для данных запроса отдельного кеша; сохранять целое дерево
+компонентов стоит только ради измеримой пользы. См.
+[вложенные и именованные outlets](https://angular.dev/guide/routing/show-routes-with-outlets) и
+[стратегии переиспользования](https://angular.dev/guide/routing/customizing-route-behavior).
 
 </td></tr></table>
 
