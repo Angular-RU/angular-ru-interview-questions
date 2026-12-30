@@ -4923,39 +4923,19 @@ input() поддерживает required inputs, aliases и transforms. model()
 
 **Полный ответ**
 
-- `input()` принимает данные от родителя и возвращает readonly `InputSignal`.
-- `output()` объявляет custom event и возвращает `OutputEmitterRef`.
-- `model()` создает writable input для two-way binding и автоматически добавляет output `<name>Change`.
+`input()` объявляет вход компонента: его `InputSignal` читается реактивно, но дочерний компонент не может вызвать
+`set()` на этом входе. `output()` объявляет отдельное событие, например `submitted` или `closed`. `model()` объединяет
+изменяемый вход и автоматически созданный выход с суффиксом `Change`.
 
-```ts
-export class QuantityComponent {
-    readonly min = input(1);
-    readonly max = input.required<number>();
-    readonly changed = output<number>();
-    readonly value = model(1);
+Например, для регулятора громкости `value = model(50)` позволяет родителю написать `[(value)]="volume"`. При вызове
+`value.set(60)` в дочернем компоненте Angular обновит связанное значение родителя. Отдельный `output<number>()` с тем же
+смыслом не нужен: если родитель будет реагировать на оба события, он может обработать одно изменение дважды. Отдельный
+выход имеет смысл для другого события, например подтверждения значения после окончания жеста.
 
-    increment(): void {
-        const nextValue = Math.min(this.value() + 1, this.max());
-
-        this.value.set(nextValue);
-        this.changed.emit(nextValue);
-    }
-}
-```
-
-```html
-<app-quantity
-    [max]="10"
-    [min]="1"
-    [(value)]="quantity"
-    (changed)="saveQuantity($event)"
-/>
-```
-
-`input()` поддерживает required inputs, aliases и transforms. `model()` используют, когда ребенок действительно должен
-изменять связанное значение; для обычного события достаточно `output()`.
-
-`@Input` и `@Output` поддерживаются, но signal-based APIs рекомендуются для нового кода.
+Для обычного входа можно задать transform (например `booleanAttribute`), но model inputs не поддерживают transforms.
+Если вход обязательный, объявите `input.required<T>()`: отсутствие binding выявляется при проверке шаблона. Проверьте
+изменения от родителя, от ребенка и то, что побочный эффект запускается ровно один раз. См.
+[входы компонентов](https://angular.dev/guide/components/inputs).
 
 </td></tr></table>
 
@@ -4971,31 +4951,21 @@ computed() создает readonly производное значение. Вы
 
 **Полный ответ**
 
-`computed()` создает readonly производное значение. Вычисление lazy, memoized и не должно иметь side effects:
+`computed()` возвращает значение, полностью определяемое источниками, например сумму корзины. Оно вычисляется при чтении
+и кешируется, а зависимости выбираются по реально прочитанным signals. Копировать сумму в другой writable signal через
+`effect()` не нужно: это создает вторую версию одного состояния.
 
-```ts
-readonly fullName = computed(() => `${this.firstName()} ${this.lastName()}`);
-```
+`linkedSignal()` подходит для выбора пользователя, ограниченного изменяющимся набором вариантов. Например, после
+перезагрузки списка способов доставки нужно сохранить выбранный ID, если он еще существует, иначе выбрать первый
+доступный вариант или `null`. Вариант `linkedSignal({source, computation})` получает предыдущий результат через
+`previous?.value`; сравнивать лучше стабильный ID, а не ссылку на объект из старого HTTP-ответа. Проверьте три случая:
+список изменился, выбранный ID остался; ID исчез; список пуст.
 
-`effect()` выполняет побочный эффект при изменении прочитанных signals:
-
-```ts
-effect(() => this.analytics.trackQuery(this.query()));
-```
-
-`effect()` не используют для копирования состояния из одного signal в другой: это может создать циклы и лишние renders.
-Для derived state нужен `computed()`.
-
-`linkedSignal()` подходит для writable state, которое зависит от источника, но может быть изменено пользователем.
-Например, выбранный элемент сбрасывается при загрузке нового списка:
-
-```ts
-readonly options = input.required<ReadonlyArray<Option>>();
-readonly selected = linkedSignal(() => this.options()[0] ?? null);
-```
-
-Кратко: `computed` — вычислить, `effect` — синхронизироваться с внешней системой, `linkedSignal` — хранить редактируемое
-зависимое состояние.
+`effect()` подходит для внешней системы, например синхронизации с графической библиотекой. Если каждый запуск открывает
+подписку или устанавливает таймер, зарегистрируйте освобождение ресурса через `onCleanup`: оно выполнится перед
+следующим запуском или при уничтожении effect. Для DOM, который должен быть уже отрисован, предусмотрен
+`afterRenderEffect()`. См. [linkedSignal](https://angular.dev/guide/signals/linked-signal) и
+[эффекты](https://angular.dev/guide/signals/effect).
 
 </td></tr></table>
 
@@ -5093,28 +5063,22 @@ httpResource() делает похожую модель для HttpClient.
 
 **Полный ответ**
 
-`resource()` связывает async loader с signal-параметрами и предоставляет `value`, `status`, `error` и loading state.
-`httpResource()` делает похожую модель для `HttpClient`.
+`resource()` связывает реактивные параметры с асинхронной операцией чтения; `httpResource()` использует HTTP-стек
+Angular, включая interceptors. В обоих случаях шаблон получает состояние загрузки, ошибку и результат. Если функция
+параметров возвращает `undefined`, запрос не выполняется и ресурс находится в состоянии idle.
 
-Они удобны, когда компоненту нужен один текущий async-result, зависящий от signals:
+При смене ID пользователя с A на B предыдущая загрузка отменяется. Для обычного `resource()` передавайте `abortSignal`
+из loader в `fetch`, иначе сама сетевая операция может продолжиться. Кроме того, `fetch` не считает HTTP 404 или 500
+отклоненным Promise: проверяйте `response.ok` до чтения ответа. В шаблоне проверяйте `hasValue()` перед чтением
+`value()`: в состоянии error такое чтение может выбросить ошибку.
 
-```ts
-readonly userId = input.required<string>();
+Для сохранения заказа не используйте реактивный ресурс: изменение параметров или уничтожение ресурса может отменить
+запрос, но не гарантирует отмену операции на сервере. Здесь нужна явная команда через `HttpClient`. RxJS удобен для
+событий, где важны политика конкуренции, повтор, порядок и комбинация потоков. Проверяйте статус API в целевой версии
+Angular; см. [resource](https://angular.dev/guide/signals/resource) и
+[httpResource](https://angular.dev/guide/http/http-resource).
 
-readonly user = resource({
-  params: () => ({id: this.userId()}),
-  loader: ({params, abortSignal}) =>
-    fetch(`/api/users/${params.id}`, {signal: abortSignal}).then((response) =>
-      response.json(),
-    ),
-});
-```
-
-RxJS предпочтительнее для сложных событий во времени: WebSocket, polling, debounce, объединение потоков,
-backpressure-подобные сценарии и явная композиция операторов.
-
-`resource()` и `httpResource()` развиваются между Angular 19–22, поэтому перед использованием проверяют статус API в
-целевой версии. На границе с существующим RxJS-кодом используют `toSignal()` и `toObservable()`.
+![Состояние ресурса при чтении и ошибке](assets/resource-read-state.png)
 
 </td></tr></table>
 
