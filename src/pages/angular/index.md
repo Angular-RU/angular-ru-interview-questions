@@ -7452,13 +7452,49 @@ Preloading загружает lazy chunks после initial navigation, что�
 
 **Полный ответ**
 
-Preloading загружает lazy chunks после initial navigation, чтобы будущий переход был быстрее.
+Preloading отделяет момент загрузки кода от момента перехода. После успешной навигации `RouterPreloader` обходит lazy
+routes; выбранная стратегия может загрузить `loadChildren` и `loadComponent` до первого посещения.
 
-- `NoPreloading` ничего не загружает заранее.
-- `PreloadAllModules` загружает все lazy routes.
-- Custom `PreloadingStrategy` учитывает route data, сеть, permissions и вероятность перехода.
+- `NoPreloading` — загрузка только при обращении к маршруту.
+- `PreloadAllModules` — предварительная загрузка доступных lazy routes.
+- Выборочная стратегия использует метаданные маршрута, вероятность перехода и бюджет сети.
 
-Preloading не активирует route и не должен бесконтрольно загружать тяжелые admin features мобильному пользователю.
+Например, загружаем заранее только явно отмеченные маршруты:
+
+```ts
+import {Injectable} from '@angular/core';
+import {PreloadingStrategy, Route, provideRouter, withPreloading} from '@angular/router';
+import {Observable, of} from 'rxjs';
+
+@Injectable({providedIn: 'root'})
+export class SelectivePreloading implements PreloadingStrategy {
+    public preload(route: Route, load: () => Observable<unknown>): Observable<unknown> {
+        return route.data?.['preload'] === true ? load() : of(null);
+    }
+}
+
+export const router = provideRouter(
+    [
+        {
+            path: 'catalog',
+            data: {preload: true},
+            loadComponent: () => import('./catalog').then((m) => m.Catalog),
+        },
+    ],
+    withPreloading(SelectivePreloading),
+);
+```
+
+Предзагрузка не активирует компонент и не выполняет его resolver. Она может занять канал связи и время обработки
+JavaScript; на медленной сети выгоднее загружать только вероятные следующие страницы.
+
+Важное отличие: `canMatch` проверяет выбор маршрута при навигации, но не запрещает его предзагрузку. В частности,
+`PreloadAllModules` способен скачать код выключенной фичи. Для ограничения загрузки нужна отдельная стратегия;
+конфиденциальные данные защищает сервер, а не наличие или отсутствие чанка в браузере.
+
+![Предзагрузка кода и выбор маршрута происходят независимо](assets/preloading-can-match.png)
+
+[Документация Angular: RouterPreloader](https://angular.dev/api/router/RouterPreloader).
 
 </td></tr></table>
 
@@ -7933,7 +7969,8 @@ callback, не хранить секреты в bundle, аккуратно ра�
 
 **Полный ответ**
 
-Сервис может хранить загруженные флаги в signal и предоставлять узкий API проверки:
+Флаг позволяет отделить поставку кода от включения функциональности. Сервис может хранить проверенный набор флагов в
+signal; компоненты читают его, не зная, где получена конфигурация.
 
 ```ts
 import {Injectable, signal} from '@angular/core';
@@ -7956,7 +7993,16 @@ export class FeatureFlagsService {
 }
 ```
 
-Для большого набора флагов полезны typed keys, schema validation и явные безопасные defaults.
+Например, старый checkout остается доступным по умолчанию, пока сервер не отдаст флаг новой версии. Тип TypeScript не
+проверяет JSON во время исполнения: перед `setFlags` нужно проверить ключи и значения. При ошибке сети сохраняем
+безопасное значение либо явно согласованный кеш. Если конфигурация определяет первый маршрут, загружаем ее до выбора
+маршрута или ожидаем результат в guard, а не переключаем интерфейс после случайного ответа.
+
+Флаги не дают права на серверную операцию. Даже если пользователь изменит значение в DevTools, API должен независимо
+проверить доступ. После завершения rollout удаляем ветку старого поведения и сам временный флаг, чтобы не поддерживать
+несколько комбинаций бесконечно.
+
+Проверяем обе ветки, отсутствие флага и недоступность источника конфигурации, а не только включенный сценарий.
 
 </td></tr></table>
 
@@ -8012,18 +8058,40 @@ export class CheckoutComponent {
 
 **Полный ответ**
 
-Функциональный `CanMatchFn` не даст Router выбрать route с выключенной фичей:
+Функциональный `CanMatchFn` определяет, подходит ли конкретная запись маршрута. Если guard возвращает `false`, Router
+продолжает искать совпадение, поэтому можно оставить две версии checkout на одном URL. Сначала должна стоять условная
+запись:
 
 ```ts
 import {inject} from '@angular/core';
-import {CanMatchFn} from '@angular/router';
+import {CanMatchFn, Routes} from '@angular/router';
 
 export const newCheckoutGuard: CanMatchFn = () =>
     inject(FeatureFlagsService).isEnabled('newCheckout');
+
+export const routes: Routes = [
+    {
+        path: 'checkout',
+        canMatch: [newCheckoutGuard],
+        loadComponent: () => import('./new-checkout').then((m) => m.NewCheckout),
+    },
+    {
+        path: 'checkout',
+        loadComponent: () => import('./old-checkout').then((m) => m.OldCheckout),
+    },
+];
 ```
 
-Flags config должен быть загружен до первой навигации или guard должен дождаться его асинхронно. Этот guard управляет
-навигацией, но не заменяет backend authorization.
+В отличие от `canActivate`, отказ `canMatch` не отменяет всю навигацию, если найден другой подходящий маршрут. Если
+альтернативы нет, Router перейдет к следующим записям, в том числе wildcard. Guard проверяется при распознавании
+маршрута, а изменение signal само по себе не перезапускает текущую навигацию и не заменяет уже открытый компонент.
+
+До первого прямого перехода на `/checkout` конфигурация должна быть известна либо guard должен дождаться конечного
+результата. Тестируем переход с выключенным флагом (старый компонент), с включенным (новый) и изменение флага между
+переходами. При `PreloadAllModules` код новой версии может быть уже загружен даже при отказе guard; это не активация
+маршрута и не авторизация.
+
+[Документация Angular: CanMatch](https://angular.dev/guide/routing/route-guards#canmatch).
 
 </td></tr></table>
 
