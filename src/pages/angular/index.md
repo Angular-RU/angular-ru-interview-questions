@@ -5505,22 +5505,34 @@ throttleTime.
 
 **Полный ответ**
 
-От finite streams (`HttpClient`, `first()`, `take(1)`) вручную отписываться не нужно. `AsyncPipe` и `toSignal()`
-управляют подпиской автоматически.
-
-От бесконечных streams в imperative subscription нужно отписаться:
+Завершившийся Observable освобождает свою подписку сам. Но даже конечный HTTP-запрос может выполняться в момент
+уничтожения компонента: поздний callback способен изменить уже неактуальное состояние. Отписка от незавершенного запроса
+`HttpClient` отменяет ожидание ответа и обычно сам запрос на клиенте, но не гарантирует отмену операции на сервере.
+`take(1)` и `first()` тоже не гарантируют завершение, пока источник ничего не испустил и не завершился.
 
 ```ts
 private readonly destroyRef = inject(DestroyRef);
 
 ngOnInit(): void {
-  this.events$
-    .pipe(takeUntilDestroyed(this.destroyRef))
-    .subscribe((event) => this.handle(event));
+    this.selectedId$
+        .pipe(
+            switchMap((id) => this.http.get<User>('/api/users/' + id)),
+            takeUntilDestroyed(this.destroyRef),
+        )
+        .subscribe((user) => this.user.set(user));
 }
 ```
 
-`takeUntilDestroyed()` завершает stream при уничтожении текущего injection context.
+В примере `switchMap` останавливает предыдущий запрос при изменении ID, а `takeUntilDestroyed` после него закрывает
+вместе и внешнюю, и текущую внутреннюю подписку при уничтожении компонента. Если поставить его до `switchMap`,
+завершение внешнего потока не обязательно остановит еще работающий внутренний Observable.
+
+`AsyncPipe` и `toSignal()` обычно управляют подпиской сами. Для ручных подписок явно выбирайте владельца жизненного
+цикла: `DestroyRef` root-сервиса живет дольше компонента. Вне injection context передавайте `DestroyRef` явно. См.
+[takeUntilDestroyed](https://angular.dev/api/core/rxjs-interop/takeUntilDestroyed) и
+[HttpClient](https://angular.dev/guide/http/making-requests).
+
+![Отмена внешней и вложенной подписки при уничтожении компонента](assets/rxjs-destroy-order.png)
 
 </td></tr></table>
 
@@ -5753,17 +5765,25 @@ HttpClient request, может выполниться заново для каж
 
 **Полный ответ**
 
-Multicasting позволяет нескольким subscribers разделять один source execution. Без этого cold Observable, например
-`HttpClient` request, может выполниться заново для каждой подписки.
+Cold Observable создает отдельное выполнение при каждой подписке. Например, два независимых `async` в шаблоне могут
+инициировать два запроса к одному URL. Multicasting позволяет подписчикам использовать одну подписку к источнику.
 
-В Angular чаще всего встречается `share()` или `shareReplay()`, но их нельзя применять механически:
+```ts
+readonly users$ = this.http.get<User[]>('/api/users').pipe(
+    shareReplay({bufferSize: 1, refCount: true}),
+);
+```
 
-- `share()` не кеширует прошлое значение;
-- `shareReplay()` может удерживать значение в памяти;
-- без `refCount` долгоживущий source может не остановиться, когда подписчиков больше нет.
+Если два компонента одновременно подписываются на этот экземпляр `users$`, запрос выполняется один раз; поздний
+подписчик получает последний сохраненный результат. В RxJS 7 `shareReplay` сохраняет успешно завершившийся результат:
+`refCount: true` отменяет еще активный source при уходе последнего подписчика, но не делает завершенный HTTP-кеш
+самостоятельно истекающим.
 
-Хороший ответ объясняет, что именно шарится: результат HTTP-запроса, WebSocket connection, expensive computation или
-template-facing stream.
+`share()` по умолчанию не повторяет предыдущие значения и сбрасывается после завершения, ошибки или потери всех
+подписчиков. Это удобно для долгоживущих событий, когда нет необходимости хранить предыдущий результат. Для WebSocket
+или interval проверяйте teardown после последней отписки; `shareReplay(1)` без `refCount: true` может оставить источник
+активным. Кеш должен иметь ограниченный срок жизни и правила обновления после мутации. См.
+[shareReplay](https://rxjs.dev/api/operators/shareReplay) и [share](https://rxjs.dev/api/operators/share).
 
 </td></tr></table>
 
@@ -5937,11 +5957,47 @@ route-level provider на общем parent route.
 
 **Полный ответ**
 
-Вынесите загрузку и кеш в сервис, который живет дольше конкретного route component: root service, feature provider или
-route-level provider на общем parent route.
+Кеш должен принадлежать сервису с подходящим временем жизни, а не экземпляру компонента. Общий parent route может
+предоставить один экземпляр сервиса для дочерних маршрутов; root-сервис удобен, если данные нужны в разных feature. Не
+рассчитывайте на то, что route provider обязательно уничтожается при каждом уходе с URL.
 
-Компоненты читают один и тот же stream/signal из сервиса. Ключ кеша должен учитывать params, пользователя и правила
-инвалидирования.
+Упрощенный пример кеша одного ресурса в пределах текущей пользовательской сессии:
+
+```ts
+@Injectable({providedIn: 'root'})
+export class UserCache {
+    private readonly http = inject(HttpClient);
+    private readonly entries = new Map<string, Observable<User>>();
+
+    get(id: string): Observable<User> {
+        let entry = this.entries.get(id);
+
+        if (!entry) {
+            entry = this.http
+                .get<User>('/api/users/' + encodeURIComponent(id))
+                .pipe(shareReplay({bufferSize: 1, refCount: true}));
+            this.entries.set(id, entry);
+        }
+
+        return entry;
+    }
+
+    clear(): void {
+        this.entries.clear();
+    }
+}
+```
+
+Два route component используют один Observable для одного ID. Для незавершенного запроса действует refCount; после
+успешного завершения повторная подписка получает сохраненный результат. При смене пользователя, tenant, прав или после
+успешной мутации кеш необходимо инвалидировать. Если ключ не учитывает границы сессии, состояние из прошлого аккаунта
+может попасть в новый интерфейс.
+
+В реальном приложении добавьте ограничение размера либо TTL, освобождайте старые entries и отменяйте подписки,
+привязанные к завершенной сессии. `clear()` в примере влияет только на последующие вызовы `get()`, он не отменяет
+существующие подписки. Для SSR не делайте кеш общим между независимыми запросами разных пользователей. См.
+[Route.providers](https://angular.dev/api/router/Route) и
+[Hierarchical injectors](https://angular.dev/guide/di/hierarchical-dependency-injection).
 
 </td></tr></table>
 
