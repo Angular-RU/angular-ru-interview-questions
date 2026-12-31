@@ -2420,8 +2420,54 @@ deployment target. Если нужен только client-side routing, framewo
 
 **Полный ответ**
 
-Когда состояние локально для одного компонента или небольшой ветки: открыта модалка, выбран tab, текст input. Если state
-не нужен другим distant features, не стоит сразу добавлять global store.
+Хранить локальный черновик формы в `useState` удобно до момента сохранения. Если несколько полей редактируются вместе,
+можно хранить объект; если соседнему компоненту нужен тот же черновик, поднимаем состояние к их общему родителю.
+Вычисляемые значения, например признак пустого заголовка, получаем при рендере, а не синхронизируем через отдельный
+state и effect.
+
+Есть важная особенность: начальное значение `useState` используется при создании экземпляра компонента. Если редактор с
+черновиком документа A получит props документа B в том же месте дерева, React сохранит старый черновик. Когда смена
+документа должна означать новый сеанс редактирования, укажите его идентификатор в `key`.
+
+```tsx
+import {useState, type ReactNode} from 'react';
+
+interface DocumentData {
+    id: string;
+    title: string;
+}
+
+function Editor({initialTitle}: {initialTitle: string}): ReactNode {
+    const [title, setTitle] = useState(initialTitle);
+
+    return (
+        <input
+            aria-label="Заголовок"
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+        />
+    );
+}
+
+function DocumentEditor({document}: {document: DocumentData}): ReactNode {
+    return (
+        <Editor
+            key={document.id}
+            initialTitle={document.title}
+        />
+    );
+}
+```
+
+![Как ключ документа управляет временем жизни черновика](assets/react-draft-identity.png)
+
+При обновлении props для того же документа ключ не меняется и пользовательский черновик сохраняется. При переходе к
+другому документу сбрасывается состояние всего поддерева редактора, включая DOM и фокус. Если нужно сохранять
+несохраненные изменения для нескольких документов, ключ уже недостаточен: храните отдельные черновики по ID выше
+редактора. Не используйте случайный ключ при каждом рендере.
+
+[Документация React: сохранение и сброс состояния](https://react.dev/learn/preserving-and-resetting-state),
+[выбор структуры состояния](https://react.dev/learn/choosing-the-state-structure).
 
 </td></tr></table>
 
@@ -2511,9 +2557,27 @@ shared state. Jotai может быть удобен для atom-based моде�
 
 **Полный ответ**
 
-Redux Toolkit подходит для сложного shared client state, strict conventions и devtools. Zustand проще для небольшого
-shared state. Jotai может быть удобен для atom-based модели. XState стоит брать, когда домен естественно описывается
-состояниями и переходами.
+Выбор определяется формой общего клиентского состояния и требованиями к изменениям, а не числом компонентов.
+
+| Библиотека    | Когда уместна                                                               | Что нужно спроектировать                                              |
+| ------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Redux Toolkit | Общие сущности, согласованные обновления, middleware и диагностика действий | Срезы, события, селекторы и минимальный набор хранимых данных         |
+| Zustand       | Общий клиентский store с подписками на выбранные части состояния            | Границы store, селекторы, правила обновления и время жизни экземпляра |
+| Jotai         | Независимые атомы и вычисляемые зависимости между ними                      | Состав атомов, их идентичность и область Provider                     |
+| XState        | Процесс с допустимыми переходами, событиями и состояниями                   | События, guard-условия, обработку ошибок и асинхронных операций       |
+
+Например, складской экран может показывать список товаров из серверного кэша и держать выбранные ID в локальном
+состоянии. Если панель массового редактирования и таблица находятся в разных ветках, Zustand или Redux Toolkit помогут
+разделить общий набор выбранных ID. Хранить в нем вторую копию товара необязательно.
+
+У мастера оформления заказа другой тип задачи. Когда запрос уже отправлен, повторное нажатие кнопки не должно запустить
+второй заказ. У состояния `submitting` нет разрешенного перехода по событию `SUBMIT`; ответ сервера должен привести к
+`success` или `error`. Для такого процесса явная машина состояний может быть удобнее набора булевых флагов. Она
+описывает локальные переходы, но не заменяет идемпотентность и валидацию на сервере.
+
+Ссылки: [Redux Style Guide](https://redux.js.org/style-guide/),
+[Zustand](https://zustand.docs.pmnd.rs/learn/guides/initialize-state-with-props),
+[Jotai atoms](https://jotai.org/docs/core/atom), [XState transitions](https://stately.ai/docs/xstate/v5/transitions).
 
 </td></tr></table>
 
@@ -2549,9 +2613,46 @@ state, URL state и domain transitions.
 
 **Полный ответ**
 
-В Angular shared state часто живет в injectable services и опирается на RxJS или signals. В React shared state обычно
-собирается из hooks, Context, store libraries и query layer. Главное в обоих мирах - разделять local UI state, server
-state, URL state и domain transitions.
+В Angular DI определяет, какой экземпляр сервиса получит потребитель. Signals или RxJS определяют, как потребитель
+узнает об изменении данных. В React контекст может передать экземпляр store в поддерево, а библиотека store отвечает за
+подписку на изменения. Поэтому `providedIn: 'root'` и один модульный store похожи по области жизни, но DI и store решают
+разные задачи.
+
+Рассмотрим две независимые панели редактирования. Сервис, предоставленный только в root, будет общим: изменение
+черновика в первой панели попадет во вторую. Провайдер компонента позволяет каждой панели получить свой экземпляр.
+
+```ts
+import {Component, Injectable, inject, signal} from '@angular/core';
+
+@Injectable({providedIn: 'root'})
+class DraftStore {
+    public readonly title = signal('');
+}
+
+@Component({
+    selector: 'draft-panel',
+    providers: [DraftStore],
+    template: `
+        <button (click)="store.title.set('Изменено')">Изменить</button>
+        <output>{{ store.title() }}</output>
+    `,
+})
+class DraftPanel {
+    protected readonly store = inject(DraftStore);
+}
+```
+
+Два экземпляра `<draft-panel />` имеют разные `DraftStore`, поэтому кнопка первой панели не меняет вывод во второй. В
+React для подобной изоляции можно создать отдельный store внутри Provider с ленивым инициализатором
+`useState(() => createStore(...))`. Дочерние компоненты используют его через Context и выбранный state selector. Один
+модульный store вне Provider эту изоляцию не обеспечит.
+
+При SSR модульный глобальный store с пользовательскими данными может оказаться общим для нескольких запросов одного
+процесса. Нужны отдельные экземпляры на запрос и согласованное начальное состояние при hydration.
+
+[Angular: иерархия инжекторов](https://angular.dev/guide/di/hierarchical-dependency-injection),
+[Zustand: создание store из props](https://zustand.docs.pmnd.rs/learn/guides/initialize-state-with-props),
+[Zustand и Next.js](https://zustand.docs.pmnd.rs/learn/guides/nextjs).
 
 </td></tr></table>
 
