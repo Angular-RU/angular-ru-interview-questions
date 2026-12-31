@@ -1157,16 +1157,36 @@ Angular Router - часть Angular platform, он тесно связан с DI
 
 **Полный ответ**
 
-Angular Router - часть Angular platform, он тесно связан с DI, guards, resolvers и lazy loading. React Router -
-отдельная библиотека для client-side routing. Ее выбирают и настраивают отдельно от React.
+Angular Router входит в платформу и использует DI для guard, resolver и сервисов. В React Router поведение зависит от
+выбранного режима. Например, Data Mode позволяет загрузить данные прямо при переходе, а не после монтирования
+компонента.
 
-```tsx
-createBrowserRouter([
-    {path: '/trips', element: <TripsPage />},
-    {path: '/trips/new', element: <NewTripPage />},
-    {path: '/trips/:tripId', element: <TripDetailsPage />},
-]);
+При переходе с `/trips/a` на `/trips/b` роутер отменяет предыдущий переход через `request.signal`. Передай этот сигнал в
+сетевой запрос внутри loader:
+
+```ts
+import type {LoaderFunctionArgs} from 'react-router';
+
+export async function tripLoader({params, request}: LoaderFunctionArgs) {
+    const response = await fetch(
+        `/api/trips/${encodeURIComponent(params.tripId ?? '')}`,
+        {
+            signal: request.signal,
+        },
+    );
+
+    if (!response.ok) {
+        throw new Response('Trip unavailable', {status: response.status});
+    }
+
+    return response.json();
+}
 ```
+
+Если транспорт игнорирует отмену, роутер все равно не должен показать запоздалые данные первого маршрута. Это не отмена
+уже выполненной серверной мутации. При миграции проверяй не только навигацию по Link, но и смену параметров до
+завершения loader, состояние загрузки и обработку HTTP-ошибок. См.
+[React Router: Race Conditions](https://reactrouter.com/explanation/race-conditions).
 
 </td></tr></table>
 
@@ -1591,8 +1611,18 @@ React Router - отдельный выбор стека. Angular Router - офи
 
 **Полный ответ**
 
-React Router - отдельный выбор стека. Angular Router - официальный router с guards, resolvers, DI и lazy loading как
-частью Angular architecture.
+Не переноси Angular guard механически в родительский loader React Router. Родительский и дочерний loaders могут
+выполняться параллельно; пока первый проверяет доступ, второй уже может начать загрузку данных.
+
+Например, при открытии `/private/42` родительский loader возвращает redirect на страницу входа. Это предотвращает показ
+итогового маршрута, но не гарантирует, что дочерняя загрузка не началась. Каждый защищенный серверный loader/action или
+API должен самостоятельно проверять полномочия, если эта проверка не выполнена подходящим серверным middleware.
+
+![Почему redirect из родительского loader не останавливает дочернюю загрузку](assets/react-router-parent-redirect.png)
+
+В тесте с `createMemoryRouter` задержи ответ родительского loader и проверь число обращений к дочернему. После redirect
+URL должен стать `/login`, но отдельный тест должен доказать отсутствие чтения защищенных данных при отказе в доступе.
+См. [React Router: Data Loading](https://reactrouter.com/start/framework/data-loading).
 
 </td></tr></table>
 
@@ -1944,8 +1974,22 @@ TanStack Start - fullstack framework из TanStack ecosystem вокруг TanSta
 
 **Полный ответ**
 
-В library mode React Router - это router для client-side navigation внутри приложения. В framework mode он становится
-ближе к application framework: появляются file routes, loaders, actions, server rendering и conventions вокруг данных.
+У React Router три режима. Термин library mode обычно объединяет варианты, где разработчик сам подключает роутер к
+приложению.
+
+| Режим       | Что добавляет                                                                                      | Кто управляет сборкой   |
+| ----------- | -------------------------------------------------------------------------------------------------- | ----------------------- |
+| Declarative | Сопоставление URL, Link, Navigate, Outlet                                                          | Приложение              |
+| Data        | Loader, action, pending state, fetcher, обработка ошибок                                           | Приложение              |
+| Framework   | Data Mode и Vite-плагин с модулями маршрутов, генерацией типов, splitting и стратегиями рендеринга | Интеграция React Router |
+
+Например, внутреннему SPA с отдельным API может хватить Data Mode: loader читает список до рендера, action обновляет
+запись, router повторно загружает данные. Для этого не нужны file routes и серверный runtime React Router.
+
+Framework Mode выбирают ради соглашений сборки, загрузки и рендеринга. При отключенном SSR возможен SPA-режим, но
+серверные и клиентские loaders/actions отличаются: в браузере нельзя размещать секреты или напрямую обращаться к
+серверной БД. См. [Picking a Mode](https://reactrouter.com/start/modes) и
+[SPA Mode](https://reactrouter.com/how-to/spa).
 
 </td></tr></table>
 
