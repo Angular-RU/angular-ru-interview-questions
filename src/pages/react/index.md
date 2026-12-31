@@ -2325,8 +2325,62 @@ state machine. Это не замена Redux, а способ сделать л
 
 **Полный ответ**
 
-Когда обновления связаны правилами и transitions становятся важнее отдельных setters: wizard, сложный фильтр, локальная
-state machine. Это не замена Redux, а способ сделать локальные изменения предсказуемее.
+Когда несколько событий изменяют связанные поля или должны соблюдать общие правила, удобнее описать переходы в одном
+reducer. Компонент вызывает `dispatch(action)`, а React передает reducer текущее состояние и действие. Результат
+становится новым состоянием.
+
+Например, количество товара ограничено доступным остатком. Если товар есть в наличии, обычное уменьшение не опускает
+количество ниже единицы:
+
+```tsx
+type Cart = {quantity: number; stock: number};
+type Action = {type: 'add' | 'remove'} | {type: 'stock'; value: number};
+
+function cartReducer(state: Cart, action: Action): Cart {
+    switch (action.type) {
+        case 'stock':
+            return {stock: action.value, quantity: Math.min(state.quantity, action.value)};
+        case 'add':
+            return state.quantity < state.stock ? {...state, quantity: state.quantity + 1} : state;
+        case 'remove':
+            return state.quantity > 1 ? {...state, quantity: state.quantity - 1} : state;
+    }
+}
+
+function CartQuantity() {
+    const [cart, dispatch] = useReducer(cartReducer, {quantity: 1, stock: 2});
+
+    return (
+        <>
+            <button
+                type="button"
+                aria-label="Уменьшить количество"
+                onClick={() => dispatch({type: 'remove'})}
+            >
+                −
+            </button>
+            <span>{cart.quantity}</span>
+            <button
+                type="button"
+                aria-label="Увеличить количество"
+                onClick={() => dispatch({type: 'add'})}
+            >
+                +
+            </button>
+        </>
+    );
+}
+```
+
+Если остаток стал нулевым, reducer устанавливает количество в ноль. При восстановлении остатка пользователь снова может
+добавить товар. В реальном приложении значения остатка нужно предварительно валидировать на границе API.
+
+![Переходы количества товара при изменении остатка](assets/cart-reducer-transitions.png)
+
+Reducer должен быть чистым: без запросов, таймеров и мутации предыдущего состояния. Это позволяет проверить правила
+отдельно от DOM. `useReducer` не делает состояние глобальным и не нужен для простого независимого флага.
+
+См. [Extracting State Logic into a Reducer](https://react.dev/learn/extracting-state-logic-into-a-reducer).
 
 </td></tr></table>
 
@@ -3736,8 +3790,29 @@ store. Server state - в query layer.
 
 **Полный ответ**
 
-UI logic можно держать в component или hook. Pure domain logic лучше вынести в module functions. Shared client state - в
-store. Server state - в query layer.
+Разделяйте логику по ответственности и времени жизни данных, а не по размеру файла.
+
+- Компонент отображает данные и связывает элементы UI с событиями.
+- Custom hook управляет реактивным поведением, например подпиской и ее очисткой, или связывает запрос со страницей.
+- Чистая TypeScript-функция описывает правила предметной области без React и браузера.
+- Store нужен, когда состояние принадлежит нескольким независимым частям интерфейса, а query layer управляет кешем
+  серверных данных и их обновлением.
+
+Например, расчет стоимости корзины можно вынести в функцию, которая принимает цену в минимальных денежных единицах и
+количество. Она работает в React, Angular и обычном Node.js (для примера предполагаем целые неотрицательные значения в
+пределах безопасного целого числа):
+
+```ts
+function total(items: readonly {price: number; quantity: number}[]): number {
+    return items.reduce((sum, item) => sum + item.price * item.quantity, 0);
+}
+```
+
+Не сохраняйте результат еще и в локальный state: при изменении количества легко забыть обновить сумму. Вычисляйте ее из
+текущих данных. Клиентская сумма служит для отображения, окончательную стоимость и разрешение операции проверяет сервер.
+
+Не каждую чистую функцию стоит оборачивать в hook или переносить в store. Если логика не использует React и не имеет
+самостоятельного состояния, обычный модуль проще тестировать и использовать повторно.
 
 </td></tr></table>
 
@@ -3844,8 +3919,51 @@ Profiler, затем измеряем эффект изменения. [useMemo]
 
 **Полный ответ**
 
-Делать API маленьким, называть props по домену, не смешивать data fetching с presentation, оставлять escape hatches для
-сложных cases.
+Начните с небольшого контракта: какие данные компонент получает, какие события сообщает и кто владеет состоянием.
+Компонент не должен знать endpoint, store или маршрут страницы, если его можно использовать без них.
+
+Пример счетчика товара: родитель владеет значением и решает, что делать при изменении.
+
+```tsx
+type QuantityProps = {
+    value: number;
+    max: number;
+    onChange: (next: number) => void;
+};
+
+function Quantity({value, max, onChange}: QuantityProps) {
+    return (
+        <div>
+            <button
+                type="button"
+                aria-label="Уменьшить количество"
+                disabled={value <= 1}
+                onClick={() => onChange(value - 1)}
+            >
+                −
+            </button>
+            <output>{value}</output>
+            <button
+                type="button"
+                aria-label="Увеличить количество"
+                disabled={value >= max}
+                onClick={() => onChange(value + 1)}
+            >
+                +
+            </button>
+        </div>
+    );
+}
+```
+
+При изменении `value` родителем компонент сразу отображает новое значение. Если скопировать его в `useState(value)`,
+последующие обновления props не изменят локальный счетчик.
+
+Диапазон и правила изменения значения контролирует владелец состояния: блокировка кнопки помогает пользователю, но сама
+по себе не гарантирует корректность данных. Варианты оформления можно передать через props или композицию с `children`,
+вместо добавления отдельного флага на каждую страницу.
+
+См. [Sharing State Between Components](https://react.dev/learn/sharing-state-between-components).
 
 </td></tr></table>
 
