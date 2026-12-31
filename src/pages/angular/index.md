@@ -16864,20 +16864,47 @@ saveClicks$
 
 **Полный ответ**
 
-**Что проверяет:** forms, reusable UI, accessibility, presentational component boundaries.
+Компонент ошибки получает текст и стабильный id поля от формы. Решение, когда показывать ошибку, остается у родителя:
+пустое обязательное поле может быть невалидным уже при открытии страницы, но до blur или попытки submit ругать
+пользователя рано.
 
-Компонент не должен сам искать произвольную форму в DOM и знать backend DTO. Лучше передать ему готовую view model
-ошибок или typed control, если это локальный form-field component.
+Например, у родителя есть `email: FormControl<string>` с `Validators.required` и `Validators.email`, а флаг `submitted`
+хранится в signal:
 
-Минимальные требования:
+```ts
+showError(): boolean {
+    return this.email.invalid && (this.email.touched || this.submitted());
+}
+```
 
-- показывать ошибки только после `touched`, submit attempt или явного внешнего флага;
-- иметь стабильные `id` для связи input и error через `aria-describedby`;
-- поддерживать server errors отдельно от sync validators;
-- не дублировать business validation, если она уже выражена в form schema;
-- оставаться presentational, а orchestration submit/loading/error держать выше.
+```html
+<label for="profile-email">Почта</label>
+<input
+    id="profile-email"
+    [attr.aria-describedby]="showError() ? 'profile-email-error' : null"
+    [attr.aria-invalid]="showError() ? 'true' : null"
+    [formControl]="email"
+/>
+<p
+    id="profile-email-error"
+    aria-live="polite"
+>
+    @if (showError()) {
+        {{ email.hasError('required') ? 'Укажите почту' : 'Неверный формат' }}
+    }
+</p>
+```
 
-Такой вопрос хорошо показывает, умеет ли кандидат проектировать маленький компонент как часть большого Angular flow.
+В реальном переиспользуемом компоненте id должен быть уникальным для экземпляра, а если у поля есть постоянная
+подсказка, ее id нужно сохранить в `aria-describedby` вместе с id ошибки. Live region остается в DOM, меняется только
+сообщение. Проверка атрибутов не доказывает, что все screen reader одинаково озвучат текст: это проверяется отдельно.
+
+Server error храню рядом с состоянием запроса и связываю с отправленным значением; поздняя ошибка старого значения не
+должна отображаться после редактирования. Если просто вызвать `setErrors`, следующее выполнение валидаторов может
+перезаписать эту ошибку. См. [AbstractControl.setErrors](https://angular.dev/api/forms/AbstractControl#setErrors).
+
+В тесте проверяю не только наличие текста, но и отсутствие ошибки у нетронутого поля, переход после blur/submit,
+исчезновение после исправления и восстановление исходного состояния после reset (в том числе сброс submitted).
 
 </td></tr></table>
 
@@ -16982,21 +17009,39 @@ this.user.update((user) => ({...user, name: 'Bob'}));
 
 **Полный ответ**
 
-**Что проверяет:** lifecycle, `takeUntilDestroyed()`, WebSocket/polling cleanup, partial failure handling.
+Сначала проверяю, растет ли количество активных подписок, таймеров, сокетов и listeners при уходе со страницы, повторном
+входе и logout. Сервис, который живет в root injector, не уничтожается при уходе из dashboard. Поэтому есть две границы
+очистки: сессия пользователя и жизнь компонента.
 
-Условие: dashboard живет всю пользовательскую сессию. Внутри есть три WebSocket stream, два polling interval и ручные
-subscriptions в обработчиках. Через 20 минут вкладка начинает потреблять слишком много памяти.
+```ts
+session$
+    .pipe(
+        switchMap((session) => {
+            this.metric.set(null);
 
-Хорошее решение:
+            return session ? connect(session) : EMPTY;
+        }),
+        takeUntilDestroyed(this.destroyRef),
+    )
+    .subscribe((metric) => this.metric.set(metric));
+```
 
-- найти все manual `subscribe()`, `setInterval`, DOM listeners и сторонние callbacks;
-- перевести template-facing streams на `async` pipe или signal boundary;
-- для ручных subscriptions использовать `takeUntilDestroyed()` рядом с местом подписки;
-- закрывать WebSocket/service resources при logout, а не только при destroy компонента;
-- проверить heap snapshots и Angular DevTools Profiler после фикса.
+Здесь `session$` испускает null при logout, а `connect` возвращает Observable с teardown, который закрывает или
+отсоединяет принадлежащий этой подписке ресурс. При logout switchMap отменяет активный источник; при destroy то же
+делает внешняя отписка. Если поставить `takeUntilDestroyed` перед switchMap, внешний поток завершится, но долгоживущий
+внутренний источник может продолжить работу. Проверить это можно счетчиком teardown и поздним событием.
 
-Отдельно стоит обработать ошибки каждого stream локально. Один упавший источник не должен превращать весь dashboard в
-пустой экран.
+![Отписка на границах сессии и компонента](assets/dashboard-teardown.png)
+
+Для polling использую timer с явной политикой конкурентности (например, exhaustMap, если повторный тик нужно
+проигнорировать до ответа). Обрабатываю ошибки отдельного запроса внутри него, иначе одна ошибка завершит polling.
+Каждый виджет должен иметь собственное состояние ошибки, чтобы падение одного WebSocket не гасило весь dashboard. На
+logout закрываю принадлежащие сессии ресурсы в их владельце, а не только подписку на общий Subject.
+
+В тесте повторяю mount/unmount и logout/login: число активных ресурсов после каждого цикла возвращается к исходному.
+Heap snapshots пригодятся для поиска удерживающих объектов, если счетчики уже сошлись, но память все равно растет. См.
+[takeUntilDestroyed](https://angular.dev/api/core/rxjs-interop/takeUntilDestroyed) и контракт
+[switchMap](https://rxjs.dev/api/operators/switchMap).
 
 </td></tr></table>
 
