@@ -3195,8 +3195,53 @@ RTL помогает тестировать поведение компонен�
 
 **Полный ответ**
 
-RTL помогает тестировать поведение компонента глазами пользователя: текст, роли, формы, клики, ошибки. Она намеренно
-отталкивает от проверки internal state и implementation details.
+React Testing Library рендерит React-компонент в DOM и дает запросы к элементам через доступные роли, имена и текст.
+Тест проверяет контракт интерфейса, а не то, как внутри компонента устроен state.
+
+Например, после нажатия кнопки пользователь должен увидеть новый статус. Условно моделируем сохранение локально, без
+HTTP:
+
+```tsx
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {useState} from 'react';
+import {cleanup, render, screen} from '@testing-library/react';
+import {userEvent} from '@testing-library/user-event';
+
+function SaveButton() {
+    const [saved, setSaved] = useState(false);
+
+    return (
+        <>
+            <button onClick={() => setSaved(true)}>Сохранить</button>
+            <div role="status">{saved ? 'Сохранено' : 'Не сохранено'}</div>
+        </>
+    );
+}
+
+test('показывает результат сохранения', async () => {
+    const user = userEvent.setup();
+
+    try {
+        render(<SaveButton />);
+        assert.equal(screen.getByRole('status').textContent, 'Не сохранено');
+        await user.click(screen.getByRole('button', {name: 'Сохранить'}));
+        assert.equal(screen.getByRole('status').textContent, 'Сохранено');
+    } finally {
+        cleanup();
+    }
+});
+```
+
+Пример предполагает настроенное DOM-окружение (например, jsdom). Для асинхронного появления элемента используйте
+`findByRole` или `findByText`, для синхронного поиска — `getByRole`, для проверки отсутствия — `queryByRole`. Не ищите
+кнопку по внутреннему CSS-классу: переименование класса не меняет ее поведение.
+
+В jsdom нельзя надежно проверить реальную геометрию, перекрытие элементов, скролл или поведение браузерного фокуса в
+сложных виджетах. Для таких случаев нужен тест в браузере.
+
+См. [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/) и
+[типы запросов](https://testing-library.com/docs/queries/about/).
 
 </td></tr></table>
 
@@ -3231,8 +3276,62 @@ integration tests, где важна реалистичная работа API l
 
 **Полный ответ**
 
-MSW перехватывает network requests и позволяет тестировать UI без настоящего backend. Это удобно для component и
-integration tests, где важна реалистичная работа API layer.
+Mock Service Worker подменяет ответы на границе HTTP. В браузере библиотека использует Service Worker, в Node.js —
+механизм перехвата запросов. Код приложения продолжает вызывать `fetch` или свой HTTP-клиент.
+
+Это полезно для проверки загрузки, ошибок сервера и формата ответа без подмены hook или API-функции в каждом тесте.
+Например, один и тот же клиент должен прочитать список поездок и отклонить ответ с HTTP 503 (MSW 3.x):
+
+```ts
+import assert from 'node:assert/strict';
+import {after, afterEach, before, test} from 'node:test';
+import {http, HttpResponse} from 'msw';
+import {setupServer} from 'msw/node';
+
+const url = 'https://example.test/api/trips';
+const server = setupServer(http.get(url, () => HttpResponse.json([{id: 1}])));
+
+async function loadTrips() {
+    const response = await fetch(url);
+
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+
+    return response.json();
+}
+
+before(() => server.listen({onUnhandledFrame: 'error'}));
+afterEach(() => server.resetHandlers());
+after(() => server.close());
+
+test('загрузить поездки', async () => {
+    assert.deepEqual(await loadTrips(), [{id: 1}]);
+});
+
+test('обработать ошибку сервера', async () => {
+    server.use(http.get(url, () => new HttpResponse(null, {status: 503})));
+
+    await assert.rejects(loadTrips, /HTTP 503/);
+});
+
+test('следующий тест получает исходный ответ', async () => {
+    assert.deepEqual(await loadTrips(), [{id: 1}]);
+});
+```
+
+![Граница подмены HTTP-запроса в тесте](assets/msw-network-boundary.png)
+
+`fetch` сам не отклоняет Promise при статусах 4xx/5xx, поэтому проверка `response.ok` необходима. Сброс обработчиков
+после каждого теста предотвращает утечку сценария 503 в следующий тест. Необработанные запросы следует считать ошибкой
+теста, чтобы ошибочный URL не привел к незапланированному обращению в сеть. В MSW 2.x эта настройка называется
+`onUnhandledRequest`, в 3.x — `onUnhandledFrame`. См.
+[руководство по миграции](https://mswjs.io/docs/migrations/2.x-to-3.x/).
+
+MSW не доказывает, что настоящий backend соответствует заявленному контракту. Для проверки совместимости схемы,
+авторизации и реальной интеграции нужны отдельные тесты.
+
+См. [интеграция MSW с Node.js](https://mswjs.io/guides/integrations/node).
 
 </td></tr></table>
 
@@ -4669,8 +4768,27 @@ query layer tests.
 
 **Полный ответ**
 
-Pure logic покрыть unit tests, components - behavior tests, critical flows - Playwright, data fetching - mock server или
-query layer tests.
+Выбирайте уровень по типу ошибки, которую хотите обнаружить. Например, для страницы бронирования:
+
+| Уровень          | Что проверить                                                 | Чего он не доказывает                    |
+| ---------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| Unit             | Правило расчета стоимости и запрет недоступной даты           | Что кнопка вызывает нужное действие      |
+| Компонент        | Отправка формы, валидация, отображение ошибки                 | Поведение реальной верстки в браузере    |
+| Интеграция с MSW | Загрузка, HTTP 503, повторная попытка, правильный URL         | Что сервер возвращает именно такую схему |
+| E2E              | Полный путь в браузере: выбор даты, подтверждение и результат | Исчерпывающее покрытие всех ветвей       |
+
+Для компонентных тестов рендерите реальный UI с нужными провайдерами. Не заменяйте проверяемую логику mock-объектом:
+если подменить саму функцию сохранения, тест не обнаружит ошибочный endpoint или формат запроса.
+
+Для E2E выбирайте несколько важных пользовательских путей и, где требуется реальный backend, используйте отдельное
+тестовое окружение. Playwright можно применять и с сетевыми заглушками, но такой тест проверяет браузерный сценарий, а
+не совместимость с живым сервером. Проверка `expect(...).toHaveText(...)` может ожидать изменение состояния интерфейса
+без произвольных пауз.
+
+Не нужно повторять все тесты на каждом уровне. Проверяйте бизнес-правила дешево, а на более дорогом уровне — то, что не
+видно изолированной функции: доступность кнопки, обработку ответа, навигацию и итог для пользователя.
+
+См. [Playwright: подмена сетевых запросов](https://playwright.dev/docs/mock).
 
 </td></tr></table>
 
