@@ -11587,17 +11587,21 @@ Application знает конкретный продукт, routes, backend и �
 
 **Полный ответ**
 
-Application знает конкретный продукт, routes, backend и окружение. Library должна работать в разных приложениях и
-версиях конфигурации.
+Приложение может напрямую обращаться к своему backend и знать структуру конкретной страницы. Переиспользуемая библиотека
+должна получать подобные зависимости через публичные параметры или DI. Например, компонент таблицы принимает данные и
+сообщает о сортировке, а HTTP-запрос остается в приложении. Иначе при подключении в другом продукте придется подменять
+внутренние сервисы таблицы.
 
-Для библиотеки важнее:
+Библиотека Angular поставляется в виде пакета. В
+[Angular Package Format](https://angular.dev/tools/libraries/angular-package-format) описаны entry points, ESM,
+декларации типов и частичная компиляция Ivy. Angular-зависимости, необходимые для работы библиотеки, обычно указывают в
+`peerDependencies`, чтобы использовать экземпляр Angular потребителя. Совместимость с версией Angular из peer range все
+равно надо проверять на настоящем consumer build.
 
-- узкий public API;
-- backward compatibility;
-- accessibility и theming;
-- отсутствие product-specific dependencies;
-- tree shaking и peer dependencies;
-- migrations и документация.
+У библиотеки больше требований к обратной совместимости: selector, inputs, outputs, типы, клавиатурное поведение и
+заявленные CSS-токены могут стать частью контракта. Тесты должны проверять и эти границы. Локальный import исходников
+через TS path alias не заменяет установку собранного npm-пакета: такой alias может скрыть отсутствие нужного файла или
+экспорта в артефакте. См. [рекомендации по Angular libraries](https://angular.dev/tools/libraries/creating-libraries).
 
 </td></tr></table>
 
@@ -11640,16 +11644,29 @@ Public API — imports, components, directives, tokens и types, которые 
 
 **Полный ответ**
 
-Public API — imports, components, directives, tokens и types, которые библиотека обещает поддерживать.
+Публичный API определяет, к чему потребители могут привязать свой код. В Angular библиотеке это не только TypeScript
+exports, но и selector, input/output, DI tokens, типы и документированное поведение компонентов.
 
-Экспорт внутренних helpers:
+У пакета могут быть основной и вторичные entry points. Например, `@demo/ui` экспортирует компоненты, а
+`@demo/ui/testing` содержит harness для тестов. Упрощенное представление поля `exports` в уже собранном пакете:
 
-- связывает руки рефакторингу;
-- увеличивает документацию и test surface;
-- создает случайные зависимости пользователей;
-- усложняет breaking changes.
+```json
+{
+    "exports": {
+        ".": "./index.js",
+        "./testing": "./testing.js"
+    }
+}
+```
 
-Потребители импортируют только из package entry points, а не из внутренних путей.
+В реальном [Angular Package Format](https://angular.dev/tools/libraries/angular-package-format) entry points также
+указывают декларации типов и скомпилированные файлы. Сборщик библиотеки генерирует эти пути. Даже если `internal.js`
+физически присутствует в пакете, стандартное разрешение модулей Node отклонит импорт `@demo/ui/internal` с
+`ERR_PACKAGE_PATH_NOT_EXPORTED`. TypeScript path alias, ведущий напрямую к исходникам, может обойти такую проверку,
+поэтому проверяют именно упакованный consumer.
+
+Если экспортировать внутренний helper или тип для удобства, его изменение позже может сломать проекты пользователей.
+Экспортировать стоит то, что библиотека намерена документировать, тестировать и поддерживать.
 
 </td></tr></table>
 
@@ -11718,16 +11735,24 @@ Breaking change требует изменения кода потребител�
 
 **Полный ответ**
 
-Breaking change требует изменения кода потребителя: удаление export, изменение selector/input, поведения, CSS contract
-или поддерживаемых версий.
+Breaking change определяется заявленным публичным контрактом, а не размером diff. Например, удаление `ui-button`,
+переименование его input или изменение документированного значения по умолчанию может изменить поведение приложения без
+ошибки TypeScript. Сужение поддерживаемого диапазона Angular в `peerDependencies` тоже исключает часть ранее
+поддерживаемых потребителей.
 
-Semantic Versioning:
+По [SemVer 2.0.0](https://semver.org/spec/v2.0.0.html) для стабильного API:
 
-- patch — совместимое исправление;
-- minor — совместимая функциональность;
-- major — breaking changes.
+- `1.4.2 → 1.4.3`: совместимое исправление ошибки;
+- `1.4.2 → 1.5.0`: новое совместимое API или объявление устаревшего API;
+- `1.4.2 → 2.0.0`: несовместимое изменение публичного API.
 
-Перед major нужны deprecation period, migration guide, schematics и automated tests совместимости.
+Версии `0.x` имеют другие гарантии: SemVer не требует стабильности API до 1.0.0. Политику совместимости таких пакетов
+стоит описать отдельно.
+
+Например, сначала ввести новый input, оставить старый как совместимый alias, пометить его deprecated в minor-релизе,
+затем убрать в следующем major после предупреждения и при необходимости предоставить migration. Проверяют не только
+типы, но и шаблоны, CSS-токены, сценарии клавиатуры и supported version matrix. Совместимый consumer предыдущей версии
+должен собираться и работать без изменений на patch/minor.
 
 </td></tr></table>
 
@@ -11744,16 +11769,61 @@ factory:
 
 **Полный ответ**
 
-Локальные параметры передают inputs. Общую конфигурацию библиотеки предоставляют через typed `InjectionToken` и provider
-factory:
+Для повторяемых defaults удобно использовать один типизированный токен. Компонент получает конфигурацию из ближайшего
+инжектора, но инстанс может переопределить отдельный параметр через input.
 
 ```ts
-export const provideUiConfig = (config: UiConfig): EnvironmentProviders =>
-    makeEnvironmentProviders([{provide: UI_CONFIG, useValue: config}]);
+import {
+    Component,
+    computed,
+    EnvironmentProviders,
+    inject,
+    InjectionToken,
+    input,
+    makeEnvironmentProviders,
+} from '@angular/core';
+
+export interface UiConfig {
+    readonly showIcon: boolean;
+    readonly density: 'compact' | 'comfortable';
+}
+
+const DEFAULTS: UiConfig = {showIcon: true, density: 'comfortable'};
+
+export const UI_CONFIG = new InjectionToken<UiConfig>('UI_CONFIG', {
+    factory: () => DEFAULTS,
+});
+
+export function provideUiConfig(config: Partial<UiConfig>): EnvironmentProviders {
+    return makeEnvironmentProviders([
+        {provide: UI_CONFIG, useValue: {...DEFAULTS, ...config}},
+    ]);
+}
+
+@Component({
+    selector: 'ui-button',
+    template: '<button>{{ icon() ? "icon" : "no icon" }}</button>',
+})
+export class UiButton {
+    private readonly config = inject(UI_CONFIG);
+    readonly showIcon = input<boolean>();
+    readonly icon = computed(() => this.showIcon() ?? this.config.showIcon);
+}
 ```
 
-Defaults должны быть явными, config — readonly, а локальный input может переопределять глобальное значение. Не следует
-превращать один компонент в десятки boolean flags; варианты моделируют union types.
+![Приоритет входного параметра над конфигурацией ближайшего инжектора](assets/library-config-priority.png)
+
+`provideUiConfig({showIcon: false})` можно зарегистрировать в конфигурации приложения или в `Route.providers`.
+`EnvironmentProviders` нельзя передать в `Component.providers`. В этом примере новый provider заменяет конфигурацию
+целиком, заполняя отсутствующие поля значениями библиотеки. Если нужен частичный override относительно родительской
+конфигурации, придется явно получить ее из родительского инжектора.
+
+Важно использовать `??`, а не `||`: при `showIcon=false` компонент должен уважать это значение, даже если глобально
+иконки включены. В тесте задают глобальный default, создают компонент, меняют input через
+`componentRef.setInput('showIcon', false)` и проверяют результат. Ссылки:
+[InjectionToken](https://angular.dev/api/core/InjectionToken),
+[EnvironmentProviders](https://angular.dev/api/core/EnvironmentProviders),
+[signal inputs](https://angular.dev/guide/components/inputs).
 
 </td></tr></table>
 
