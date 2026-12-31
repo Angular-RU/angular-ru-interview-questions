@@ -1411,8 +1411,38 @@ Lifecycle hooks Angular привязаны к lifecycle class component/directiv
 
 **Полный ответ**
 
-Lifecycle hooks Angular привязаны к lifecycle class component/directive. `useEffect` описывает синхронизацию с внешним
-миром после render-а и повторяется при изменении dependencies. Он не является полным аналогом `ngOnInit`.
+В Angular `ngOnInit` вызывается один раз после инициализации входных параметров, а `ngOnDestroy` перед уничтожением
+компонента. `useEffect` в React привязан к синхронизации с внешней системой: React выполняет setup после commit, а при
+изменении зависимости сначала вызывает предыдущий cleanup.
+
+Например, подписка должна переключиться вместе с выбранной комнатой:
+
+```tsx
+import {useEffect} from 'react';
+
+export function Room({room, source}: {room: string; source: EventTarget}) {
+    useEffect(() => {
+        const receive = () => console.log(room);
+
+        source.addEventListener(room, receive);
+
+        return () => source.removeEventListener(room, receive);
+    }, [room, source]);
+
+    return <p>{room}</p>;
+}
+```
+
+При переходе из комнаты A в B обработчик A снимается; при размонтировании снимается обработчик B. Если удалить `room` из
+зависимостей, подписка может остаться на старой комнате. В Angular аналогичную смену подписки можно выразить через
+`effect` с cleanup или `switchMap`; одного `ngOnInit` недостаточно.
+
+В Strict Mode React в разработке дополнительно проверяет симметрию setup/cleanup. Эффект не должен отправлять платеж или
+другую необратимую команду только потому, что компонент отобразился. Для таких операций нужен обработчик
+пользовательского действия.
+
+Подробнее: [жизненный цикл эффектов React](https://react.dev/learn/lifecycle-of-reactive-effects),
+[жизненный цикл Angular-компонентов](https://angular.dev/guide/components/lifecycle).
 
 </td></tr></table>
 
@@ -1579,8 +1609,47 @@ React state обновляется setter-ом и вызывает render compon
 
 **Полный ответ**
 
-React state обновляется setter-ом и вызывает render component subtree. Angular signals хранят reactive value и точнее
-связывают чтения с зависимостями. В обоих случаях важно не мутировать объекты незаметно.
+React передает функции компонента снимок состояния текущего render. Setter ставит обновление в очередь; локальная
+переменная из этого render не меняется. Angular Signal предоставляет функцию чтения текущего значения, а `set` и
+`update` синхронно изменяют значение сигнала (это не означает немедленную перерисовку DOM).
+
+```tsx
+import {useState} from 'react';
+
+export function Counter() {
+    const [count, setCount] = useState(0);
+
+    function addTwo() {
+        setCount(count + 1);
+        setCount(count + 1);
+    }
+
+    return <button onClick={addTwo}>{count}</button>;
+}
+```
+
+При начальном нуле один клик покажет 1: оба вызова передали одно и то же число. Чтобы прибавить два, используйте два
+функциональных обновления `setCount(previous => previous + 1)`: React применит их последовательно.
+
+```ts
+import {signal} from '@angular/core';
+
+const count = signal(0);
+
+count.update((value) => value + 1);
+count.update((value) => value + 1);
+
+console.log(count()); // 2
+```
+
+Если сигнал читается в шаблоне, Angular учитывает эту зависимость при обновлении представления. В React setter планирует
+новый render; он не меняет уже созданные замыкания. Обе модели требуют аккуратности при изменении объектов, потому что
+идентичность ссылки может участвовать в проверке изменений.
+
+![Два обновления состояния React и Angular](assets/react-angular-state-updates.png)
+
+Подробнее: [очередь обновлений React](https://react.dev/learn/queueing-a-series-of-state-updates),
+[Angular Signals](https://angular.dev/guide/signals).
 
 </td></tr></table>
 
@@ -3946,8 +4015,34 @@ Signals дают fine-grained reactivity, React чаще re-render-ит componen
 
 **Полный ответ**
 
-Signals дают fine-grained reactivity, React чаще re-render-ит component function. `useMemo` и `useCallback` помогают
-стабилизировать дорогие вычисления и ссылки, но не заменяют state.
+Angular `computed` отслеживает только те сигналы, которые были прочитаны при последнем вычислении. Результат вычисляется
+лениво и кэшируется. React `useMemo` получает явный массив зависимостей и сравнивает их с предыдущими через `Object.is`.
+
+```ts
+import {computed, signal} from '@angular/core';
+
+const expanded = signal(false);
+const details = signal('Отчет');
+const title = computed(() => (expanded() ? details() : 'Свернуто'));
+
+title(); // Свернуто
+details.set('Новый отчет');
+title(); // Свернуто
+expanded.set(true);
+title(); // Новый отчет
+```
+
+Пока блок свернут, изменение `details` не инвалидирует `title`, потому что функция его не читала. В React аналогичное
+вычисление `useMemo(() => expanded ? details : 'Свернуто', [expanded, details])` при изменении `details` пересчитается
+даже в свернутом состоянии. Можно избежать дорогой работы, вынеся ее в условно отображаемый дочерний компонент.
+
+Измеряйте работу на реальном экране: вызов функции компонента, пересчет значения и обновление DOM - разные события.
+`useMemo` не гарантирует сохранность кэша и не следует использовать как хранилище состояния. Для дешевого условия
+достаточно обычного выражения в render.
+
+Подробнее:
+[динамические зависимости computed](https://angular.dev/guide/signals#computed-signal-dependencies-are-dynamic),
+[useMemo](https://react.dev/reference/react/useMemo).
 
 </td></tr></table>
 
