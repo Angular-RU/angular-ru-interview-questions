@@ -10724,11 +10724,40 @@ response через `flush`, а при promise dependency — явно разр�
 
 **Полный ответ**
 
-Если тестируемый компонент зависит от NgModule-based library, можно импортировать настоящий testing module или заменить
-тяжелую зависимость lightweight stub component/directive/pipe.
+NgModule может одновременно предоставлять компоненты, директивы, pipes и DI providers. Выберите, что именно мешает
+тесту: если нужен только fake HTTP-сервиса, нет смысла заменять весь UI-модуль.
 
-Для standalone components часто проще использовать `TestBed.overrideComponent()` и заменить конкретный import. Не
-мокайте весь модуль, если достаточно замокать сервис или один UI-компонент.
+Например, standalone Host импортирует модуль старой библиотеки, который экспортирует `<heavy-widget [value]="7" />`.
+Чтобы проверить Host без тяжелой реализации, замените именно этот import до создания fixture:
+
+```ts
+@Component({
+    selector: 'heavy-widget',
+    template: 'stub {{ value() }}',
+})
+class StubWidget {
+    readonly value = input.required<number>();
+}
+
+TestBed.overrideComponent(Host, {
+    remove: {imports: [HeavyModule]},
+    add: {imports: [StubWidget]},
+});
+
+const fixture = TestBed.createComponent(Host);
+fixture.detectChanges();
+expect(fixture.nativeElement.textContent).toContain('stub 7');
+```
+
+Stub сохраняет selector и поддерживаемый входной контракт. Если Host передает значение через alias или слушает output,
+stub должен поддерживать и их. Убрать реальный import важно: иначе две декларации с одинаковым selector конфликтуют.
+
+Для настоящего NgModule есть `overrideModule()`, которым можно модифицировать его metadata, но модуль может одновременно
+экспортировать и другие зависимости. `set` заменяет весь указанный массив metadata; `remove/add` позволяют точечную
+замену. Не скрывайте отсутствие настоящего input через NO_ERRORS_SCHEMA: успешная сборка такого теста ничего не говорит
+о правильном binding.
+
+[Angular: TestBed](https://angular.dev/api/core/testing/TestBed).
 
 </td></tr></table>
 
@@ -12675,16 +12704,75 @@ selectors, imports или конфигурацию.
 
 **Полный ответ**
 
-Schematics автоматизируют изменения workspace и consumer code. Migration нужна, когда новая версия меняет API,
-selectors, imports или конфигурацию.
+У schematics три разные точки входа: `ng add` помогает подключить библиотеку, `ng generate` создает ее артефакты, а
+`ng update` запускает подходящие versioned migrations при обновлении пакета. В опубликованном package.json библиотека
+указывает соответствующие коллекции (`schematics` для generate, `ng-update.migrations` для update). Код исполняется
+через CLI при явной операции разработчика, а не при импорте компонента в браузере.
 
-Хорошая migration:
+Допустим, библиотека переименовала экспорт OldButton в NewButton. Миграция может заменить только имя импорта и оставить
+локальное имя, чтобы не переписывать все его использования:
 
-- идемпотентна;
-- сохраняет форматирование и комментарии;
-- имеет fixtures/snapshot tests;
-- сообщает о случаях, которые нельзя исправить автоматически;
-- не меняет несвязанный код.
+```ts
+import {Tree} from '@angular-devkit/schematics';
+import ts from 'typescript';
+
+export function migrate(tree: Tree, path: string): void {
+    const source = ts.createSourceFile(
+        path,
+        tree.readText(path),
+        ts.ScriptTarget.Latest,
+        true,
+    );
+    const update = tree.beginUpdate(path);
+
+    for (const statement of source.statements) {
+        if (
+            !ts.isImportDeclaration(statement) ||
+            !ts.isStringLiteral(statement.moduleSpecifier) ||
+            statement.moduleSpecifier.text !== 'ui-kit'
+        ) {
+            continue;
+        }
+
+        const bindings = statement.importClause?.namedBindings;
+
+        if (!bindings || !ts.isNamedImports(bindings)) {
+            continue;
+        }
+
+        for (const element of bindings.elements) {
+            const imported = element.propertyName ?? element.name;
+
+            if (imported.text !== 'OldButton') {
+                continue;
+            }
+
+            const replacement = element.propertyName
+                ? 'NewButton'
+                : 'NewButton as OldButton';
+
+            update.remove(imported.getStart(source), imported.getWidth(source));
+            update.insertLeft(imported.getStart(source), replacement);
+        }
+    }
+
+    tree.commitUpdate(update);
+}
+```
+
+Это узкий пример обработки одного файла с named imports, не готовая миграция всего workspace. Re-exports, namespace
+imports, шаблоны, динамический import и неоднозначные случаи требуют отдельного анализа. Правило обхода workspace должно
+ограничивать изменяемые проекты и файлы; нерешенные случаи нужно сообщать разработчику.
+
+Тест на виртуальном `Tree` проверяет, что сохранились комментарии, alias, type-only imports и импорт одноименного
+экспорта из другого пакета. Повторный запуск оставляет результат неизменным. Простая глобальная замена текста ломает эти
+контракты. При реальном выпуске дополнительно проверяют обновление consumer с предыдущей поддерживаемой версии, сборку
+после миграции и повторный запуск; CLI может также форматировать измененные файлы.
+
+[Angular: schematics for libraries](https://angular.dev/tools/cli/schematics-for-libraries),
+[generating code using schematics](https://angular.dev/tools/cli/schematics).
+
+![Миграция меняет только имя импорта конкретной библиотеки](assets/schematic-import-migration.png)
 
 </td></tr></table>
 
@@ -12700,17 +12788,28 @@ selectors, imports или конфигурацию.
 
 **Полный ответ**
 
-Для каждого public component нужны:
+Для public component полезно документировать не каждое поле исходника, а контракт, на который опирается потребитель:
+imports/providers, inputs/outputs, клавиатуру, accessibility, theming, ограничения и изменения API.
 
-- назначение и ограничения;
-- imports/providers;
-- inputs, outputs и examples;
-- accessibility и keyboard behavior;
-- theming contract;
-- migration/deprecation notes.
+Для Datepicker, например, нужны несколько независимых проверок:
 
-Тестируют behavior, harness API, forms integration, overlays, SSR и visual states. Demo/documentation app одновременно
-служит integration consumer, но не заменяет automated tests.
+- Тест компонента проверяет выбор даты, disabled состояние и событие изменения, используя реальный шаблон.
+- Тест с FormControl проверяет начальное значение, запись из модели, ввод пользователя и передачу touched/disabled.
+- Браузерный сценарий проверяет открытие календаря, фокус, выбор с клавиатуры и закрытие; DOM-эмуляция не подтверждает
+  реальный layout и порядок focus.
+- Отдельный consumer устанавливает собранный пакет, импортирует его публичный entry point и проходит production build.
+  Это ловит ошибку упаковки, которую import прямо из исходников не обнаружит.
+
+Если библиотека предоставляет публичный Component Harness, он тоже является контрактом: убедитесь, что метод выбора
+действительно взаимодействует с control и что getValue читает наблюдаемое состояние. Не делайте harness оберткой над
+вызовом приватного метода. Для CDK overlay, который рендерится вне host fixture, у TestbedHarnessEnvironment есть
+`documentRootLoader(fixture)`; обычный loader ограничен деревом fixture.
+
+Demo показывает сценарий и позволяет проверить интеграцию, но без assertions не сообщает, что результат изменился при
+рефакторинге. К каждой обнаруженной регрессии добавляйте проверку на самом дешевом уровне, способном ее воспроизвести.
+
+[Angular: creating component harnesses](https://angular.dev/guide/testing/creating-component-harnesses),
+[using component harnesses](https://angular.dev/guide/testing/using-component-harnesses).
 
 </td></tr></table>
 
