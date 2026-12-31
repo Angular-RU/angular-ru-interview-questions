@@ -17057,20 +17057,51 @@ Heap snapshots пригодятся для поиска удерживающих
 
 **Полный ответ**
 
-**Что проверяет:** bundle splitting, startup path, waterfall loading.
+Условие: основной checkout нужен сразу, тяжелый график аналитики находится ниже первого экрана, а `/admin` предназначен
+только для сотрудников.
 
-Условие: на странице заказа есть основной checkout, тяжелый график аналитики ниже fold и route `/admin`, доступный
-только сотрудникам.
+Маршрут отделяет загрузку целой страницы. Для обычной навигации на `/admin` Router вызывает loader; если настроен
+preloading, код может быть загружен раньше.
 
-Решение:
+```ts
+import {type Routes} from '@angular/router';
+import {CheckoutPage} from './checkout';
 
-- `/admin` вынести в lazy route, потому что это отдельная feature boundary;
-- график внутри checkout отложить через `@defer`, например по viewport или interaction;
-- заранее продумать placeholder/loading state с устойчивой высотой, чтобы не получить layout shift;
-- измерить, не создает ли дробление waterfall на слабой сети;
-- для SSR/hydration проверить, что deferred block не ломает first paint и interactivity.
+export const routes: Routes = [
+    {path: 'checkout', component: CheckoutPage},
+    {path: 'admin', loadComponent: () => import('./admin').then((m) => m.AdminPage)},
+];
+```
 
-Lazy loading не равно performance автоматически. Оно помогает, когда отложенный код не нужен на критическом пути.
+Внутри checkout можно разделить момент загрузки кода и отображения графика. Например, скачать его при простое браузера,
+но создать компонент только после нажатия кнопки (раннее нажатие само начнет загрузку):
+
+```html
+<button #trigger>Показать график</button>
+@defer (on interaction(trigger); prefetch on idle) {
+    <report-chart />
+} @placeholder {
+    <p>График еще не открыт</p>
+} @loading {
+    <p>Загрузка</p>
+} @error {
+    <p>График недоступен</p>
+}
+```
+
+Чтобы компилятор действительно отложил зависимость, ReportChart должен быть standalone и не использоваться вне @defer в
+том же файле (например, в обычном шаблоне или в ViewChild). В противном случае блок остается отложенным на уровне
+отображения, но код может попасть в исходный bundle. Lazy route и @defer не обеспечивают авторизацию: доступ к данным
+проверяется сервером независимо от загрузки кода.
+
+Для SSR нужно учитывать placeholder и настройки incremental hydration. Резервирую место для графика в placeholder.
+Проверяю production bundle и waterfall на слабой сети, CLS при замене placeholder, LCP и время от нажатия до появления
+графика. Unit-тест состояний @defer не доказывает разбиение bundle.
+
+![Разные моменты загрузки маршрута и отображения блока](assets/lazy-route-defer.png)
+
+См. [Route Loading Strategies](https://angular.dev/guide/routing/loading-strategies) и
+[Deferred loading with @defer](https://angular.dev/guide/templates/defer).
 
 </td></tr></table>
 
@@ -17086,19 +17117,24 @@ Lazy loading не равно performance автоматически. Оно по
 
 **Полный ответ**
 
-**Что проверяет:** profiling, rendering cost, `track`, virtual scroll, template hot paths.
+Сначала выясняю, что занимает время: запрос, сортировка/фильтрация, создание DOM, change detection или layout. Измеряю
+production build, число DOM-узлов, время первого рендера, реакцию на ввод фильтра и прокрутку.
 
-План:
+- Если при сортировке пересоздаются DOM-узлы, задаю стабильный ключ `@for (row of rows(); track row.id)`. Даже новые
+  объекты с прежними id позволяют переиспользовать строки. Но при 10 000 строк `track` не сокращает их число.
+- Если проблема в большом DOM, использую [CDK virtual scroll](https://material.angular.dev/cdk/scrolling/overview) или
+  пагинацию. При виртуализации в DOM присутствует окно видимых строк с буфером, а не все записи.
+- Если дорого вычисляется содержимое ячейки, выношу чистые преобразования в `computed()` на уровне таблицы. Не превращаю
+  каждое простое выражение шаблона в отдельный signal.
+- Если узкое место в сетевом трафике или client-side sort больших данных, рассматриваю серверную пагинацию и фильтрацию.
 
-1. Сначала измерить: Angular DevTools Profiler, Chrome Performance, production build.
-2. Проверить стабильные keys: `@for (row of rows(); track row.id)`.
-3. Убрать тяжелые template methods и impure pipes.
-4. Вынести derived data в `computed()` или подготовленную view model.
-5. Для больших однотипных списков использовать CDK virtual scroll.
-6. Проверить, не пересоздаются ли массивы/handlers на каждый render без необходимости.
+При виртуализации проверяю высоту строк, управление фокусом и доступность. Редактирование или выбор должны быть
+привязаны к id, а не к переиспользованному DOM-элементу: иначе после прокрутки черновик может оказаться у другой записи.
+Для таблицы с переменной высотой строк сначала проверяю поддержку выбранной стратегии виртуализации.
 
-Важно не начинать с микротюнинга. Если bottleneck в API, сортировке на клиенте или layout thrashing, один `track` не
-спасет интерфейс.
+Проверка идентичности DOM-узлов после перестановки данных подтверждает корректность track, но не измеряет скорость
+отрисовки браузером. Сравниваю trace до и после изменения на одном наборе данных, не называю ускорением сам факт
+использования OnPush или signals.
 
 </td></tr></table>
 
