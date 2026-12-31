@@ -12386,22 +12386,30 @@ Object.assign(globalThis, {libraryReady: true});
 
 **Полный ответ**
 
-Фабрики providers обычно не являются side effects, если они просто экспортируются из файла. Side effect появляется, если
-код выполняется сразу при импорте модуля, а не тогда, когда Angular реально использует provider.
-
-Пример без top-level side effect:
+У DI и bundler разные моменты работы. Объявление provider в функции не запускает эту функцию при импорте. Вызов функции
+формирует конфигурацию, а Angular создает значение `useFactory` при первом запросе токена в конкретном injector.
 
 ```ts
-export function provideFeature(options: FeatureOptions): Provider[] {
-    return [
-        {
-            provide: FEATURE_OPTIONS,
-            useValue: options,
-        },
-        FeatureService,
-    ];
+const COUNTER = new InjectionToken<number>('counter');
+let calls = 0;
+
+export function provideCounter(): Provider[] {
+    return [{provide: COUNTER, useFactory: () => ++calls}];
 }
 ```
+
+Если зарегистрировать эти providers в двух отдельных environment injectors, каждый получит собственное кешированное
+значение. Вызов `provideCounter()` сам по себе еще не увеличивает счетчик. А `useValue: ++calls` вычислил бы значение
+уже при формировании объекта.
+
+Есть исключение с явным запуском: `provideEnvironmentInitializer(() => inject(COUNTER))` запросит токен при создании
+environment injector, даже если его не запрашивает ни один компонент. Это ожидаемый эффект регистрации initializer, а не
+обязательное выполнение при импорте ES-модуля.
+
+[DI providers](https://angular.dev/guide/di/defining-dependency-providers),
+[provideEnvironmentInitializer](https://angular.dev/api/core/provideEnvironmentInitializer).
+
+![Когда вычисляется значение provider](assets/provider-evaluation.png)
 
 </td></tr></table>
 
@@ -12418,30 +12426,31 @@ Top-level код выполняется сразу при импорте мод�
 
 **Полный ответ**
 
-Top-level код выполняется сразу при импорте модуля. Это может мешать tree shaking, SSR и тестам. Для библиотек лучше
-экспортировать функции, providers, классы и components, а выполнение логики оставлять приложению.
-
-Плохо:
+Импорт ES-модуля выполняет его код верхнего уровня. Даже приложение, которое только импортировало функцию, может
+получить исключение еще до создания Angular injector.
 
 ```ts
-startAnalytics();
-
-export {AnalyticsService};
+// Ошибка при импорте в Node.js, где нет window.
+export const width = window.innerWidth;
 ```
 
-Лучше:
+Перенесите чтение в функцию, которую вызывает владелец поведения. Для серверного окружения задайте явный вариант
+результата:
 
 ```ts
-export function provideAnalytics(config: AnalyticsConfig): Provider[] {
-    return [
-        {
-            provide: ANALYTICS_CONFIG,
-            useValue: config,
-        },
-        AnalyticsService,
-    ];
+export function readWidth(): number | null {
+    return typeof window === 'undefined' ? null : window.innerWidth;
 }
 ```
+
+Если функция нужна компоненту для DOM-измерения, вызывайте ее после рендера в браузере (например, через
+`afterNextRender`), а не формируйте отличающееся начальное дерево на сервере и клиенте. Для подписок и глобальных
+listeners дополнительно нужен владелец teardown.
+
+Вынесение действий из top-level помогает импортировать библиотеку в изолированном тесте. Оно не дает автоматического
+освобождения ресурсов и не доказывает SSR-совместимость: нужно проверить сам вызов функции и гидратацию.
+
+[Angular: server-side rendering](https://angular.dev/guide/ssr).
 
 </td></tr></table>
 
@@ -12483,18 +12492,25 @@ export function provideAnalytics(config: AnalyticsConfig): Provider[] {
 
 **Полный ответ**
 
-Нужно собрать production build и сравнить bundle stats до и после изменения.
+Сравнивайте одну и ту же точку входа приложения, версии зависимостей, оптимизации и тип сборки. Например, для Angular
+application builder можно получить метаданные командой `ng build --configuration production --stats-json` и
+проанализировать initial и lazy chunks отдельно. Для esbuild доступны `metafile` и `analyzeMetafile`, а для webpack —
+его собственный stats JSON.
 
-Можно использовать:
+В небольшом тесте esbuild 0.28.1 пакет экспортировал используемую строку и отдельный файл регистрации темы, который
+импортировался ради эффекта. При неизменном entry point результаты minified Node.js bundle получились такими:
 
-- Angular build stats;
-- source-map-explorer;
-- webpack-bundle-analyzer;
-- esbuild metafile;
-- rollup visualizer.
+| Настройка `sideEffects`              | Байт | Тема зарегистрирована |
+| ------------------------------------ | ---- | --------------------- |
+| `true`                               | 165  | Да                    |
+| `false`                              | 117  | Нет                   |
+| Явный список двух файлов с эффектами | 165  | Да                    |
 
-Важно проверять не только размер bundle, но и работоспособность приложения: стили, SSR, lazy loading и initialization
-logic.
+Это результат конкретного синтетического теста, не прогноз экономии в Angular-приложении. Меньший bundle во второй
+строке означал регрессию. Сравнение размеров проверяет стоимость, а запуск результирующей сборки проверяет необходимый
+эффект. Для UI дополнительно проверьте реальное применение CSS и ленивую загрузку.
+
+[esbuild: metafile](https://esbuild.github.io/api/#metafile).
 
 </td></tr></table>
 
@@ -12561,16 +12577,25 @@ Secondary entry points полезны, когда части пакета нез
 
 **Полный ответ**
 
-- Проверить, что модули не выполняют важный код на top-level.
-- Найти CSS, polyfill и registration файлы.
-- Если side effects есть, указать их массивом.
-- Собрать production build consumer-приложения.
-- Сравнить bundle stats до и после.
-- Проверить SSR, если библиотека используется в SSR.
-- Проверить, что стили и initialization logic не пропали.
-- Добавить regression test или demo scenario, если есть риск.
+Проверять нужно публикуемый пакет, а не только исходный workspace: после сборки пути файлов могут измениться. Распакуйте
+результат `npm pack` и проверьте `package.json`, `exports`, ES-модули и отдельно файлы, выполняющие код при импорте.
 
-Главная идея: сначала доказать, какие файлы действительно pure, и только потом менять `package.json`.
+Типичный порядок:
+
+1. Создать baseline consumer с используемой функцией, стилями и регистрацией, если они есть.
+2. Собрать production bundle с прежним значением `sideEffects`.
+3. Установить кандидат, пометив только действительно необходимые файлы с побочными эффектами, и повторить ту же сборку.
+4. Запустить оба bundle и сравнить необходимое поведение и размер. Проверить ленивый маршрут, SSR и браузерные эффекты
+   там, где они поддерживаются пакетом.
+
+Сделайте отрицательный контроль: временно убрать файл регистрации из списка и убедиться, что проверка регистрации
+действительно падает. Иначе зеленый тест может лишь подтверждать, что приложение загрузилось, но не что сохранился
+конкретный side effect.
+
+Не переносите автоматически glob из `src/`: он должен соответствовать реальным путям внутри npm-архива. Если часть
+эффектов невозможно надежно классифицировать, безопаснее пока оставить `sideEffects: true`.
+
+[webpack: sideEffects](https://webpack.js.org/guides/tree-shaking/#mark-the-file-as-side-effect-free).
 
 </td></tr></table>
 
