@@ -1848,7 +1848,8 @@ Standalone-компонент напрямую импортирует завис
 
 **Полный ответ**
 
-Standalone-компонент напрямую импортирует зависимости шаблона через `imports` и не требует объявления в `NgModule`.
+У standalone-компонента есть собственная область видимости шаблона: `imports` содержит компоненты, директивы, пайпы или
+NgModule, чьи exports нужны в этом шаблоне.
 
 ```ts
 @Component({
@@ -1859,8 +1860,17 @@ Standalone-компонент напрямую импортирует завис
 export class ProfileComponent {}
 ```
 
-С Angular 19 компоненты, директивы и pipes standalone по умолчанию. Standalone упрощает lazy loading, локальные
-зависимости и tree shaking. `NgModule` остается поддерживаемым для legacy-приложений и некоторых library APIs.
+Если родитель импортирует `ProfileComponent`, ему не становятся автоматически доступны DatePipe и RouterLink в
+собственном шаблоне. Если ему нужен `RouterLink`, он объявляет его в своих imports. Библиотека с `standalone: false`
+по-прежнему подключается через экспортирующий NgModule.
+
+С Angular 19 standalone является значением по умолчанию. Это не означает, что десять standalone-компонентов обязательно
+создадут десять чанков: статический импорт остается статической зависимостью; для отложенной загрузки нужна
+соответствующая граница, например `loadComponent` или `@defer`.
+
+[Документация Angular](https://angular.dev/guide/components) разделяет зависимости шаблона и DI. Сервис, предоставляемый
+на уровне приложения через `providedIn: 'root'`, не нужно добавлять в imports компонента. Для миграции старого проекта
+можно переводить компоненты постепенно, оставляя нужные NgModule.
 
 </td></tr></table>
 
@@ -2042,13 +2052,13 @@ Alias меняет публичное имя binding-а в шаблоне, но 
 
 **Полный ответ**
 
-Alias меняет публичное имя binding-а в шаблоне, но не имя свойства в классе. Это полезно для совместимости, более
-понятного template API или директив, где input совпадает с selector.
+Alias задает публичное имя, не меняя имя поля в TypeScript. Например, при миграции библиотеки поле `value` может
+сохранить прежнее публичное имя `rating`:
 
 ```ts
 @Component({
     selector: 'app-rating',
-    templateUrl: './rating.html',
+    template: '<button (click)="valueChange.emit(value() + 1)">{{ value() }}</button>',
 })
 export class RatingComponent {
     readonly value = input(0, {alias: 'rating'});
@@ -2063,7 +2073,26 @@ export class RatingComponent {
 />
 ```
 
-Alias не стоит использовать без причины: разные имена в class API и template API усложняют поиск и рефакторинг.
+Angular проверяет шаблон по публичному контракту: `[value]` здесь не является input. Внутри класса читаем `value()` и
+вызываем `valueChange.emit(...)`. При ручном input/output нужно самостоятельно выдать новое значение; Angular не создает
+пару только из-за совпадения имен.
+
+Если нужен изменяемый двусторонний контракт, можно использовать [`model()`](https://angular.dev/api/core/model):
+
+```ts
+readonly value = model(0, {alias: 'rating'});
+
+// В обработчике события:
+increase(): void {
+    this.value.update((n) => n + 1);
+}
+```
+
+Angular создает публичный output `ratingChange` на основе alias. У потребителя `[(rating)]="score"`, где score может
+быть writable signal. Передавать `score()` в двустороннюю привязку нельзя: нужно место, куда записать значение. Алиас не
+создает два публичных имени автоматически; переименование публичного binding-а может сломать клиентов. См.
+[input aliases](https://angular.dev/guide/components/inputs) и
+[output aliases](https://angular.dev/guide/components/outputs).
 
 </td></tr></table>
 
@@ -3198,19 +3227,31 @@ Standalone component сам объявляет template dependencies через 
 
 **Полный ответ**
 
-Standalone component сам объявляет template dependencies через `imports`. Routes могут lazy-load компонент напрямую и
-иметь собственные providers.
+Раньше lazy feature обычно содержала свой routing NgModule и declarations. Сейчас Router умеет отложенно загружать
+standalone-компонент непосредственно, а провайдеры feature можно выделить на уровне маршрута:
 
 ```ts
 export const routes: Routes = [
     {
         path: 'profile',
-        loadComponent: async () => (await import('./profile.component')).ProfileComponent,
+        providers: [ProfileState],
+        loadComponent: () =>
+            import('./profile.component').then((m) => m.ProfileComponent),
     },
 ];
 ```
 
-Так меньше скрытых module boundaries, проще lazy loading и понятнее зависимости шаблона.
+[`Route.providers`](https://angular.dev/api/router/Route) создает дочерний EnvironmentInjector. ProfileState доступен
+компоненту и дочерним маршрутам этой feature, но не соседней feature без соответствующего provider. Зависимости шаблона
+по-прежнему нужно указывать в imports самого ProfileComponent. Для состояния конкретного экземпляра страницы выбирают
+component-level provider: route injector не гарантирует новый экземпляр при каждом переходе.
+
+![Область провайдеров маршрута и компонента](assets/standalone-route-providers.png)
+
+Для целой ветки можно использовать `loadChildren` с лениво импортируемым массивом Routes; NgModule для этого не
+обязателен. Статический импорт той же страницы в eager-коде может свести на нет ожидаемую экономию размера
+первоначального бандла. Отдельно проверяйте [стратегию загрузки](https://angular.dev/guide/routing/loading-strategies) и
+реальные чанки production-сборки.
 
 </td></tr></table>
 
