@@ -10267,16 +10267,21 @@ signals. Тест должен падать по понятной причине
 
 **Полный ответ**
 
-Тестируют публичное поведение:
+Тест компонента проверяет то, что видно потребителю: DOM, доступное имя и состояние элемента, inputs/outputs, переходы
+между loading, error и success. Если API компонента позволяет передать новые данные, проверь обновление после смены
+input, а не только первый render.
 
-- rendered content и accessibility;
-- реакцию на user events;
-- inputs/outputs;
-- loading/error/empty states;
-- интеграцию с forms, Router и services.
+Например, для формы сохранения отдельных проверок требует состояние запроса: кнопка недоступна на время отправки, при
+ошибке виден текст ошибки, после повторной попытки появляется подтверждение. Такой тест обнаружит, что обработчик
+сохранился, но кнопка перестала реагировать на клик. Spy на private-метод этого не покажет.
 
-Не тестируют Angular framework, private methods, внутреннее количество signals или точную структуру реализации без
-контрактной причины.
+При тестировании отдельного компонента используй `TestBed` и взаимодействуй с его шаблоном через DOM или
+[component harness](https://angular.dev/guide/testing/creating-component-harnesses). Для зависимости от HTTP подставь
+тестовый backend; для проверки интеграции с формой создай host. Число вызовов private-метода и структура внутренних
+signals обычно не являются контрактом, но отсутствие повторного запроса или двойной отправки события может быть
+наблюдаемым требованием.
+
+[Angular: basics of testing components](https://angular.dev/guide/testing/components-basics).
 
 </td></tr></table>
 
@@ -10641,15 +10646,65 @@ CVA лучше тестировать через host form:
 
 **Полный ответ**
 
-CVA лучше тестировать через host form:
+Создай тестовый host с `ReactiveFormsModule`, реальным CVA и `[formControl]`. Проверяй оба направления связи:
 
-- model value попадает в control;
-- пользовательское действие вызывает value update;
-- blur передает touched;
-- disabled state блокирует interaction;
-- validation и keyboard behavior работают.
+- `setValue()` меняет отображаемое значение. `writeValue()` не должен вызывать зарегистрированный `onChange()`: иначе
+  запись модели будет ошибочно воспринята как пользовательское изменение.
+- Событие ввода обновляет значение формы и `dirty`. `blur` выставляет `touched`; при `updateOn: 'blur'` значение
+  фиксируется только после blur.
+- `disable()` блокирует взаимодействие, `enable()` снова разрешает его. `reset()` восстанавливает значение и состояние
+  формы; для nullable-контрола CVA должен уметь отобразить `null`.
+- Ошибка валидации проявляется в реальном состоянии `FormControl` и, если предусмотрено шаблоном, в сообщении
+  пользователю.
 
-Отдельный вызов методов CVA не заменяет integration-тест с `FormControl`.
+Пример фрагмента теста. Host содержит `<name-field [formControl]="name" />`, начальное значение `name` равно `'Alice'`,
+используется `Validators.required` и стандартный `updateOn: 'change'`.
+
+```ts
+const fixture = TestBed.createComponent(Host);
+
+fixture.detectChanges();
+
+const control = fixture.componentInstance.name;
+const input: HTMLInputElement = fixture.nativeElement.querySelector('input');
+const changes: Array<string | null> = [];
+const subscription = control.valueChanges.subscribe((value) => changes.push(value));
+
+control.setValue('Bob', {emitEvent: false});
+fixture.detectChanges();
+expect(input.value).toBe('Bob');
+expect(changes).toEqual([]);
+expect(control.pristine).toBe(true);
+
+input.value = 'Charlie';
+input.dispatchEvent(new Event('input', {bubbles: true}));
+fixture.detectChanges();
+expect(control.value).toBe('Charlie');
+expect(changes).toEqual(['Charlie']);
+expect(control.dirty).toBe(true);
+
+input.dispatchEvent(new Event('blur'));
+expect(control.touched).toBe(true);
+
+control.disable();
+fixture.detectChanges();
+expect(input.disabled).toBe(true);
+
+control.enable();
+fixture.detectChanges();
+expect(input.disabled).toBe(false);
+
+subscription.unsubscribe();
+fixture.destroy();
+```
+
+Проверка с `emitEvent: false` ловит обратный вызов `onChange` из `writeValue`, даже если на экране в итоге правильное
+значение. Вызов только методов экземпляра CVA не способен проверить этот контракт с Angular Forms. Для клавиатуры,
+реального focus и составных элементов нужен также браузерный тест.
+
+![Два направления связи между FormControl и пользовательским полем](assets/cva-host-contract.png)
+
+[Контракт ControlValueAccessor](https://angular.dev/api/forms/ControlValueAccessor).
 
 </td></tr></table>
 
@@ -10804,18 +10859,28 @@ backend. Создавайте собственные fixtures, очищайте 
 
 **Полный ответ**
 
-Причины: sleeps, нестабильные данные, race conditions, animation, зависимость от порядка, слабые selectors.
+Причина flaky-теста часто в том, что проверка опережает приложение. Например, клик запускает сохранение, а DOM меняется
+после ответа сервера. Фиксированный sleep может оказаться слишком коротким на CI и при этом зря замедляет быстрый
+запуск.
 
-Решения:
+```ts
+await page.getByRole('button', {name: 'Save'}).click();
+await expect(page.getByRole('status')).toHaveText('Saved');
+```
 
-- locators по role/label/test id вместо CSS-классов;
-- ожидание observable UI state, а не timeout;
-- изолированные test data;
-- deterministic network mocks;
-- trace/screenshot/video при retry;
-- исправление причины, а не увеличение retries.
+В Playwright [web-first assertions](https://playwright.dev/docs/best-practices#use-web-first-assertions) повторяют
+проверку до выполнения условия или timeout. Действие `click()` ждет готовности кнопки, но не гарантирует завершение
+HTTP. Мгновенный `isVisible()` или `textContent()` не заменяют ожидание результата.
 
-Behavioral assertions важнее screenshot tests; screenshots полезны для ограниченного visual regression.
+Если тест проверяет HTTP-контракт, регистрируй `waitForResponse()` до клика, иначе быстрый ответ можно пропустить. Если
+контракт связан с интерфейсом, проверяй его отдельно: HTTP 200 еще не означает, что пользователь увидел подтверждение.
+
+Для воспроизводимого теста используй отдельные данные и контекст на каждый тест; при параллельном запуске изолируй также
+состояние backend, а не только cookies и storage. Управляемый ответ сети полезен для проверки loading/error, но тест с
+mock не доказывает интеграцию с настоящим сервером. В trace при падении ищи, какое условие не наступило. Retry помогает
+собрать диагностику; постоянный retry маскирует дефект, если гонку не исправить.
+
+[Playwright: test isolation](https://playwright.dev/docs/browser-contexts).
 
 </td></tr></table>
 
