@@ -16893,21 +16893,42 @@ saveClicks$
 
 **Полный ответ**
 
-**Что проверяет:** `linkedSignal()`, `resource()`/`httpResource()`, draft state.
+Разделяю идентификатор выбранной записи, ответ API и локальный черновик. Показывать данные A после выбора B нельзя: его
+ответ может прийти уже после смены строки.
 
-Условие: пользователь выбирает элемент в списке. Справа открывается detail panel. Данные подгружаются с API, но до Save
-пользователь редактирует локальный draft.
+```ts
+interface Item {
+    id: string;
+    name: string;
+}
 
-Подход:
+readonly selectedId = signal<string | null>(null);
+readonly loaded = signal<Item | null>(null);
 
-- selected id хранить как signal;
-- details грузить через `resource()`/`httpResource()` или RxJS, если нужны операторы;
-- draft сделать writable state, связанный с выбранным item;
-- при смене selected id сбрасывать draft на данные нового item;
-- save явно отправляет draft, а не мутирует server data при каждом keypress.
+readonly draft = linkedSignal(() => {
+    const item = this.loaded();
 
-`computed()` не подходит для draft, если пользователь должен менять значение вручную: computed readonly и должен
-оставаться чистой производной.
+    return item && item.id === this.selectedId() ? {...item} : null;
+});
+
+select(id: string): void {
+    this.selectedId.set(id);
+    this.loaded.set(null);
+    this.draft.set(null);
+}
+```
+
+Загрузку связываю с выбранным id через `switchMap` или `resource`; при ручном HTTP-присваивании дополнительно проверяю
+актуальность запроса (идентификатор операции, а не только id: иначе A → B → A тоже создает гонку). Редактирование
+`draft.update(...)` не должно менять объект в кеше. Save отправляет снимок с его собственным id; ответ сохранения не
+должен перезаписывать черновик уже выбранной другой записи.
+
+![После выбора B старое значение A не показывается в панели](assets/detail-draft-selection.png)
+
+Пример намеренно сбрасывает черновик и при новом ответе для того же id. Если продукт должен сохранять локальные правки
+при фоновом обновлении, храню dirty/revision и явно определяю правило разрешения конфликта. В отличие от computed,
+linkedSignal позволяет записывать локальные значения. См.
+[linkedSignal](https://angular.dev/guide/signals/linked-signal).
 
 </td></tr></table>
 
@@ -16923,30 +16944,29 @@ saveClicks$
 
 **Полный ответ**
 
-**Что проверяет:** reference identity, immutable updates, OnPush и signals.
-
-Условие: parent мутирует объект пользователя in place, child с OnPush не обновляет имя.
-
-Плохой вариант:
+В Angular 22 OnPush используется по умолчанию. Если родитель передал объект через input и изменил его поле на месте,
+ссылка на объект не изменилась. Дочернее представление может быть пропущено при следующей проверке.
 
 ```ts
-this.user.name = nextName;
+// В родителе:
+readonly user = signal({name: 'Alice'});
+
+// Плохо: тот же объект, сигнал не уведомляет потребителей.
+this.user().name = 'Bob';
+
+// Хорошо: новая ссылка, сигнал уведомляет представление.
+this.user.update((user) => ({...user, name: 'Bob'}));
 ```
 
-Лучше создать новую ссылку:
+Шаблон родителя передает `[user]="user()"`, дочерний компонент читает `user.name` (обычный input) или `user().name`
+(signal input). Новая ссылка меняет значение такого входа. Если дочерний компонент обработает событие или его отдельно
+пометят на проверку, старая мутация может случайно отобразиться. Это делает ошибку непостоянной, но не исправляет
+контракт передачи состояния.
 
-```ts
-this.user = {...this.user, name: nextName};
-```
-
-Если состояние хранится в signal:
-
-```ts
-this.user.update((user) => ({...user, name: nextName}));
-```
-
-`ChangeDetectorRef.detectChanges()` не должен быть первым решением. Он может замаскировать нарушение ownership и
-immutable update contract.
+Проверяю DOM родителя и OnPush-ребенка после изменения, без искусственного `detectChanges()` самого ребенка. Сканирую
+мутации вложенных объектов: поверхностная копия внешнего объекта не спасает получателя, которому отдельно передают
+неизмененный вложенный объект. `markForCheck()` уместен на границе внешнего callback, но не заменяет разумное владение
+состоянием. См. [Skipping component subtrees](https://angular.dev/best-practices/skipping-subtrees).
 
 </td></tr></table>
 
@@ -17049,18 +17069,29 @@ Lazy loading не равно performance автоматически. Оно по
 
 **Полный ответ**
 
-**Что проверяет:** понимание Zone.js-era кода, signals, third-party integrations.
+Zoneless используется по умолчанию с Angular 21. Проверяю, не осталось ли `provideZoneChangeDetection()` и не
+рассчитывает ли библиотека на автоматический тик после каждого таймера.
 
-План проверки:
+Например, сторонний SDK вызывает callback при обновлении статуса соединения. Если написать только `this.status = value`
+для обычного поля, Angular может не узнать об изменении. Для состояния, читаемого в шаблоне, подходит сигнал:
 
-- найти места, где UI обновляется через обычные поля из сторонних callbacks;
-- заменить локальное состояние на signals или явно вызвать `markForCheck()` на интеграционной границе;
-- пересмотреть `NgZone.runOutsideAngular()` и ручные `detectChanges()`;
-- проверить third-party libraries, которые рассчитывают на Zone.js;
-- покрыть сценарии async UI тестами, где ожидание идет через stable state, а не через случайные sleeps.
+```ts
+readonly status = signal('offline');
 
-В zoneless режиме обновления должны приходить из понятных источников: signals, template events, `AsyncPipe`, explicit
-change detection boundaries.
+connect(sdk: StatusSource): void {
+    const off = sdk.onStatus((value) => this.status.set(value));
+
+    this.destroyRef.onDestroy(off);
+}
+```
+
+Здесь предполагается, что `connect` вызывается один раз, а SDK возвращает функцию удаления callback. Альтернатива для
+обычного поля: после изменения вызвать `markForCheck()`. Сохраняю cleanup при повторном подключении, если SDK может
+перезапускаться.
+
+Тест имитирует внешний callback, затем ожидает `fixture.whenStable()` без ручного `fixture.detectChanges()` после
+события; так можно поймать отсутствующее уведомление. Проверяю также destroy, ошибку источника и повторное подключение.
+Ручной detectChanges в тесте способен скрыть исходный дефект. См. [Zoneless](https://angular.dev/guide/zoneless).
 
 </td></tr></table>
 
