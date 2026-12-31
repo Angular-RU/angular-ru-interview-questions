@@ -16719,29 +16719,44 @@ fallback, риски stale data и то, что Service Worker не заменя
 
 **Полный ответ**
 
-**Что проверяет:** typed forms, RxJS cancellation, состояния загрузки, accessibility.
-
-В Angular autocomplete обычно раскладывают на typed form/control state, поток поиска, отмену запросов и доступный UI.
-Для async query хорошо подходят RxJS operators: `debounceTime`, `distinctUntilChanged`, `switchMap`, `catchError`.
-`switchMap` отменяет подписку на предыдущий request, а `HttpClient` умеет отменять underlying request при unsubscribe.
+Разделяю ввод, запрос и состояние списка. Важная деталь: если `debounceTime` стоит перед `switchMap`, старый запрос
+продолжает работать еще 250 мс после изменения текста. Он может обновить результаты уже для другого значения поля.
+Переношу ожидание внутрь `switchMap` и обрабатываю очистку сразу.
 
 ```ts
+type SearchState =
+    | {status: 'idle' | 'loading' | 'error'}
+    | {status: 'success'; items: readonly string[]};
+
 readonly query = new FormControl('', {nonNullable: true});
 
-readonly items$ = this.query.valueChanges.pipe(
-  debounceTime(250),
-  distinctUntilChanged(),
-  switchMap((query) =>
-    this.searchApi.search(query).pipe(
-      catchError(() => of([])),
-    ),
-  ),
+readonly state$ = this.query.valueChanges.pipe(
+    startWith(this.query.value),
+    map((query) => query.trim()),
+    distinctUntilChanged(),
+    switchMap((query) => {
+        if (!query) {
+            return of<SearchState>({status: 'idle'});
+        }
+
+        return timer(250).pipe(
+            switchMap(() => this.searchApi.search(query)),
+            map((items): SearchState => ({status: 'success', items})),
+            catchError(() => of<SearchState>({status: 'error'})),
+            startWith<SearchState>({status: 'loading'}),
+        );
+    }),
 );
 ```
 
-Компонент должен явно иметь состояния `idle`, `loading`, `success`, `empty`, `error`, поддерживать keyboard navigation и
-не смешивать API DTO с view model. Для accessibility можно использовать CDK a11y primitives или готовый UI-kit с
-combobox/listbox contract.
+Здесь `searchApi.search` возвращает `Observable<readonly string[]>`. Новая строка отменяет и таймер, и уже начатый
+запрос. Пустой результат отличается от ошибки; ошибка одного запроса не завершает поток ввода. Пример рассчитан на одну
+подписку (например, один `AsyncPipe`).
+
+Проверяю быстрый ввод, очистку до ответа и повторный поиск после ошибки. Для интерфейса нужны связь поля с listbox,
+управление стрелками, Enter и Escape, доступное сообщение о результатах. Эти свойства легче проверить отдельно от API с
+помощью готового combobox. См. [HttpClient](https://angular.dev/guide/http/making-requests) и
+[WAI-ARIA Combobox](https://www.w3.org/WAI/ARIA/apg/patterns/combobox/).
 
 </td></tr></table>
 
@@ -16757,22 +16772,26 @@ combobox/listbox contract.
 
 **Полный ответ**
 
-**Что проверяет:** умение не использовать RxJS по привычке.
-
-Условие: в компоненте есть 30 строк RxJS, которые по click меняют `expanded` с `true` на `false` и обратно.
-
-Лучшее решение почти всегда проще:
+Если видимость панели меняется только синхронно по нажатию, хранить поток кликов и подписку не нужно:
 
 ```ts
 readonly expanded = signal(false);
 
 toggle(): void {
-  this.expanded.update((value) => !value);
+    this.expanded.update((value) => !value);
 }
 ```
 
-RxJS стоит оставить, если click участвует во времени: debounce, throttle, async request, cancellation, retry, WebSocket
-или coordination с другими streams. Если это обычное synchronous UI state, signal или простое поле читаются лучше.
+В шаблоне кнопка вызывает `(click)="toggle()"`, а `[attr.aria-expanded]="expanded()"` отражает текущее состояние.
+`update` читает актуальное значение при каждом вызове: два последовательных клика вернут исходное состояние. Если
+состояние только читают, например для класса или подписи, достаточно `computed`.
+
+Не заменяю поток событий сигналом автоматически. Например, если на каждое нажатие нужно отправить отдельную запись
+аудита, observer сигнала после стабилизации может увидеть только итоговое состояние, а не все переходы. Для debounce,
+отмены HTTP и обработки каждого события RxJS остается полезным. Проверка для собеседования: два вызова `toggle()` должны
+восстановить исходное значение без таймера и ручной подписки.
+
+См. [Signals](https://angular.dev/guide/signals) и [RxJS interop](https://angular.dev/ecosystem/rxjs-interop).
 
 </td></tr></table>
 
@@ -16788,19 +16807,48 @@ RxJS стоит оставить, если click участвует во вре�
 
 **Полный ответ**
 
-**Что проверяет:** выбор `switchMap`, `concatMap`, `mergeMap`, `exhaustMap` по бизнес-смыслу.
+Условие: поиск должен показывать только актуальный запрос, а сохранение должно отправлять снимки формы по порядку. В
+поиске использую `switchMap` с задержкой внутри (см. задачу про autocomplete). Отмена записи не означает, что сервер
+отменил уже принятый запрос.
 
-Условие: на странице есть autocomplete search и кнопка Save. Пользователь быстро печатает и может несколько раз нажать
-Save.
+Для записи выбираю оператор согласно требованиям:
 
-Ожидаемое рассуждение:
+- `concatMap` сохраняет каждое нажатие по очереди;
+- `exhaustMap` игнорирует повторные нажатия до завершения текущего запроса;
+- `mergeMap` подходит независимым операциям с ограничением параллелизма;
+- `switchMap` не гарантирует отмену серверной записи.
 
-- search: `debounceTime`, `distinctUntilChanged`, `switchMap`, потому что старые запросы больше не нужны;
-- save с очередью: `concatMap`, если каждое сохранение должно дойти до backend по порядку;
-- save без дублей: `exhaustMap`, если повторный click во время in-flight запроса нужно игнорировать;
-- `mergeMap` подходит для независимых операций, но может создать гонки и дубли при save.
+При очереди критически важно считать данные в момент клика, а не в момент старта очередного запроса:
 
-Сильный ответ называет failure mode: stale search result, отмененный write, двойная отправка или перегрузка backend.
+```ts
+saveClicks$
+    .pipe(
+        map(() => structuredClone(form.getRawValue())),
+        concatMap((snapshot) =>
+            api.save(snapshot).pipe(
+                catchError((error: unknown) => {
+                    showSaveError(snapshot, error);
+
+                    return EMPTY;
+                }),
+            ),
+        ),
+        takeUntilDestroyed(destroyRef),
+    )
+    .subscribe();
+```
+
+Здесь форма содержит сериализуемые данные, а `showSaveError` показывает несохраненный снимок. Пример продолжает очередь
+после ошибки только потому, что каждый снимок независим; если операции зависят друг от друга, очередь нужно остановить и
+предложить восстановление. Уничтожение компонента прекращает подписку и отбрасывает очередь. Если нужен гарантированный
+запуск записей после ухода со страницы, ответственность должна быть у другой сущности.
+
+![Снимки формы фиксируются до очереди, а не при начале HTTP-запроса](assets/save-snapshot-queue.png)
+
+Проверяю: клик с A, клик с B, затем ввод C без клика. После завершения A второй запрос обязан содержать B, а не C.
+Повтор POST после сетевой ошибки безопасен только при соответствующей серверной идемпотентности. См.
+[concatMap](https://rxjs.dev/api/operators/concatMap) и
+[takeUntilDestroyed](https://angular.dev/api/core/rxjs-interop/takeUntilDestroyed).
 
 </td></tr></table>
 
