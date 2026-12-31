@@ -3327,8 +3327,46 @@ browser APIs. Как и в Angular, E2E стоит использовать то
 
 **Полный ответ**
 
-Для критичных end-to-end flows: login, checkout, создание сущности, routing, permissions, интеграция с backend или
-browser APIs. Как и в Angular, E2E стоит использовать точечно, потому что они дороже unit/component tests.
+Playwright нужен там, где важен настоящий браузер: переход между страницами, фокус, клавиатура, загрузка файлов, cookies
+и запросы. Чистую функцию расчета стоимости дешевле проверить без браузера. Компонент с формой можно проверить через
+Testing Library, а сохранение профиля в составе приложения - через Playwright.
+
+Предположим, страница `/profile` отправляет `PUT /api/profile`. Тест воспроизводит отказ сервера и повторную попытку:
+
+```ts
+import {expect, test} from '@playwright/test';
+
+test('повтор после ошибки сохранения', async ({page}) => {
+    let attempts = 0;
+
+    await page.route('**/api/profile', async (route) => {
+        attempts++;
+
+        await route.fulfill({
+            status: attempts === 1 ? 500 : 200,
+            json: {},
+        });
+    });
+
+    await page.goto('/profile');
+
+    const button = page.getByRole('button', {name: 'Сохранить'});
+
+    await button.click();
+    await expect(page.getByRole('alert')).toHaveText('Не удалось сохранить');
+    await expect(page.getByRole('status')).toHaveCount(0);
+
+    await button.click();
+    await expect(page.getByRole('status')).toHaveText('Сохранено');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    expect(attempts).toBe(2);
+});
+```
+
+Тест предполагает настроенный `baseURL` и приложение с указанным контрактом. Он проверяет UI и обработку HTTP-ответов,
+но не доказывает, что настоящий сервер сохранил данные. Для этого нужен отдельный интеграционный сценарий с backend и
+чтением результата. Вместо `waitForTimeout` используются повторяющиеся до выполнения условия
+[web-first assertions](https://playwright.dev/docs/test-assertions), а роль и имя кнопки берутся из интерфейса.
 
 </td></tr></table>
 
@@ -3417,8 +3455,23 @@ MSW не доказывает, что настоящий backend соответ�
 
 **Полный ответ**
 
-Полезны для стабильного generated output или маленьких структур, где snapshot действительно читают. Вредят, когда снимок
-большой, часто обновляется и заменяет нормальные behavioral assertions.
+Snapshot полезен, когда небольшой сериализованный результат сам является контрактом: например, структура конфигурации,
+сгенерированный документ или доступное дерево элемента. Снимок должен быть небольшим и понятным при ревью. Обновление
+snapshot после любого падения превращает его в проверку текущей реализации.
+
+У двух кнопок может быть одинаковый HTML, но разное поведение:
+
+```tsx
+const good = <button onClick={save}>Сохранить</button>;
+const bad = <button onClick={() => {}}>Сохранить</button>;
+```
+
+`renderToStaticMarkup(good)` и `renderToStaticMarkup(bad)` возвращают одинаковую строку: `<button>Сохранить</button>`.
+Обработчики событий не входят в сериализованный HTML. Поэтому проверка снимка не обнаружит потерю сохранения. В тесте
+поведения после клика нужно проверить вызов `save` или видимый итог, а не только совпадение разметки.
+
+Снимок также не доказывает работу клавиатуры, видимость ошибки во время выполнения или корректность фокуса. Используйте
+точечные assertions для этих свойств. См. [API снимков Vitest](https://vitest.dev/guide/snapshot).
 
 </td></tr></table>
 
@@ -4248,8 +4301,89 @@ debug flow. Zustand - для легкого shared client state.
 
 **Полный ответ**
 
-Проверять поведение через React Testing Library: что пользователь видит и делает. Внутренние hooks и functions
-тестировать отдельно, если там есть самостоятельная логика.
+Проверяйте публичный контракт компонента: доступные элементы, действия и наблюдаемый результат. Не проверяйте, сколько
+раз вызвался `useState` или как называется внутренний флаг. Например, при сохранении нужно блокировать повторное нажатие
+до ответа, показать ошибку при отказе и разрешить повтор.
+
+```tsx
+import {useState} from 'react';
+
+export function SaveButton({save}: {save: () => Promise<void>}) {
+    const [state, setState] = useState<'idle' | 'pending' | 'error' | 'saved'>('idle');
+
+    async function submit() {
+        setState('pending');
+
+        try {
+            await save();
+            setState('saved');
+        } catch {
+            setState('error');
+        }
+    }
+
+    return (
+        <>
+            <button
+                disabled={state === 'pending'}
+                onClick={submit}
+            >
+                Сохранить
+            </button>
+            {state === 'error' && <p role="alert">Не удалось сохранить</p>}
+            {state === 'saved' && <p role="status">Сохранено</p>}
+        </>
+    );
+}
+```
+
+Тест с React Testing Library использует кнопку по доступному имени и проверяет состояния UI:
+
+```tsx
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {cleanup, render, screen, waitFor} from '@testing-library/react';
+import {userEvent} from '@testing-library/user-event';
+import {SaveButton} from './save-button';
+
+test('ошибка не считается успешным сохранением, повтор возможен', async () => {
+    let calls = 0;
+    let reject!: (reason?: unknown) => void;
+    const first = new Promise<void>((_, fail) => {
+        reject = fail;
+    });
+    const save = () => (++calls === 1 ? first : Promise.resolve());
+    const user = userEvent.setup();
+
+    try {
+        render(<SaveButton save={save} />);
+        const button = screen.getByRole('button', {name: 'Сохранить'}) as HTMLButtonElement;
+        await user.click(button);
+        assert.equal(button.disabled, true);
+        await user.click(button);
+        assert.equal(calls, 1);
+
+        reject(new Error('network'));
+        assert.equal((await screen.findByRole('alert')).textContent, 'Не удалось сохранить');
+        assert.equal(screen.queryByRole('status'), null);
+        await waitFor(() => assert.equal(button.disabled, false));
+
+        await user.click(button);
+        assert.equal((await screen.findByRole('status')).textContent, 'Сохранено');
+        assert.equal(screen.queryByRole('alert'), null);
+        assert.equal(calls, 2);
+    } finally {
+        cleanup();
+    }
+});
+```
+
+![Блокировка повторного нажатия, ошибка и успешный повтор](assets/react-save-retry.png)
+
+В этом примере Promise контролирует тест, поэтому оба исхода воспроизводимы без настоящей сети. Если в обработчике
+ошибки заменить `setState('error')` на `setState('saved')`, тест упадет: кнопка останется визуально похожей, но
+пользователь получит ложное подтверждение. Для настоящего перехода между страницами, сетевых запросов и фокуса в
+браузере добавьте E2E. См. [React Testing Library](https://testing-library.com/docs/react-testing-library/intro/).
 
 </td></tr></table>
 
