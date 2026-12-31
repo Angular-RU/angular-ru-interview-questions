@@ -7567,36 +7567,25 @@ outlet. URL `/workspace/files(sidebar:help)` показывает файлы в�
 
 **Полный ответ**
 
-Основные этапы успешной навигации:
+Для одной успешной навигации без дополнительных перенаправлений основные этапы выглядят так:
 
-1. `NavigationStart` — начало перехода.
-2. `RoutesRecognized` — распознавание URL и redirects.
-3. `GuardsCheckStart` / `GuardsCheckEnd` — выполнение guards.
-4. `ResolveStart` / `ResolveEnd` — загрузка обязательных route data.
-5. `ActivationStart` / `ActivationEnd` — активация компонентов в outlets.
-6. `NavigationEnd` — успешное завершение.
+1. `NavigationStart` и `RoutesRecognized`: Router распознает URL и выбирает конфигурацию маршрута.
+2. `GuardsCheckStart` / `GuardsCheckEnd`: проверка условий перехода.
+3. `ResolveStart` / `ResolveEnd`: получение обязательных данных после успешных guards.
+4. Активация или переиспользование компонентов в outlets, затем `NavigationEnd`.
 
-Навигация также может завершиться событиями `NavigationCancel`, `NavigationSkipped` или `NavigationError`.
+События `ActivationStart` и `ChildActivationStart` относятся к отдельным узлам дерева и могут появляться еще на этапе
+guards. По ним нельзя считать страницу уже открытой. Событие успешного перехода для аналитики — `NavigationEnd`.
 
-Современные guards и resolvers являются функциями:
+![Проверка доступа, получение данных и возможные исходы навигации](assets/router-navigation-outcomes.png)
 
-```ts
-export const authGuard: CanActivateFn = (_route, state) => {
-    const auth = inject(AuthService);
+Любая навигация завершается одним из исходов: `NavigationEnd`, `NavigationCancel`, `NavigationSkipped` или
+`NavigationError`. Например, отказ guard отменяет переход до вызова resolver; resolver, завершившийся без единого
+значения, дает `NavigationCancel` с кодом `NoDataFromResolver`. При перенаправлении могут начаться новая навигация и
+новый набор событий. Для индикатора ожидания учитывайте все терминальные события, а не только успешное.
 
-    return auth.isAuthorized()
-        ? true
-        : inject(Router).createUrlTree(['/login'], {
-              queryParams: {returnUrl: state.url},
-          });
-};
-
-export const usersResolver: ResolveFn<ReadonlyArray<User>> = () =>
-    inject(UserApi).getUsers();
-```
-
-Guard должен вернуть `boolean`, `UrlTree`, `RedirectCommand`, Promise или Observable. Для redirect не нужно вызывать
-`navigate()` внутри guard. Вместо старого `canLoad` используют `canMatch`.
+Для диагностики используйте `withDebugTracing()` и
+[события Router](https://angular.dev/guide/routing/lifecycle-and-events).
 
 </td></tr></table>
 
@@ -7700,7 +7689,8 @@ Resolver полезен, если route нельзя корректно пока
 
 **Полный ответ**
 
-Для integration-теста используют `RouterTestingHarness`:
+Интеграционный тест с `RouterTestingHarness` использует настоящие Router и outlet. Он проверяет результат распознавания
+URL, guards, resolvers и шаблон одновременно, без ручной имитации `ActivatedRoute`.
 
 ```ts
 TestBed.configureTestingModule({
@@ -7708,13 +7698,20 @@ TestBed.configureTestingModule({
 });
 
 const harness = await RouterTestingHarness.create();
+
 await harness.navigateByUrl('/users/42', UserPage);
 
 expect(harness.routeNativeElement?.textContent).toContain('Ada');
 ```
 
-Отдельно тестируют functional guards/resolvers как функции в injection context. Проверяют URL, redirect, route inputs и
-пользовательский результат, а не внутренние Router calls.
+Второй аргумент `navigateByUrl` проверяет тип действительно открытого компонента. Например, если guard или resolver
+перенаправляет с `/users/42` на список, ожидайте `UsersPage` и проверяйте `TestBed.inject(Router).url`. Проверка только
+того, что вызов navigation произошел, пропустит случай, когда неверный `UrlTree` из resolver окажется данными страницы.
+
+Для отказа guard или пустого resolver проверьте, что предыдущая страница остается активной; для переиспользуемого
+компонента проведите два перехода с разными ID и проверьте изменение отображаемого значения. Используйте unit-тесты
+сервисов отдельно от этих интеграционных сценариев. См.
+[тестирование маршрутов](https://angular.dev/guide/routing/testing).
 
 </td></tr></table>
 
@@ -7733,15 +7730,21 @@ Routing — конфигурация соответствия URL и состо�
 
 **Полный ответ**
 
-**Routing** — конфигурация соответствия URL и состояния приложения: routes, параметры, guards, resolvers, outlets,
-redirects и lazy-loading.
+Routing задает правила сопоставления адреса с деревом маршрутов. Например, запись
+`{path: 'users/:id', component: UserPage}` описывает, какой компонент и параметры соответствуют URL.
 
-**Navigation** — конкретный процесс перехода из текущего URL/route state в новый. Он может начаться через `RouterLink`,
-`router.navigate()`, кнопки браузера или изменение адреса.
+Navigation — конкретная попытка применить эти правила. Ее можно запустить через `RouterLink`, вызов
+`router.navigate(['/users', 42])`, изменение адреса или кнопки браузера. Router распознает маршрут, проверяет guards,
+получает данные и активирует подходящую страницу, переиспользуя ее экземпляр там, где это возможно.
 
-Во время navigation Router распознает URL, выполняет redirects, guards и resolvers, активирует или переиспользует
-компоненты, обновляет URL и публикует события. Навигация может завершиться успешно, быть отменена, пропущена или
-завершиться ошибкой.
+Даже если конфигурация подходит, попытка может завершиться иначе: guard откажет, resolver не выдаст данные или
+перенаправит на другой URL. Например, переход с `/users` на `/users/42` при отказе guard возвращает `false` из
+`navigateByUrl()`, а текущая страница останется прежней. Если нужно отследить успешное открытие, используйте
+`NavigationEnd.urlAfterRedirects`; не считайте каждый `NavigationStart` просмотром страницы.
+
+Router публикует отдельные события для отмены, ошибок и пропуска. По умолчанию ошибка навигации отклоняет promise, но
+настройка `resolveNavigationPromiseOnError` позволяет возвращать `false`. См.
+[Router](https://angular.dev/api/router/Router) и [события](https://angular.dev/guide/routing/lifecycle-and-events).
 
 </td></tr></table>
 
@@ -7794,19 +7797,26 @@ Lazy-loading не означает, что каждый маленький ко�
 
 **Полный ответ**
 
-Для этого используется resolver. Современный вариант — функция `ResolveFn`.
+Функция `ResolveFn<T>` возвращает значение, Promise, Observable или `RedirectCommand`. Router запускает резолвер после
+успешной проверки guards и не активирует новый компонент, пока не получит необходимые данные:
 
 ```ts
+import {inject} from '@angular/core';
+import {RedirectCommand, ResolveFn, Router} from '@angular/router';
+
 export const userResolver: ResolveFn<User> = (route) => {
+    const router = inject(Router);
     const userId = route.paramMap.get('id');
 
     if (userId === null) {
-        return inject(Router).parseUrl('/users');
+        return new RedirectCommand(router.parseUrl('/users'));
     }
 
     return inject(UsersApi).getById(userId);
 };
+```
 
+```ts
 export const routes: Routes = [
     {
         path: 'users/:id',
@@ -7816,11 +7826,16 @@ export const routes: Routes = [
 ];
 ```
 
-Router дождется значения или завершения Observable/Promise перед активацией route. Данные доступны через
-`ActivatedRoute.data` или component input binding при соответствующей настройке Router.
+Возвращать просто `UrlTree`, как из guard, нельзя: резолверу нужен `RedirectCommand`. С Observable Router берет первое
+значение и отписывается, поэтому ждать завершения источника после первого значения не требуется. Если поток завершился
+без значения (`EMPTY`), переход отменяется с `NoDataFromResolver`; `NEVER` без значения оставит его ждать. При ошибке
+404 можно вернуть `RedirectCommand` из `catchError`, а неожиданную ошибку обработать через
+`withNavigationErrorHandler()`.
 
-Resolver подходит, когда экран нельзя корректно показать без данных. Для необязательных или медленных данных лучше
-активировать страницу сразу и показать loading/skeleton, чтобы навигация не казалась зависшей.
+Данные доступны в `ActivatedRoute.data` или через input при включенном `withComponentInputBinding()`. Если продукт
+допускает показ страницы до ответа сервера, загружайте некритичные данные уже в компоненте, чтобы не блокировать
+навигацию. См. [ResolveFn](https://angular.dev/api/router/ResolveFn) и
+[резолверы](https://angular.dev/guide/routing/data-resolvers).
 
 </td></tr></table>
 
