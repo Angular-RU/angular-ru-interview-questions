@@ -2857,8 +2857,50 @@ query params и специализированные helpers вроде nuqs; в
 
 **Полный ответ**
 
-URL state можно шарить ссылкой, восстанавливать после reload и использовать в browser history. Для React есть обычные
-query params и специализированные helpers вроде `nuqs`; в Angular похожая идея живет в Router query params.
+Параметры, которые определяют открытый экран каталога, удобно восстанавливать из адресной строки:
+`?q=angular&page=3&tab=all`. Пользователь может отправить ссылку коллеге, перезагрузить страницу и вернуться назад к
+предыдущему набору фильтров. Не нужно хранить те же значения в отдельном глобальном store и затем синхронизировать его с
+URL.
+
+Содержимое query string приходит извне: `page=-1`, `page=1e2` или очень большое число не должно уходить в API как
+корректный номер страницы. При изменении поиска страницу нужно сбросить в той же операции, сохранив параметры, которыми
+владеют соседние части экрана.
+
+```ts
+export function readCatalogParams(params: URLSearchParams) {
+    const raw = params.get('page') ?? '';
+    const page = /^[1-9]\d*$/.test(raw) ? Number(raw) : 1;
+
+    return {
+        query: params.get('q') ?? '',
+        page: Number.isSafeInteger(page) ? page : 1,
+    };
+}
+
+export function changeQuery(params: URLSearchParams, query: string) {
+    const next = new URLSearchParams(params);
+
+    next.set('q', query);
+    next.delete('page');
+
+    return next;
+}
+```
+
+В React Router можно читать `readCatalogParams(searchParams)` из `useSearchParams()` и применять
+`setSearchParams(changeQuery(searchParams, value))` одним вызовом. Не мутируйте исходный объект без вызова setter: URL
+не изменится. Несколько вызовов setter за один tick не накапливают обновления так, как функциональные обновления React
+state.
+
+![Изменение фильтра и сброс страницы одной навигацией](assets/react-url-filter-page.png)
+
+Для последовательных правок поисковой строки можно использовать `replace: true`, чтобы не создавать запись истории на
+каждый символ. Для отдельного подтвержденного изменения фильтра выбирайте обычную навигацию, если пользователю нужно
+возвращаться к нему через Back. Черновик незаконченного ввода может оставаться локальным состоянием до применения
+фильтра. Пароли, токены и чувствительные персональные данные не помещают в URL, поскольку адрес может попасть в историю,
+логи и аналитику.
+
+[React Router: useSearchParams](https://reactrouter.com/api/hooks/useSearchParams).
 
 </td></tr></table>
 
@@ -5773,8 +5815,35 @@ auth, design system, events и shared dependencies.
 
 **Полный ответ**
 
-Разделить API client, query keys, server state, mutations, invalidation и error model. UI-компоненты не должны знать
-низкоуровневые детали endpoint-ов, а domain logic не должна зависеть от React без причины.
+Разделите данные, которые пришли с сервера, и настройки представления. Например, каталог содержит строки и общее число
+товаров; фильтр и страница определяют запрос; выбранная в таблице строка принадлежит UI. Смена фильтра не требует
+копировать серверные строки в глобальный store.
+
+У слоя запросов должен быть устойчивый ключ, включающий все изменяемые параметры, от которых зависит результат.
+Продолжим пример с каталогом: разные страницы, фильтры и области доступа должны иметь независимые записи кеша.
+
+```ts
+export function catalogKey(params: URLSearchParams, tenantId: string) {
+    const {query, page} = readCatalogParams(params);
+
+    return ['catalog', tenantId, query, page] as const;
+}
+```
+
+Функция использует `readCatalogParams` из примера про URL, поэтому разные порядки query-параметров дают один и тот же
+ключ. В TanStack Query результат передается в `queryKey`, а запрос выполняется в `queryFn`. Если забыть номер страницы,
+две страницы каталога будут использовать один ключ: можно получить старые строки вместо ожидаемой выборки. При смене
+пользователя или организации также очистите либо изолируйте соответствующий кеш; идентификатор в ключе не заменяет
+авторизацию на сервере.
+
+В API-клиенте приведите ошибки к понятному типу и передавайте `AbortSignal` в fetch, когда слой запросов предоставляет
+его. После успешного изменения товара инвалидируйте затронутые запросы списка, а не все данные приложения. Если
+оптимистично обновляете кеш, определите, что происходит при ошибке сервера и при нескольких одновременных изменениях. Не
+делайте повторную отправку мутации автоматически, если операция не рассчитана на повтор.
+
+[Query keys](https://tanstack.com/query/latest/docs/framework/react/guides/query-keys),
+[invalidation](https://tanstack.com/query/latest/docs/framework/react/guides/query-invalidation),
+[cancellation](https://tanstack.com/query/latest/docs/framework/react/guides/query-cancellation).
 
 </td></tr></table>
 
