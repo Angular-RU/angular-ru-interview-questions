@@ -4160,8 +4160,45 @@ JavaScript или CSS. CSP и Trusted Types полезны как дополни
 
 **Полный ответ**
 
-Размеры файлов, типы, вирусы, private access, presigned URLs, retry, progress, cancellation и обработка ошибок. Иногда
-достаточно native file input, иногда нужны Uppy, UploadThing или собственный flow через storage provider.
+Для одного небольшого вложения достаточно `<input type="file">`, `FormData` и HTTP-запроса. Даже если в input указан
+`accept="application/pdf"`, это подсказка для выбора файла, а не проверка безопасности. Сервер должен самостоятельно
+проверять права пользователя, допустимый объем и содержимое файла, а при необходимости помещать его на карантин до
+проверки.
+
+Пример функции отправки файла в API приложения:
+
+```typescript
+async function upload(file: File, signal: AbortSignal): Promise<void> {
+    const body = new FormData();
+
+    body.append('file', file);
+
+    const response = await fetch('/api/uploads', {method: 'POST', body, signal});
+
+    if (!response.ok) {
+        throw new Error(`Upload failed: ${response.status}`);
+    }
+}
+```
+
+Не задавай `Content-Type: multipart/form-data` вручную: браузер сам добавляет разделитель частей. В React храни
+состояние конкретной попытки загрузки (ожидание, успех, ошибка), а `AbortController` привяжи к этой попытке. `fetch` не
+отклоняет промис только из-за ответа 413 или 500, поэтому проверяется `response.ok`. Отмена на клиенте не гарантирует,
+что сервер не успел сохранить файл. Для прогресса отправки можно использовать `XMLHttpRequest.upload`; для больших
+файлов стоит рассмотреть протокол с возобновлением загрузки, а не повторять передачу целиком.
+
+Для большого вложения часто используют приватное объектное хранилище: API проверяет права и выдает временный URL для
+конкретного объекта, браузер отправляет файл напрямую, затем API проверяет результат и связывает объект с записью. Один
+успешный HTTP PUT еще не означает, что файл проверен и опубликован. URL может истечь; повторная попытка должна учитывать
+идентификатор загрузки и не создавать несколько одинаковых вложений.
+
+![Загрузка во временное хранилище с подтверждением на сервере](assets/react-file-upload-flow.png)
+
+Документация: [File input](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/input/file),
+[Fetch](https://developer.mozilla.org/en-US/docs/Web/API/Fetch_API/Using_Fetch),
+[FormData](https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest_API/Using_FormData_Objects),
+[XMLHttpRequest.upload](https://developer.mozilla.org/en-US/docs/Web/API/XMLHttpRequest/upload),
+[временные URL Amazon S3](https://docs.aws.amazon.com/AmazonS3/latest/userguide/PresignedUrlUploadObject.html).
 
 </td></tr></table>
 
@@ -4178,8 +4215,49 @@ reordering state. dnd-kit часто лучше современного выб�
 
 **Полный ответ**
 
-Нужно учитывать keyboard access, screen readers, touch devices, auto-scroll, collision detection, virtualization и
-reordering state. dnd-kit часто лучше современного выбора, а react-beautiful-dnd стоит воспринимать как legacy context.
+Перетаскивание состоит из двух задач: определить позицию элемента по жесту и обновить модель данных. Например, в списке
+задач положение DOM-узла может измениться из-за прокрутки, фильтрации или виртуализации. Порядок задач лучше хранить по
+стабильным ID, а не по индексам DOM. Индексы рассчитываются заново по актуальному состоянию.
+
+```typescript
+function moveTo<T extends {id: string}>(
+    items: readonly T[],
+    activeId: string,
+    targetId: string,
+): readonly T[] {
+    const from = items.findIndex(({id}) => id === activeId);
+    const to = items.findIndex(({id}) => id === targetId);
+
+    if (from < 0 || to < 0 || from === to) {
+        return items;
+    }
+
+    const next = [...items];
+    const [item] = next.splice(from, 1);
+
+    next.splice(to, 0, item!);
+
+    return next;
+}
+
+// При подтверждении перемещения:
+// setItems((previous) => moveTo(previous, activeId, targetId));
+```
+
+Функция переносит элемент на исходную позицию цели: из [A, B, C] при перемещении A на C получается [B, C, A].
+Предполагается, что ID уникальны. Она не меняет исходный массив и игнорирует устаревшее событие, если элемент или цель
+уже удалены. Рендер списка использует `key={item.id}`, чтобы локальное состояние строки не переходило к соседу.
+
+Библиотека жестов помогает с определением цели, сенсорами и прокруткой, но не решает правила продукта. При отмене жеста
+возвращайся к исходному порядку, при отказе сервера восстанавливай подтвержденный порядок или перечитывай список. Для
+клавиатуры и указателя можно дать кнопки «Вверх» и «Вниз», вызывающие ту же операцию перемещения. После перестановки
+фокус должен оставаться на перемещенной строке (если она еще видима); изменение позиции можно объявить через область
+`aria-live`. WCAG 2.2, критерий 2.5.7, отдельно требует альтернативу перетаскиванию одним указателем, когда сам жест не
+является существенным. Проверки клавиатуры недостаточно, если мышью или касанием действие без перетаскивания невозможно.
+
+Документация: [обновление массивов в React](https://react.dev/learn/updating-arrays-in-state),
+[ключи списка](https://react.dev/learn/rendering-lists#keeping-list-items-in-order-with-key),
+[WCAG 2.5.7](https://www.w3.org/WAI/WCAG22/Understanding/dragging-movements).
 
 </td></tr></table>
 
