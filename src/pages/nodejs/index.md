@@ -1858,9 +1858,31 @@ OPTIONS запрашивает поддерживаемые возможност
 
 **Полный ответ**
 
-`OPTIONS` запрашивает поддерживаемые возможности ресурса или используется браузером для CORS preflight. `HEAD` похож на
-`GET`, но возвращает только headers без body, что полезно для проверки metadata, cache и доступности ресурса. Оба метода
-важны для инфраструктуры, но редко являются основными product actions.
+Оба метода считаются безопасными: клиент не запрашивает изменение состояния ресурса.
+
+- `HEAD` запрашивает метаданные того же представления, которое вернул бы `GET`, но без тела ответа. Например, сервер
+  может вернуть `Content-Length: 5000000` для файла, не передавая эти 5 МБ. Заголовок не означает, что столько байтов
+  пришло в ответе на `HEAD`. Сервер может опустить заголовки, вычисляемые только при генерации тела.
+- `OPTIONS` позволяет запросить возможности ресурса. Для обычного `OPTIONS` сервер может указать
+  `Allow: GET, HEAD, PUT`. При CORS preflight браузер проверяет другое: разрешает ли сервер конкретному origin выполнить
+  запрос с выбранным методом и заголовками.
+
+Например, перед cross-origin `PUT` с JSON браузер отправляет `OPTIONS` с `Origin`, `Access-Control-Request-Method: PUT`
+и `Access-Control-Request-Headers: content-type`. Сервер может ответить:
+
+```http
+HTTP/1.1 204 No Content
+Access-Control-Allow-Origin: https://app.example
+Access-Control-Allow-Methods: PUT
+Access-Control-Allow-Headers: content-type
+```
+
+Ответ `204` только с `Allow: PUT` не проходит эту проверку: браузер не отправит последующий `PUT`. Успешный preflight,
+наоборот, еще не гарантирует авторизацию или успешность самого запроса. При обычном `GET` без специальных заголовков
+preflight может вообще не понадобиться.
+
+Источники: [RFC 9110, методы HEAD и OPTIONS](https://www.rfc-editor.org/rfc/rfc9110.html#section-9.3.2),
+[Fetch Standard, CORS-preflight fetch](https://fetch.spec.whatwg.org/#cors-preflight-fetch).
 
 </td></tr></table>
 
@@ -2238,10 +2260,37 @@ authorization, validation, business logic и обращение к данным.
 
 **Полный ответ**
 
-Запрос содержит method, URL, headers и необязательный body. Ответ содержит status code, headers и необязательный body.
+HTTP определяет семантику: метод, цель запроса, статус, поля заголовков и необязательное содержимое. Сериализация
+зависит от версии протокола. Например, в HTTP/1.1 запрос может выглядеть так:
 
-Частые headers: `Content-Type`, `Accept`, `Authorization`, `Cache-Control`, `ETag`, `Cookie`, `Set-Cookie`, `Origin`.
-Формат body описывает `Content-Type`.
+```http
+GET /api/users/42 HTTP/1.1
+Host: api.example
+Accept: application/json
+
+```
+
+Ответ сервера:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 9
+
+{"id":42}
+```
+
+`Accept` выражает предпочтительный формат ответа, `Content-Type` описывает фактический формат содержимого,
+`Content-Length` указывает длину в байтах, а не количество символов JavaScript-строки. Между полями заголовков и телом в
+HTTP/1.1 находится пустая строка. В HTTP/2 заголовки и содержимое передаются фреймами, поэтому этот текстовый вид нельзя
+считать универсальным форматом сообщения.
+
+Не путайте статус HTTP и успешное выполнение бизнес-операции. Например, `fetch()` обычно разрешает Promise для ответа
+`404`; приложение должно проверить `response.ok` или `response.status`. У ответов на `HEAD` и со статусом `204` нет
+тела, даже если обычный ответ приложения содержит JSON.
+
+Источники: [RFC 9110, HTTP messages](https://www.rfc-editor.org/rfc/rfc9110.html#section-6),
+[RFC 9112, message format](https://www.rfc-editor.org/rfc/rfc9112.html#section-2.1).
 
 </td></tr></table>
 
@@ -2420,9 +2469,41 @@ Transfer-Encoding описывает, как body передается по со
 
 **Полный ответ**
 
-`Transfer-Encoding` описывает, как body передается по соединению, например chunked encoding в HTTP/1.1. Chunked response
-позволяет начинать отправку до того, как известен полный размер body. В HTTP/2 и HTTP/3 framing устроен иначе, но
-семантика streaming response остается важной.
+В HTTP/1.1 заголовок `Transfer-Encoding: chunked` позволяет передать тело неизвестной заранее длины, сохраняя
+возможность определить конец сообщения. Перед каждым фрагментом идет его размер в шестнадцатеричной записи, затем CRLF,
+байты фрагмента и еще один CRLF. Нулевой размер завершает последовательность; за ним могут следовать trailer fields и
+пустая строка.
+
+Например, сервер передает пять байтов `abcde`:
+
+```http
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Transfer-Encoding: chunked
+
+5
+abcde
+0
+
+```
+
+![Передача тела HTTP/1.1 с длиной и с фрагментами](assets/http-message-framing.png)
+
+HTTP-клиент снимает служебное обрамление: `await response.text()` вернет `abcde`, без `5` и `0`. В Node.js можно
+вызывать `response.write()` по мере получения данных, но несколько вызовов могут попасть в один транспортный фрагмент.
+Поэтому клиент не должен считать отдельный сетевой chunk логической записью: для NDJSON, например, нужен разделитель
+строк и буфер для неполной строки.
+
+`Transfer-Encoding` и `Content-Encoding` решают разные задачи. Первый описывает передачу сообщения на конкретном
+соединении, второй — кодирование самого содержимого, например gzip. Сервер не должен посылать одновременно
+`Transfer-Encoding` и `Content-Length` в одном HTTP/1.1 сообщении: у получателей могут возникнуть разные представления о
+границе тела. При известной длине можно использовать `Content-Length`.
+
+HTTP/2 и HTTP/3 определяют границы через собственный фрейминг; chunked transfer coding там не используется. Потоковые
+ответы возможны и без этого заголовка.
+
+Источник:
+[RFC 9112, message body length и chunked transfer coding](https://www.rfc-editor.org/rfc/rfc9112.html#section-7.1).
 
 </td></tr></table>
 
