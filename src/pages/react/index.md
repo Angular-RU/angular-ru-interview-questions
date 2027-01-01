@@ -4273,8 +4273,30 @@ design system или library, tests - pyramid от unit к E2E. Не выбир�
 
 **Полный ответ**
 
-Начать с features/pages/shared, отдельно выделить API layer, domain types, reusable UI и routing. Структура должна
-помогать искать use cases, а не просто сортировать файлы по типу.
+Начните со сценария пользователя: например, резервирование товара. Экран, запросы и состояние этого сценария лучше
+держать рядом, даже если внутри есть разные типы файлов. Общий модуль предметной области можно использовать и в другом
+интерфейсе.
+
+```text
+features/reservation/
+  ReservationPage.tsx
+  useReservationDraft.ts
+  reservation-api.ts
+  reservation.test.ts
+  domain.ts
+shared/ui/
+```
+
+`domain.ts` знает правила резервирования, но не импортирует компонент или HTTP-клиент. Hook связывает правила с
+состоянием формы. API-клиент получает данные с сервера и переводит ответ в модель приложения. Компонент отображает
+ошибки и доступность кнопки.
+
+Если два экрана используют только проверку количества, выносите именно правило, а не весь feature в `shared`. И
+наоборот, не копируйте HTTP-обработку в каждую страницу. В монорепозитории следите за направлением зависимостей: общий
+слой не должен импортировать конкретные приложения.
+
+Не вводите отдельные слои и каталоги на каждый файл заранее. Граница нужна тогда, когда у частей разные причины
+изменяться или разные потребители.
 
 </td></tr></table>
 
@@ -4330,8 +4352,36 @@ Angular service - injectable dependency с lifecycle в injector. Custom hook - 
 
 **Полный ответ**
 
-Angular service - injectable dependency с lifecycle в injector. Custom hook - reusable React logic, которая вызывается
-внутри component tree.
+Главное отличие касается области видимости состояния. Angular создает экземпляр сервиса в injector; два компонента,
+разрешающие один provider, получают один и тот же объект. Если переопределить provider в каждом компоненте, экземпляры
+станут независимыми. React custom hook переиспользует логику, но вызовы `useState` принадлежат тому компоненту, который
+вызвал hook.
+
+Например, два независимых редактора количества товара используют один hook и общее правило `canReserve`:
+
+```tsx
+import {useState} from 'react';
+import {canReserve} from './domain';
+
+function useReservationDraft(available: number) {
+    const [quantity, setQuantity] = useState(1);
+
+    return {quantity, setQuantity, valid: canReserve(quantity, available)};
+}
+```
+
+Если в первом редакторе изменить количество на четыре, второй останется со своим начальным значением. В Angular сервис с
+`signal(1)` и provider в корневом injector, наоборот, может хранить одно общее количество. Для независимых редакторов
+можно предоставить сервис в `providers` каждого компонента.
+
+![Отдельное состояние двух React hook и общий Angular provider](assets/react-hooks-injector-scope.png)
+
+Если React-компонентам нужна одна версия черновика, поднимите состояние в общего родителя и передавайте его через props,
+Context или подходящий store. Context сам по себе не создает состояние. Если же Angular-сервис содержит только чистую
+функцию, не нужно переносить его в hook: обычный модуль удобнее использовать вне дерева React и вне DI.
+
+Подробнее: [custom hooks](https://react.dev/learn/reusing-logic-with-custom-hooks),
+[иерархические injector Angular](https://angular.dev/guide/di/hierarchical-dependency-injection).
 
 </td></tr></table>
 
@@ -5570,8 +5620,31 @@ imports. Framework-specific code должен быть adapter layer: components
 
 **Полный ответ**
 
-Держать domain types, validation, business rules и pure transformations в TypeScript modules без React и Angular
-imports. Framework-specific code должен быть adapter layer: components, hooks, services, effects и routing.
+Выносите правила, которые не зависят от способа отображения или хранения данных. Например, разрешение резервировать
+положительное целое количество товара при известном остатке:
+
+```ts
+export function canReserve(quantity: number, available: number): boolean {
+    return (
+        Number.isSafeInteger(quantity) &&
+        Number.isSafeInteger(available) &&
+        quantity > 0 &&
+        available >= quantity
+    );
+}
+```
+
+Функция не читает React state, Angular signals, DOM, localStorage или глобальные настройки. Ее можно проверить в Node.js
+без монтирования компонентов. Граничные случаи: 3 из 3 допустимо, 4 из 3 недопустимо; ноль, дробь и `NaN` также
+недопустимы. React hook или Angular service передает текущее количество и остаток в эту функцию и отображает результат.
+
+Данные, полученные по сети, нужно проверить на границе API: тип TypeScript не проверяет JSON в runtime. Если use case
+зависит от сети, времени или хранилища, передавайте требуемую операцию или данные явно, вместо того чтобы импортировать
+framework или глобальный singleton в domain. Не нужно создавать интерфейс на каждую чистую функцию.
+
+Локальная проверка не гарантирует резервирование: остаток может измениться после загрузки страницы. Сервер повторно
+проверяет правило перед изменением данных и возвращает актуальный результат. UI-адаптер обрабатывает отказ, не подменяя
+серверное решение.
 
 </td></tr></table>
 
